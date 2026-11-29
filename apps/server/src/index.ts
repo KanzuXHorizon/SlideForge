@@ -53,6 +53,7 @@ async function parseRequest(request: IncomingMessage): Promise<unknown> {
 
 const uuid = '[0-9a-f-]{36}';
 const deckPath = new RegExp(`^/api/decks/(${uuid})$`, 'i');
+const historyPath = new RegExp(`^/api/decks/(${uuid})/history$`, 'i');
 const slidePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/svg$`, 'i');
 const presentationPath = new RegExp(`^/api/present/(${uuid})$`, 'i');
 const browserPath = new RegExp(`^/(?:deck|present)/${uuid}$`, 'i');
@@ -99,6 +100,8 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     if (path === '/api/decks') return json(response, 200, studio.list());
     const deck = deckPath.exec(path)?.[1];
     if (deck) return json(response, 200, studio.get(deck));
+    const history = historyPath.exec(path)?.[1];
+    if (history) return json(response, 200, studio.history(history));
     const presentation = presentationPath.exec(path)?.[1];
     if (presentation) {
       const { slides } = studio.get(presentation);

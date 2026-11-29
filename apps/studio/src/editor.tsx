@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Deck, Slide } from '@slideforge/contracts';
-import { execute, svgUrl } from './client';
+import type { Command, Deck, HistoryState, Slide } from '@slideforge/contracts';
+import { execute, getHistory, svgUrl } from './client';
 
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
@@ -64,18 +64,32 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
+  const [history, setHistory] = useState<HistoryState>();
+  const [historyError, setHistoryError] = useState('');
+  const { id, revision } = deck;
+  useEffect(() => {
+    let cancelled = false;
+    getHistory(id).then((state) => {
+      if (!cancelled) {
+        setHistory(state);
+        setHistoryError(state.revision !== revision ? 'This presentation changed in another window. Reopen it to refresh history.' : '');
+      }
+    }).catch(() => {
+      if (!cancelled) setHistoryError('Could not load edit history.');
+    });
+    return () => { cancelled = true; };
+  }, [id, revision]);
   const slide = deck.slides[selected] ?? deck.slides[0];
   if (!slide) return <p role="alert">This presentation has no slides.</p>;
   const slideId = slide.id;
 
-  async function save(title: string, body: string, rows: Slide['rows']) {
+  async function submit(commands: Extract<Command, { operation: 'batch_commands' }>['commands']) {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
       setDeck(await execute({
-        operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(),
-        commands: [{ operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows }],
+        operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(), commands,
       }));
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The slide could not be saved.');
@@ -84,11 +98,16 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     }
   }
 
+  const historyUnavailable = busy || dirty || history?.revision !== revision;
   return <>
     <header className="topbar editor-bar">
       {brand}
       <h1>{deck.title}</h1>
       <span className="save-state" role="status">{busy ? 'Saving…' : dirty || error ? 'Unsaved' : 'Saved'}</span>
+      <div className="history-controls" role="group" aria-label="Edit history">
+        <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>Undo</button>
+        <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>Redo</button>
+      </div>
       <a className="primary" href={`/present/${deck.id}`}>Present</a>
     </header>
     <main className="editor">
@@ -102,8 +121,10 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}`} alt="Slide preview" />
       </section>
       <aside className="inspector-panel">
+        {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
-        <SlideInspector key={`${slide.id}:${deck.revision}`} slide={slide} busy={busy} save={save} onDirty={setDirty} />
+        <SlideInspector key={`${slide.id}:${deck.revision}`} slide={slide} busy={busy} onDirty={setDirty}
+          save={(title, body, rows) => submit([{ operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows }])} />
       </aside>
     </main>
   </>;

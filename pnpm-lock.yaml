@@ -36,6 +36,12 @@ importers:
         specifier: 7.3.8
         version: 7.3.8(@types/node@22.19.3)
 
+  apps/cli:
+    dependencies:
+      '@slideforge/service':
+        specifier: workspace:*
+        version: link:../../packages/service
+
   apps/server:
     dependencies:
       '@slideforge/service':

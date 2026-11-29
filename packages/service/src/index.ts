@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { commandSchema, StudioError } from '@slideforge/contracts';
+import type { Command, Deck, HistoryState, SlideCommand } from '@slideforge/contracts';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { renderSvg } from '@slideforge/renderer';
@@ -7,6 +8,7 @@ import { DeckStore } from '@slideforge/storage';
 import { compileSlide } from './compile.js';
 
 export { StudioError };
+export { writeDatabaseSnapshot } from '@slideforge/storage';
 
 export class Studio {
   private readonly store: DeckStore;
@@ -28,20 +30,64 @@ export class Studio {
         if (prior.fingerprint !== fingerprint) throw new StudioError('conflict', 'Request ID already used by a different command.');
         return prior.deck;
       }
-      let deck;
       if (command.operation === 'createDeck') {
-        deck = newDeck(randomUUID(), randomUUID(), command.title);
-      } else {
-        const current = this.get(command.deckId);
-        if (current.revision !== command.expectedRevision) throw new StudioError('conflict', 'This presentation changed. Keep your edits and reopen the saved revision before retrying.');
-        deck = editDeck(current, command.commands);
-        if (deck.slides.some((slide) => !planSlide(slide).canFit)) {
-          throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
-        }
+        const deck = newDeck(randomUUID(), randomUUID(), command.title);
+        this.store.append(deck, command.requestId, fingerprint, { cursor: 1, parent: null, redo: null });
+        return deck;
       }
-      this.store.append(deck, command.requestId, fingerprint);
-      return deck;
+      return this.revise(command, fingerprint);
     });
+  }
+
+  private revise(command: Exclude<Command, { operation: 'createDeck' }>, fingerprint: string): Deck {
+    const current = this.get(command.deckId);
+    if (current.revision !== command.expectedRevision) {
+      throw new StudioError('conflict', 'This presentation changed. Keep your edits and reopen the saved revision before retrying.');
+    }
+    const id = current.id;
+    const revision = current.revision + 1;
+    const currentHistory = this.store.history(id, current.revision);
+    const cursorHistory = this.store.history(id, currentHistory.cursor);
+    let history: ReturnType<DeckStore['history']> = { cursor: revision, parent: currentHistory.cursor, redo: null };
+    let deck: Deck;
+    const first = command.operation === 'batch_commands' ? command.commands[0] : undefined;
+
+    if (first?.operation === 'undo') {
+      if (cursorHistory.parent === null) throw new StudioError('conflict', 'No earlier edit to undo.');
+      deck = this.getRevision(id, cursorHistory.parent);
+      history = { cursor: cursorHistory.parent, parent: null, redo: current.revision };
+    } else if (first?.operation === 'redo') {
+      if (currentHistory.redo === null) throw new StudioError('conflict', 'No edit to redo.');
+      const target = this.store.history(id, currentHistory.redo);
+      deck = this.getRevision(id, target.cursor);
+      history = { cursor: target.cursor, parent: null, redo: target.redo };
+    } else if (command.operation === 'restoreRevision') {
+      deck = this.getRevision(id, command.revision);
+    } else {
+      const batch = command.commands;
+      if (!batch.every((item): item is SlideCommand => 'slideId' in item)) {
+        throw new StudioError('invalid', 'The edit batch contains a history command.');
+      }
+      deck = editDeck(current, batch);
+      if (deck.slides.some((slide) => !planSlide(slide).canFit)) {
+        throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
+      }
+    }
+    deck = { ...deck, revision };
+    this.store.append(deck, command.requestId, fingerprint, history);
+    return deck;
+  }
+
+  private getRevision(deckId: string, revision: number): Deck {
+    const deck = this.store.revision(deckId, revision);
+    if (!deck) throw new StudioError('missing', 'Revision not found.');
+    return deck;
+  }
+
+  history(id: string): HistoryState {
+    const { revision } = this.get(id);
+    const state = this.store.history(id, revision);
+    return { revision, canUndo: this.store.history(id, state.cursor).parent !== null, canRedo: state.redo !== null };
   }
 
   get(id: string) {

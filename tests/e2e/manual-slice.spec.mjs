@@ -43,6 +43,12 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     await expect(page.getByLabel('Slide title')).toHaveValue('Kết quả thực địa');
     expect(browserErrors).toEqual([]);
     await expect(page.getByLabel('Value 2')).toHaveValue('-12');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.getByLabel('Slide title')).toHaveValue('');
+    await page.reload();
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(page.getByLabel('Slide title')).toHaveValue('Kết quả thực địa');
+    await expect(page.getByLabel('Value 2')).toHaveValue('-12');
     await expect(page.getByRole('img', { name: 'Slide preview' })).toBeVisible();
     mkdirSync('artifacts/manual-slice', { recursive: true });
     await page.screenshot({ path: 'artifacts/manual-slice/editor.png' });

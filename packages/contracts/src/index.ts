@@ -32,14 +32,16 @@ const slideCommand = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows }),
 ]);
 
+const revisionGuard = { deckId: entityId, expectedRevision: z.number().int().positive(), requestId };
+const historyCommand = z.strictObject({ operation: z.enum(['undo', 'redo']) });
+
 export const commandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('createDeck'), title: deckTitle, requestId }),
+  z.strictObject({ operation: z.literal('restoreRevision'), ...revisionGuard, revision: z.number().int().positive() }),
   z.strictObject({
     operation: z.literal('batch_commands'),
-    deckId: entityId,
-    expectedRevision: z.number().int().positive(),
-    requestId,
-    commands: z.array(slideCommand).min(1).max(40),
+    ...revisionGuard,
+    commands: z.union([z.tuple([historyCommand]), z.array(slideCommand).min(1).max(40)]),
   }),
 ]);
 
@@ -48,6 +50,7 @@ export type Slide = Deck['slides'][number];
 export type Command = z.infer<typeof commandSchema>;
 export type SlideCommand = z.infer<typeof slideCommand>;
 export type DeckSummary = Pick<Deck, 'id' | 'title' | 'revision'>;
+export type HistoryState = { revision: number; canUndo: boolean; canRedo: boolean };
 
 export class StudioError extends Error {
   constructor(readonly code: 'invalid' | 'missing' | 'conflict', message: string) {

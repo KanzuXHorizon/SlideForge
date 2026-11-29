@@ -4,7 +4,7 @@
   "currentGate": "G0",
   "gates": {
     "G0": "in_progress",
-    "G1": "pending",
+    "G1": "in_progress",
     "G2": "pending",
     "G3": "pending",
     "G4": "pending",
@@ -14,8 +14,8 @@
     "G8": "pending",
     "G9": "pending"
   },
-  "lastVerifiedCommit": null,
-  "evidence": ["harness/reviews/manual-slice.md"],
+  "lastVerifiedCommit": "5b76413",
+  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md"],
   "blockers": [],
-  "nextAction": "Verify the checkpoint on a fresh checkout, then implement versioned storage migration and recovery before RAW ingestion."
+  "nextAction": "Implement and exercise safe ZIP validation, native format roundtrip and the local RAW semantic adapter. Re-run G0 and G1 tests."
 }

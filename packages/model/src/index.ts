@@ -20,6 +20,5 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
         break;
     }
   }
-  draft.revision += 1;
   return draft;
 }

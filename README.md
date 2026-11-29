@@ -8,6 +8,8 @@ With Node.js 22.18+ and pnpm 10.29.2, run `pnpm install --frozen-lockfile` and `
 
 Run `pnpm doctor`, `pnpm lint`, `pnpm typecheck`, `pnpm test:architecture` and `pnpm test` for the current checks. Install a browser with `pnpm exec playwright install chromium` and run `pnpm test:e2e` after building for the browser journey.
 
+Undo and redo use persisted slide revisions. After building, `pnpm local-data backup <database> <new-file>` creates a validated local snapshot. Use `pnpm local-data restore <snapshot> <new-file>` to recover to a new file, then open it with `SLIDEFORGE_DB`. The destination filesystem needs to support hard links.
+
 ## First run (Vietnamese)
 1. Extract this ZIP into a NEW project folder (e.g. `D:\Projects\SlideForge`). Keep the folder structure. Install/update Codex using its official instructions; confirm it supports Goals. Install a supported Node.js LTS (Node 22 or newer if verified compatible); run `node scripts/preflight.mjs` and `node scripts/audit-kit.mjs` from root. Preflight checks kit contents and original ZIP hashes; it is NOT a product test.
 2. Open this directory in Codex, initialize git only after reading `.gitignore`, keep all `fixtures/private` data local. Do not upload the ZIP/repo containing private originals. `GOAL.md` is the canonical Goal; the separately delivered GOAL prompt file has identical text. Paste its one-line `/goal ...` command in a Goal-capable Codex surface (or paste the objective without `/goal` in an existing Goal field). Do not run `/goal` in PowerShell.

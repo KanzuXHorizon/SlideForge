@@ -9,11 +9,13 @@
   "scripts": {
     "doctor": "node scripts/preflight.mjs && node scripts/audit-kit.mjs",
     "dev": "pnpm build && node apps/server/dist/index.js",
-    "build": "tsc -b apps/server && vite build apps/studio",
-    "typecheck": "tsc -b apps/server && tsc -p tsconfig.studio.json",
+    "build": "tsc -b apps/server apps/cli && vite build apps/studio",
+    "typecheck": "tsc -b apps/server apps/cli && tsc -p tsconfig.studio.json",
     "lint": "eslint apps packages tests scripts",
-    "test": "pnpm build && node --test tests/integration/manual-slice.test.mjs",
+    "test": "pnpm build && node --test tests/integration/manual-slice.test.mjs tests/integration/recovery.test.mjs tests/integration/backup.test.mjs",
     "test:e2e": "playwright test tests/e2e/manual-slice.spec.mjs",
+    "test:storage": "node --test tests/integration/recovery.test.mjs tests/integration/backup.test.mjs",
+    "local-data": "node apps/cli/dist/index.js",
     "test:architecture": "node --test tests/unit/architecture.test.mjs"
   },
   "devDependencies": {

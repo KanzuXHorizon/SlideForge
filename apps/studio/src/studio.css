@@ -19,6 +19,7 @@ button, .primary { cursor: pointer; }
 .brand-mark::after { content: ''; width: 9px; height: 3px; background: var(--accent); position: absolute; left: 4px; top: 5px; }
 .editor-bar h1 { margin: 0; font-size: 16px; font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
 .save-state { margin-left: auto; color: var(--muted); }
+.history-controls { display: flex; gap: 6px; }
 .primary, .secondary { display: inline-block; border-radius: 7px; border: 1px solid transparent; padding: 8px 14px; font-weight: 650; text-decoration: none; text-align: center; }
 .primary { background: #192c48; color: #fff; }
 .secondary { background: #fff; border-color: var(--line); color: #192c48; }
