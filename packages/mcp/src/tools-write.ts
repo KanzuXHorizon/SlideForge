@@ -1,0 +1,187 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import {
+  batchCommandSchema,
+  createDeckCommandSchema,
+  diagramDataSchema,
+  exportRequestSchema,
+  generationRequestSchema,
+  localeTagSchema,
+  motionTimelineSchema,
+  presentationActionSchema,
+  rowsSchema,
+  sourceRecordSchema,
+  templateChoiceSchema,
+  themeSchema,
+  transitionSchema,
+} from '@slideforge/contracts';
+import { generateOffline, repairSlideOffline, repairSlideRequestSchema } from '@slideforge/agent';
+import { StudioError } from '@slideforge/service';
+import type { Studio } from '@slideforge/service';
+import { changeHints, createToolRegistrar, destructiveHints, ok, reqId, revisionWrite } from './helpers.js';
+
+export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>, studio: Studio) {
+  const exec = (deckId: string, expectedRevision: number, requestId: string, commands: unknown[]) =>
+    studio.execute({ operation: 'batch_commands', deckId, expectedRevision, requestId, commands });
+
+  tool('create_deck', 'Create a local presentation with a blank slide.',
+    createDeckCommandSchema.omit({ operation: true }), changeHints, (input) =>
+      ok('Presentation created.', { deck: studio.execute({ operation: 'createDeck', ...input }) }));
+
+  tool('create_slide', 'Insert a new slide into a presentation.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid().optional(), afterId: z.uuid().optional(), template: templateChoiceSchema.optional() }),
+    changeHints, ({ deckId, expectedRevision, requestId, slideId, afterId, template }) =>
+      ok('Slide created.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'addSlide', slideId: slideId ?? randomUUID(), afterId, template }]) }));
+
+  tool('update_slide', 'Update slide title, body, notes or layout.',
+    z.strictObject({
+      ...revisionWrite, slideId: z.uuid(), title: z.string().max(100).optional(),
+      body: z.string().max(320).optional(), notes: z.string().max(65000).optional(), layout: z.string().max(64).optional(),
+    }),
+    changeHints, ({ deckId, expectedRevision, requestId, ...rest }) =>
+      ok('Slide updated.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'updateSlide', ...rest }]) }));
+
+  tool('batch_commands', 'Apply supported typed edits atomically against a known revision.',
+    batchCommandSchema.omit({ operation: true }), destructiveHints, (input) =>
+      ok('Presentation updated.', { deck: studio.execute({ operation: 'batch_commands', ...input }) }));
+
+  tool('reorder_slides', 'Reorder active slides in a presentation.',
+    z.strictObject({ ...revisionWrite, slideOrder: z.array(z.uuid()).min(1).max(200) }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideOrder }) =>
+      ok('Slides reordered.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'reorderSlides', order: slideOrder }]) }));
+
+  tool('duplicate_slide', 'Duplicate an existing slide with deterministic element remapping.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), newSlideId: z.uuid().optional() }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideId, newSlideId }) =>
+      ok('Slide duplicated.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'duplicateSlide', slideId, newSlideId: newSlideId ?? randomUUID() }]) }));
+
+  tool('trash_slide', 'Move a slide to the presentation trash.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid() }), destructiveHints,
+    ({ deckId, expectedRevision, requestId, slideId }) =>
+      ok('Slide moved to trash.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'trashSlide', slideId }]) }));
+
+  tool('restore_slide', 'Restore a trashed slide.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid() }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideId }) =>
+      ok('Slide restored.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'restoreSlide', slideId }]) }));
+
+  tool('apply_theme', 'Apply a theme to the presentation.',
+    z.strictObject({ ...revisionWrite, theme: themeSchema }), changeHints,
+    ({ deckId, expectedRevision, requestId, theme }) =>
+      ok('Theme applied.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'applyTheme', theme }]) }));
+
+  tool('switch_template', 'Switch a slide to another registered semantic template.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), template: templateChoiceSchema }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideId, template }) =>
+      ok('Template switched.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'switchTemplate', slideId, template }]) }));
+
+  tool('import_asset', 'Validate, sanitize and store a local image asset (base64).',
+    z.strictObject({ bytesBase64: z.string().min(4).max(28_000_000), requestId: reqId }), changeHints,
+    ({ bytesBase64 }) => ok('Asset stored.', { asset: studio.importLocalAsset(Buffer.from(bytesBase64, 'base64')) }));
+
+  tool('import_deck', 'Safely import a native, PPTX or RAW presentation archive (base64).',
+    z.strictObject({ bytesBase64: z.string().min(4).max(40_000_000), format: z.enum(['native', 'pptx', 'raw']), requestId: reqId }),
+    changeHints, async ({ bytesBase64, format }) => {
+      const bytes = Buffer.from(bytesBase64, 'base64');
+      if (format === 'native') return ok('Native deck imported.', { deck: await studio.importNative(bytes), report: null });
+      if (format === 'pptx') return ok('PPTX deck imported.', await studio.importPptx(bytes));
+      return ok('RAW deck imported.', await studio.importRaw(bytes));
+    });
+
+  tool('update_dataset', 'Update chart/data rows on a slide.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), rows: rowsSchema }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideId, rows }) =>
+      ok('Dataset updated.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'updateDataset', slideId, rows }]) }));
+
+  tool('update_diagram', 'Update diagram nodes and edges on a slide.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), diagram: diagramDataSchema }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideId, diagram }) =>
+      ok('Diagram updated.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'updateDiagram', slideId, diagram }]) }));
+
+  tool('update_motion', 'Replace a slide timeline and optional transition.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), timeline: motionTimelineSchema, transition: transitionSchema.optional() }),
+    changeHints, ({ deckId, expectedRevision, requestId, slideId, timeline, transition }) => {
+      const cmds: unknown[] = [{ operation: 'updateMotion', slideId, motion: timeline }];
+      if (transition) cmds.push({ operation: 'setTransition', slideId, transition });
+      return ok('Timeline updated.', { deck: exec(deckId, expectedRevision, requestId, cmds) });
+    });
+
+  tool('update_notes', 'Update private speaker notes for a slide.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), notes: z.string().max(65000) }), changeHints,
+    ({ deckId, expectedRevision, requestId, slideId, notes }) =>
+      ok('Notes updated.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'updateNotes', slideId, notes }]) }));
+
+  tool('upsert_source', 'Add or update a bibliographic source record on a presentation.',
+    z.strictObject({ ...revisionWrite, source: sourceRecordSchema }), changeHints,
+    ({ deckId, expectedRevision, requestId, source }) =>
+      ok('Source saved.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'upsertSource', source }]) }));
+
+  tool('request_translation', 'Create a manual draft translation record for a slide.',
+    z.strictObject({ ...revisionWrite, slideId: z.uuid(), locale: localeTagSchema, draftTitle: z.string().max(100).optional(), draftBody: z.string().max(320).optional() }),
+    changeHints, ({ deckId, expectedRevision, requestId, ...rest }) =>
+      ok('Translation draft created.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'requestTranslation', ...rest }]) }));
+
+  tool('review_translation', 'Save or approve a reviewed translation for a slide.',
+    z.strictObject({
+      ...revisionWrite, slideId: z.uuid(), locale: localeTagSchema,
+      translation: z.strictObject({
+        title: z.string().max(100), body: z.string().max(320),
+        sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
+        status: z.enum(['draft', 'approved']), provenance: z.literal('manual'),
+      }),
+    }),
+    changeHints, ({ deckId, expectedRevision, requestId, ...rest }) =>
+      ok('Translation reviewed.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'reviewTranslation', ...rest }]) }));
+
+  tool('generate_deck', 'Build a reviewed local deck from an explicit outline using the deterministic offline planner.',
+    generationRequestSchema, changeHints, (input) => {
+      const job = studio.jobs.create('generate_deck', input.requestId);
+      const output = generateOffline(studio, input, { signal: { cancelled: job.status === 'cancelled' } });
+      if (output.status === 'created') {
+        studio.jobs.complete(job.id, { deckId: output.deck.id });
+        return ok('Deck created from the outline.', { ...output, jobId: job.id });
+      }
+      studio.jobs.fail(job.id, output.issue ?? 'QUALITY_FAILED');
+      return { ...ok('The outline exceeded the supported layout.', { ...output, jobId: job.id }), isError: true };
+    });
+
+  tool('repair_slide', 'Repair layout issues on a slide while preserving source content and locks.',
+    repairSlideRequestSchema, changeHints, (input) => {
+      const res = repairSlideOffline(studio, input);
+      return res.status === 'quality-failed'
+        ? { ...ok('Slide could not be repaired automatically.', res), isError: true }
+        : ok('Slide checked/repaired.', res);
+    });
+
+  tool('cancel_job', 'Cancel an active or queued local job.',
+    z.strictObject({ jobId: z.uuid(), requestId: reqId }), changeHints, ({ jobId }) =>
+      ok('Job cancelled.', { job: studio.jobs.cancel(jobId) }));
+
+  tool('export_deck', 'Export a presentation snapshot with a local fidelity report and resource handle.',
+    exportRequestSchema, { ...changeHints, idempotentHint: false }, async (input) =>
+      ok('Export is available as a local artifact.', { artifact: studio.artifacts.add(await studio.exportDeck(input)) }));
+
+  tool('restore_revision', 'Restore a presentation to an earlier immutable revision.',
+    z.strictObject({ ...revisionWrite, targetRevision: z.number().int().positive() }), destructiveHints,
+    ({ deckId, expectedRevision, requestId, targetRevision }) =>
+      ok('Revision restored.', { deck: studio.execute({ operation: 'restoreRevision', deckId, expectedRevision, requestId, revision: targetRevision }) }));
+
+  tool('create_backup', 'Create a portable native .slideforge backup artifact for a presentation.',
+    z.strictObject({ deckId: z.uuid(), revision: z.number().int().positive().optional(), requestId: reqId }),
+    { ...changeHints, idempotentHint: false }, async ({ deckId, revision }) =>
+      ok('Backup artifact created.', { artifact: studio.artifacts.add(await studio.createBackupArtifact(deckId, revision)) }));
+
+  tool('open_presentation', 'Start a revision-pinned presenter session with an isolated audience token.',
+    z.strictObject({ deckId: z.uuid(), expectedRevision: z.number().int().positive(), slideId: z.uuid().optional(), requestId: reqId }),
+    changeHints, ({ deckId, expectedRevision, slideId }) => {
+      const session = studio.startPresentation({ deckId, expectedRevision, slideId });
+      return ok('Presentation session started.', { session, audiencePath: `/audience/${session.audienceToken}` });
+    });
+
+  tool('control_presenter', 'Advance, jump, pause, reset timer or blackout an active presenter session.',
+    z.strictObject({ sessionId: z.uuid(), command: presentationActionSchema, requestId: reqId }),
+    changeHints, ({ sessionId, command }) => {
+      if (!studio.presentations.presenter(sessionId)) throw new StudioError('missing', 'Presentation session not found.');
+      return ok('Presenter updated.', { state: studio.presentations.dispatch(sessionId, command) });
+    });
+}

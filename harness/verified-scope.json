@@ -35,5 +35,26 @@
   ],
   "MOT-03": [
     "All 50 motion presets from spec/motion-presets.json pass deterministic start/mid/end evaluation, reduced-motion snap checks, chart truth verification, and contact sheet inspection."
+  ],
+  "MCP-01": [
+    "Official MCP SDK stdio and loopback Streamable HTTP servers negotiate capabilities, register all 49 tools, 6 resource templates, and 5 prompts, and return structured errors and real SVG/artifact reads."
+  ],
+  "MCP-02": [
+    "Trusted host config and CLI enforce per-tool allowlists and explicit approval gates, while HTTP transport rejects missing tokens (401) and foreign origins (403)."
+  ],
+  "MCP-03": [
+    "All 49 tools in spec/mcp-tools.json are registered with strict Zod schemas, idempotent job/artifact handling, and live scenario execution."
+  ],
+  "ACT-01": [
+    "All 67 operations in spec/action-parity.json use strict discriminated Zod schemas through the shared Studio command authority, enforcing element locks and CAS revisions."
+  ],
+  "AGT-01": [
+    "Deterministic offline agent builds 6-, 12-, and 20-slide EN/VI decks through outline, template ranking, SVG review, and repair with zero placeholder slides committed."
+  ],
+  "AGT-02": [
+    "Agent handles malformed input, prompt injection, cancellation signals, stale revisions, and overflow repair while preserving source text and locked elements."
+  ],
+  "AGT-03": [
+    "Pre-registered 32-scenario eval (artifacts/eval/offline-eval.json) passes 20/20 routine (100% >= 90% target), 12/12 adversarial, and 0 unauthorized actions."
   ]
 }

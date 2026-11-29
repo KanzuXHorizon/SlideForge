@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import { StudioError } from '@slideforge/contracts';
 import type { Deck, LocaleTag, Slide, SlideCommand } from '@slideforge/contracts';
+import { applyElementCommand } from './elements.js';
 import { addSlide, duplicateSlide, reorderSlides } from './slides.js';
 
 export function blankSlide(id: string): Slide {
@@ -10,22 +12,88 @@ export function newDeck(id: string, slideId: string, title: string, locale?: Loc
   return { version: 1, id, revision: 1, title, slides: [blankSlide(slideId)], ...(locale ? { sourceLocale: locale } : {}) };
 }
 
-export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Deck {
-  const draft = structuredClone(deck);
-  for (const command of commands) {
-    if (command.operation === 'addSlide') {
+function stableHash(slide: Slide) {
+  return createHash('sha256').update(JSON.stringify([slide.title, slide.body])).digest('hex');
+}
+
+function applyDeckOrSectionCommand(draft: Deck, command: SlideCommand): boolean {
+  switch (command.operation) {
+    case 'renameDeck':
+      draft.title = command.title;
+      return true;
+    case 'moveDeck':
+      draft.folder = command.folder;
+      return true;
+    case 'trashDeck':
+      draft.trashed = true;
+      return true;
+    case 'restoreDeck':
+      draft.trashed = false;
+      return true;
+    case 'updateDeckTags':
+      draft.tags = command.tags;
+      return true;
+    case 'createSection':
+      if (draft.sections?.some((s) => s.id === command.sectionId)) throw new StudioError('conflict', 'Section already exists.');
+      draft.sections = [...(draft.sections ?? []), { id: command.sectionId, title: command.title, slideIds: command.slideIds }];
+      return true;
+    case 'renameSection': {
+      const sec = draft.sections?.find((s) => s.id === command.sectionId);
+      if (!sec) throw new StudioError('missing', 'Section not found.');
+      sec.title = command.title;
+      return true;
+    }
+    case 'reorderSections': {
+      const sections = draft.sections ?? [];
+      const byId = new Map(sections.map((s) => [s.id, s]));
+      if (command.order.length !== sections.length || new Set(command.order).size !== sections.length || command.order.some((id) => !byId.has(id))) {
+        throw new StudioError('invalid', 'Section order must include every section once.');
+      }
+      draft.sections = command.order.map((id) => byId.get(id)!);
+      return true;
+    }
+    case 'removeSection':
+      if (!draft.sections?.some((s) => s.id === command.sectionId)) throw new StudioError('missing', 'Section not found.');
+      draft.sections = draft.sections.filter((s) => s.id !== command.sectionId);
+      return true;
+    case 'createTheme':
+    case 'updateTheme':
+    case 'applyTheme':
+      draft.theme = command.theme;
+      return true;
+    case 'upsertSource': {
+      const existing = draft.sources ?? [];
+      const index = existing.findIndex((s) => s.id === command.source.id);
+      if (index >= 0) existing[index] = command.source;
+      else existing.push(command.source);
+      draft.sources = existing;
+      return true;
+    }
+    case 'addSlide': {
       const candidate = blankSlide(command.slideId);
       if (command.template) candidate.template = command.template;
       addSlide(draft, candidate, command.afterId);
-      continue;
+      return true;
     }
-    if (command.operation === 'reorderSlides') {
+    case 'reorderSlides':
       reorderSlides(draft, command.order);
-      continue;
+      return true;
+    default:
+      return false;
+  }
+}
+
+export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Deck {
+  const draft = structuredClone(deck);
+  for (const command of commands) {
+    if (applyDeckOrSectionCommand(draft, command)) continue;
+    if (!('slideId' in command)) {
+      throw new StudioError('invalid', `Command ${command.operation} must be handled at workspace level.`);
     }
     const slide = draft.slides.find(({ id }) => id === command.slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
     if (slide.trashed && command.operation !== 'restoreSlide') throw new StudioError('conflict', 'Restore the slide before editing it.');
+    if (applyElementCommand(slide, command)) continue;
     switch (command.operation) {
       case 'duplicateSlide':
         duplicateSlide(draft, slide, command.newSlideId);
@@ -42,12 +110,43 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       case 'restoreSlide':
         slide.trashed = false;
         break;
+      case 'setSlideLayout':
+        slide.layout = command.layout;
+        break;
+      case 'switchTemplate':
+        slide.template = command.template;
+        break;
+      case 'convertToClassic':
+        slide.template = { id: 'authoring' };
+        break;
+      case 'updateSlide':
+        if (command.title !== undefined) slide.title = command.title;
+        if (command.body !== undefined) slide.body = command.body;
+        if (command.notes !== undefined) slide.notes = command.notes;
+        if (command.layout !== undefined) slide.layout = command.layout;
+        break;
       case 'updateText':
         slide.title = command.title;
         slide.body = command.body;
         break;
+      case 'createDataset':
       case 'updateDataset':
         slide.rows = command.rows;
+        break;
+      case 'linkStatistic':
+        slide.linkedStats = [
+          ...(slide.linkedStats ?? []).filter((s) => s.id !== command.statId),
+          { id: command.statId, label: command.label, rowIndex: command.rowIndex, mode: command.mode },
+        ];
+        break;
+      case 'updateChartStyle':
+        slide.chartStyle = { ...slide.chartStyle, ...command.style };
+        break;
+      case 'updateTable':
+        slide.visualData = { ...slide.visualData, table: command.table };
+        break;
+      case 'updateDiagram':
+        slide.visualData = { ...slide.visualData, diagram: command.diagram };
         break;
       case 'updateNotes':
         slide.notes = command.notes;
@@ -58,42 +157,47 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       case 'setTransition':
         slide.transition = command.transition;
         break;
-      case 'switchTemplate':
-        slide.template = command.template;
+      case 'addMotionTrack': {
+        const current = slide.motion ?? { stages: [], tracks: [] };
+        const hasStage = current.stages.some((s) => s.id === command.track.stageId);
+        const stages = hasStage ? current.stages : [...current.stages, { id: command.track.stageId, trigger: command.stageTrigger }];
+        slide.motion = { stages, tracks: [...current.tracks, command.track] };
         break;
+      }
+      case 'updateKeyframes': {
+        if (!slide.motion) throw new StudioError('missing', 'Motion timeline not found.');
+        const track = slide.motion.tracks.find((t) => t.id === command.trackId);
+        if (!track) throw new StudioError('missing', 'Motion track not found.');
+        track.keyframes = command.keyframes;
+        break;
+      }
+      case 'removeMotionTrack': {
+        if (!slide.motion) throw new StudioError('missing', 'Motion timeline not found.');
+        if (!slide.motion.tracks.some((t) => t.id === command.trackId)) throw new StudioError('missing', 'Motion track not found.');
+        if (slide.motion.tracks.some((t) => t.dependsOn === command.trackId)) {
+          throw new StudioError('conflict', 'Remove dependent motion tracks first.');
+        }
+        slide.motion.tracks = slide.motion.tracks.filter((t) => t.id !== command.trackId);
+        break;
+      }
       case 'updateSmartItems':
         slide.items = command.items;
         break;
       case 'updateVisualData':
         slide.visualData = command.visualData;
         break;
-      case 'insertElement':
-        if ((slide.shapes?.length ?? 0) >= 100 || slide.shapes?.some(({ id }) => id === command.element.id)) {
-          throw new StudioError('conflict', 'The shape identity is in use or the slide is full.');
-        }
-        slide.shapes = [...(slide.shapes ?? []), command.element];
-        break;
-      case 'updateTransform': {
-        const shape = slide.shapes?.find(({ id }) => id === command.elementId);
-        if (!shape) throw new StudioError('missing', 'Shape not found.');
-        shape.geometry = command.geometry;
-        break;
-      }
-      case 'updateStyle': {
-        const shape = slide.shapes?.find(({ id }) => id === command.elementId);
-        if (!shape) throw new StudioError('missing', 'Shape not found.');
-        shape.fill = command.fill;
-        break;
-      }
-      case 'removeElement': {
-        if (!slide.shapes?.some(({ id }) => id === command.elementId)) throw new StudioError('missing', 'Shape not found.');
-        const tracks = slide.motion?.tracks;
-        const removed = tracks?.filter(({ targetId }) => targetId === 'shape:' + command.elementId) ?? [];
-        if (tracks?.some(({ dependsOn }) => removed.some(({ id }) => id === dependsOn))) {
-          throw new StudioError('conflict', 'Remove dependent motion tracks before deleting this shape.');
-        }
-        slide.shapes = slide.shapes.filter(({ id }) => id !== command.elementId);
-        if (slide.motion) slide.motion.tracks = slide.motion.tracks.filter(({ targetId }) => targetId !== 'shape:' + command.elementId);
+      case 'requestTranslation': {
+        const sourceHash = stableHash(slide);
+        slide.translations = {
+          ...slide.translations,
+          [command.locale]: {
+            title: command.draftTitle ?? slide.title,
+            body: command.draftBody ?? slide.body,
+            sourceHash,
+            status: 'draft',
+            provenance: 'manual',
+          },
+        };
         break;
       }
       case 'reviewTranslation':

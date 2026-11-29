@@ -11,6 +11,7 @@
   ],
   "references": [
     { "path": "../i18n" },
+    { "path": "../assets" },
     { "path": "../templates" },
     { "path": "../visuals" },
     { "path": "../quality" },

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -28,6 +29,12 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
     await client.connect(transport);
     const { tools } = await client.listTools();
     assert.ok(tools.some(({ name, inputSchema }) => name === 'batch_commands' && inputSchema.properties.commands));
+    const specTools = JSON.parse(readFileSync('spec/mcp-tools.json', 'utf8'));
+    assert.deepEqual(
+      tools.map((tool) => tool.name).sort(),
+      specTools.tools.map((tool) => tool.name).sort(),
+    );
+
     const call = (name, args = {}) => client.callTool({ name, arguments: args });
     const create = await call('create_deck', { title: 'Protocol presentation', requestId: 'create' });
     assert.equal(create.isError, undefined);
@@ -57,18 +64,279 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
 
     const { structuredContent } = await call('render_slide', { deckId: initial.id, slideId });
     assert.ok(structuredContent.uri.endsWith('/revisions/2/frames/static'));
-    assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 2);
+    assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 6);
     const resource = await client.readResource({ uri: structuredContent.uri });
     assert.equal(resource.contents[0].mimeType, 'image/svg+xml');
     assert.match(resource.contents[0].text, /Hồ sơ nghiên cứu/);
     assert.match(resource.contents[0].text, />-3</);
+    const deckRes = await client.readResource({ uri: `slideforge://decks/${initial.id}` });
+    assert.equal(JSON.parse(deckRes.contents[0].text).revision, 2);
+    const slideRes = await client.readResource({ uri: `slideforge://decks/${initial.id}/slides/${slideId}` });
+    assert.equal(JSON.parse(slideRes.contents[0].text).id, slideId);
+    const tplRes = await client.readResource({ uri: 'slideforge://templates/chart_column' });
+    assert.equal(JSON.parse(tplRes.contents[0].text).id, 'chart_column');
+    const skillRes = await client.readResource({ uri: 'slideforge://skills/academic-deck' });
+    assert.match(skillRes.contents[0].text, /academic presentation/);
+
     const exported = await call('export_deck', { deckId: initial.id, expectedRevision: 2, format: 'svg' });
     assert.equal(exported.isError, undefined);
     const output = await client.readResource({ uri: exported.structuredContent.artifact.uri });
     assert.match(Buffer.from(output.contents[0].blob, 'base64').toString('utf8'), /Hồ sơ nghiên cứu/);
     const prompts = await client.listPrompts();
-    assert.ok(prompts.prompts.some(({ name }) => name === 'review-slide'));
+    assert.deepEqual(
+      prompts.prompts.map(({ name }) => name).sort(),
+      specTools.prompts.slice().sort(),
+    );
     assert.match((await client.getPrompt({ name: 'review-slide', arguments: { deckId: initial.id, slideId } })).messages[0].content.text, /legibility/);
+    assert.match((await client.getPrompt({ name: 'translate-deck', arguments: { deckId: initial.id, targetLocale: 'vi-VN' } })).messages[0].content.text, /vi-VN/);
+  } finally {
+    await client.close();
+    studio.close();
+  }
+});
+
+test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS checks', { timeout: 35000 }, async (t) => {
+  const database = await fixture(t);
+  const studio = new Studio(database);
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'], env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  });
+  const client = new Client({ name: 'slideforge-parity-test', version: '1.0.0' });
+  const seenOps = new Set();
+  let seq = 0;
+  const req = () => `parity-${++seq}`;
+  const call = async (name, args) => {
+    const res = await client.callTool({ name, arguments: args });
+    assert.equal(res.isError, undefined, `${name} failed: ${JSON.stringify(res)}`);
+    return res.structuredContent;
+  };
+  try {
+    await client.connect(transport);
+    const paritySpec = JSON.parse(readFileSync('spec/action-parity.json', 'utf8'));
+
+    // Read query tools smoke
+    assert.equal((await call('get_context', {})).aspectRatio, '16:9');
+    assert.ok((await call('list_templates', {})).templates.length >= 84);
+    assert.equal((await call('get_template', { templateId: 'big-numbers' })).template.id, 'big-numbers');
+    assert.ok((await call('get_template_examples', { templateId: 'chart_column' })).svg.includes('<svg'));
+    assert.ok((await call('list_themes', {})).themes.length >= 3);
+    assert.ok((await call('search_icons', { query: 'check' })).icons.length >= 1);
+    assert.ok((await call('list_capabilities', {})).tools.length === 49);
+
+    // 1. createDeck
+    let deck = (await call('create_deck', { title: 'Parity Deck', requestId: req() })).deck;
+    seenOps.add('createDeck');
+    const deckId = deck.id;
+    let s1 = deck.slides[0].id;
+    const batch = async (commands) => {
+      for (const c of commands) seenOps.add(c.operation);
+      deck = (await call('batch_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands })).deck;
+      return deck;
+    };
+
+    // Deck-level ops
+    await batch([
+      { operation: 'renameDeck', title: 'Parity Deck Renamed' },
+      { operation: 'moveDeck', folder: 'Research' },
+      { operation: 'updateDeckTags', tags: ['v3', 'parity'] },
+      { operation: 'trashDeck' },
+      { operation: 'restoreDeck' },
+      { operation: 'createTheme', theme: { id: 'custom-1', name: 'Custom Theme', accent: '#155B98', background: '#F8F9FA' } },
+      { operation: 'updateTheme', theme: { id: 'custom-1', name: 'Custom Theme 2', accent: '#A83C08', background: '#F8F9FA' } },
+    ]);
+    deck = (await call('apply_theme', { deckId, expectedRevision: deck.revision, requestId: req(), theme: { id: 'custom-1', name: 'Custom Theme 2', accent: '#A83C08', background: '#F8F9FA' } })).deck;
+    seenOps.add('applyTheme');
+
+    // Slide & section ops
+    const s2 = randomUUID();
+    deck = (await call('create_slide', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s2 })).deck;
+    seenOps.add('addSlide');
+    const s3 = randomUUID();
+    deck = (await call('duplicate_slide', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s2, newSlideId: s3 })).deck;
+    seenOps.add('duplicateSlide');
+    deck = (await call('reorder_slides', { deckId, expectedRevision: deck.revision, requestId: req(), slideOrder: [s1, s3, s2] })).deck;
+    seenOps.add('reorderSlides');
+    deck = (await call('trash_slide', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s3 })).deck;
+    seenOps.add('trashSlide');
+    deck = (await call('restore_slide', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s3 })).deck;
+    seenOps.add('restoreSlide');
+
+    const sec1 = randomUUID();
+    const sec2 = randomUUID();
+    await batch([
+      { operation: 'createSection', sectionId: sec1, title: 'Intro', slideIds: [s1] },
+      { operation: 'createSection', sectionId: sec2, title: 'Body', slideIds: [s2] },
+      { operation: 'renameSection', sectionId: sec1, title: 'Introduction' },
+      { operation: 'reorderSections', order: [sec2, sec1] },
+      { operation: 'removeSection', sectionId: sec2 },
+      { operation: 'setSlideHidden', slideId: s3, hidden: true },
+      { operation: 'setSlideLayout', slideId: s1, layout: 'split-60-40' },
+      { operation: 'convertToClassic', slideId: s3 },
+    ]);
+    deck = (await call('switch_template', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, template: { id: 'cards' } })).deck;
+    seenOps.add('switchTemplate');
+    deck = (await call('update_slide', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, title: 'Updated via tool', body: 'Updated body' })).deck;
+    seenOps.add('updateSlide');
+
+    // Element, lock, align, distribute, group, layer, asset ops
+    const svgAsset = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#155B98"/></svg>');
+    const asset1 = (await call('import_asset', { bytesBase64: svgAsset.toString('base64'), requestId: req() })).asset;
+    seenOps.add('importAsset');
+    assert.ok((await call('list_assets', {})).assets.length >= 1);
+
+    const e1 = randomUUID();
+    const e2 = randomUUID();
+    const e3 = randomUUID();
+    const g1 = randomUUID();
+    await batch([
+      { operation: 'insertElement', slideId: s3, element: { id: e1, geometry: { x: 100, y: 120, width: 120, height: 80 }, shape: 'rectangle', fill: '#155B98' } },
+      { operation: 'duplicateElement', slideId: s3, elementId: e1, newElementId: e2 },
+      { operation: 'insertElement', slideId: s3, element: { id: e3, geometry: { x: 500, y: 200, width: 140, height: 90 }, shape: 'image', fill: '#FFFFFF', assetSha256: asset1.sha256 } },
+      { operation: 'updateTransform', slideId: s3, elementId: e2, geometry: { x: 260, y: 150, width: 120, height: 80 } },
+      { operation: 'updateStyle', slideId: s3, elementId: e2, fill: '#A83C08' },
+      { operation: 'groupElements', slideId: s3, groupId: g1, elementIds: [e1, e2] },
+      { operation: 'ungroupElements', slideId: s3, groupId: g1 },
+      { operation: 'reorderLayers', slideId: s3, order: [e3, e2, e1] },
+      { operation: 'alignElements', slideId: s3, elementIds: [e1, e2], align: 'top' },
+      { operation: 'distributeElements', slideId: s3, elementIds: [e1, e2, e3], axis: 'horizontal' },
+      { operation: 'updateImageCrop', slideId: s3, elementId: e3, crop: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 } },
+      { operation: 'replaceAsset', slideId: s3, elementId: e3, assetSha256: asset1.sha256 },
+      { operation: 'setElementLock', slideId: s3, elementId: e1, locked: true },
+    ]);
+    // Locked element check
+    const lockedRes = await client.callTool({
+      name: 'batch_commands',
+      arguments: {
+        deckId, expectedRevision: deck.revision, requestId: req(),
+        commands: [{ operation: 'removeElement', slideId: s3, elementId: e1 }],
+      },
+    });
+    assert.equal(lockedRes.isError, true);
+    assert.equal(lockedRes.structuredContent.code, 'conflict');
+
+    await batch([
+      { operation: 'setElementLock', slideId: s3, elementId: e1, locked: false },
+      { operation: 'removeElement', slideId: s3, elementId: e1 },
+    ]);
+
+    // Text, data, table, diagram, smart items, chart style, linked stat
+    await batch([
+      { operation: 'updateText', slideId: s1, title: 'Parity Metrics', body: 'Measured values 42' },
+      { operation: 'updateSmartItems', slideId: s1, items: [{ id: randomUUID(), title: 'Item A', body: 'Details A' }] },
+      { operation: 'createDataset', slideId: s1, rows: [{ label: 'Alpha', value: 10 }, { label: 'Beta', value: 25 }] },
+      { operation: 'linkStatistic', slideId: s1, statId: 'kpi-1', label: 'Beta KPI', rowIndex: 1, mode: 'value' },
+      { operation: 'updateChartStyle', slideId: s1, style: { accent: '#155B98', showLegend: true, mode: 'grouped' } },
+      { operation: 'updateTable', slideId: s2, table: { headers: ['Col', 'Val'], rows: [['R1', 12]] } },
+    ]);
+    deck = (await call('update_dataset', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, rows: [{ label: 'Alpha', value: 15 }, { label: 'Beta', value: 30 }] })).deck;
+    seenOps.add('updateDataset');
+    deck = (await call('update_diagram', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s2, diagram: { nodes: [{ id: 'n1', label: 'Start' }, { id: 'n2', label: 'End' }], edges: [{ from: 'n1', to: 'n2' }] } })).deck;
+    seenOps.add('updateDiagram');
+
+    // Motion, transition, notes, sources, translation
+    const stageId = randomUUID();
+    const trackId = randomUUID();
+    const track2Id = randomUUID();
+    deck = (await call('update_motion', {
+      deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1,
+      timeline: {
+        stages: [{ id: stageId, trigger: 'onEnter' }],
+        tracks: [{ id: trackId, targetId: 'title', stageId, property: 'opacity', trigger: 'onEnter', durationMs: 300, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }] }],
+      },
+    })).deck;
+    seenOps.add('updateMotion');
+    assert.ok((await call('get_motion', { deckId, slideId: s1 })).motion);
+
+    await batch([
+      { operation: 'setTransition', slideId: s1, transition: { type: 'fade', easing: 'ease-in-out', durationMs: 350 } },
+      { operation: 'addMotionTrack', slideId: s1, stageTrigger: 'onEnter', track: { id: track2Id, targetId: 'body', stageId, property: 'translateY', trigger: 'onEnter', durationMs: 400, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 40 }, { offset: 1, value: 0 }] } },
+      { operation: 'updateKeyframes', slideId: s1, trackId: track2Id, keyframes: [{ offset: 0, value: 24 }, { offset: 1, value: 0 }] },
+      { operation: 'removeMotionTrack', slideId: s1, trackId: track2Id },
+    ]);
+
+    deck = (await call('update_notes', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, notes: 'Private instructor note' })).deck;
+    seenOps.add('updateNotes');
+    deck = (await call('upsert_source', { deckId, expectedRevision: deck.revision, requestId: req(), source: { id: 'src-1', title: 'Internal Study', citation: 'SlideForge 2026' } })).deck;
+    seenOps.add('upsertSource');
+    assert.equal((await call('get_sources', { deckId })).sources.length, 1);
+
+    // Validate & preview
+    assert.equal((await call('validate_slide', { deckId, slideId: s1 })).ok, true);
+    assert.equal((await call('validate_deck', { deckId })).ok, true);
+    const preview = await call('preview_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands: [{ operation: 'updateNotes', slideId: s1, notes: 'Preview only' }] });
+    assert.equal(preview.expectedRevision, deck.revision);
+
+    // Translation tools
+    deck = (await call('request_translation', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, locale: 'vi-VN', draftTitle: 'Chỉ số đối chiếu', draftBody: 'Giá trị đo 42' })).deck;
+    seenOps.add('requestTranslation');
+    const trStatus = await call('get_translation_status', { deckId, slideId: s1 });
+    deck = (await call('review_translation', {
+      deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, locale: 'vi-VN',
+      translation: { title: 'Chỉ số đối chiếu', body: 'Giá trị đo 42', sourceHash: trStatus.translation.sourceHash, status: 'approved', provenance: 'manual' },
+    })).deck;
+    seenOps.add('reviewTranslation');
+
+    // Undo / redo / restoreRevision
+    const revBeforeUndo = deck.revision;
+    await batch([{ operation: 'undo' }]);
+    await batch([{ operation: 'redo' }]);
+    assert.equal((await call('get_revision_history', { deckId })).history.revision, deck.revision);
+    deck = (await call('restore_revision', { deckId, expectedRevision: deck.revision, requestId: req(), targetRevision: revBeforeUndo })).deck;
+    seenOps.add('restoreRevision');
+
+    // DuplicateDeck & CopySlidesAcrossDecks
+    const dupId = randomUUID();
+    const dupDeck = (await call('batch_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands: [{ operation: 'duplicateDeck', newDeckId: dupId }] })).deck;
+    seenOps.add('duplicateDeck');
+    assert.equal(dupDeck.id, dupId);
+    await batch([{ operation: 'copySlidesAcrossDecks', sourceDeckId: dupId, slideIds: [dupDeck.slides[0].id] }]);
+
+    // Backup, export, importDeck
+    const backup = await call('create_backup', { deckId, requestId: req() });
+    seenOps.add('createBackup');
+    const backupBlob = await client.readResource({ uri: backup.artifact.uri });
+    assert.ok(backupBlob.contents[0].blob.length > 0);
+    // Import native into a fresh deck? No, commitImport checks deck.id collision — test import_deck with an independent native deck!
+    const tempStudio = new Studio(':memory:');
+    const extDeck = tempStudio.execute({ operation: 'createDeck', title: 'Imported native', requestId: 'ext-1' });
+    const nativeBytes = await tempStudio.encodeNative(extDeck.id);
+    tempStudio.close();
+    const imported = await call('import_deck', { bytesBase64: Buffer.from(nativeBytes).toString('base64'), format: 'native', requestId: req() });
+    seenOps.add('importDeck');
+    assert.equal(imported.deck.id, extDeck.id);
+
+    const exported = await call('export_deck', { deckId, expectedRevision: deck.revision, format: 'svg' });
+    seenOps.add('exportDeck');
+    assert.equal((await call('get_artifact', { artifactId: exported.artifact.id })).artifact.id, exported.artifact.id);
+
+    // Agent generation, job lookup/cancel, repair
+    const gen = await call('generate_deck', {
+      requestId: req(), title: 'Agent Outline',
+      slides: [{ title: 'Finding 1', body: 'Observed', rows: [{ label: 'A', value: 12 }] }],
+    });
+    seenOps.add('generateDeck');
+    assert.equal((await call('get_job', { jobId: gen.jobId })).job.status, 'completed');
+    assert.equal((await call('cancel_job', { jobId: gen.jobId, requestId: req() })).job.status, 'completed');
+    seenOps.add('cancelJob');
+
+    const repaired = await call('repair_slide', { deckId, expectedRevision: deck.revision, slideId: s1, requestId: req() });
+    seenOps.add('repairSlide');
+    assert.equal(repaired.status, 'unchanged');
+
+    // Presenter open & control
+    const pres = await call('open_presentation', { deckId, expectedRevision: deck.revision, requestId: req() });
+    seenOps.add('openPresentation');
+    const state = await call('list_session_state', { sessionId: pres.session.sessionId });
+    assert.equal(state.state.revision, deck.revision);
+    const ctrl = await call('control_presenter', { sessionId: pres.session.sessionId, command: { action: 'next', expectedSeq: state.state.seq }, requestId: req() });
+    seenOps.add('controlPresenter');
+    assert.equal(ctrl.state.seq, state.state.seq + 1);
+
+    // Assert every single one of the 67 operations in spec/action-parity.json was exercised
+    const expectedOps = paritySpec.operations.map((o) => o.operation);
+    const missing = expectedOps.filter((op) => !seenOps.has(op));
+    assert.deepEqual(missing, [], `Unexercised parity operations: ${missing.join(', ')}`);
+    assert.equal(seenOps.size, 67);
   } finally {
     await client.close();
     studio.close();

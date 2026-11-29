@@ -1,0 +1,119 @@
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { localeTagSchema, templateChoiceSchema } from '@slideforge/contracts';
+import type { Studio } from '@slideforge/service';
+import { deckInput, getDeck, slideInput } from './helpers.js';
+
+const builtInSkills: Record<string, string> = {
+  'academic-deck': 'Structure an academic presentation with explicit questions, methods, sample counts, limitations and sources.',
+  'slide-review': 'Inspect 1080p SVG frames for typography floors, contrast ratios, zero unintended overlap and speaker-note privacy.',
+  'motion-timeline': 'Use deterministic onEnter/onClick stages, bounded durations and reduced-motion fallbacks.',
+};
+
+export function registerResourcesAndPrompts(server: McpServer, studio: Studio) {
+  server.registerResource('slide-frame',
+    new ResourceTemplate('slideforge://decks/{deckId}/slides/{slideId}/revisions/{revision}/frames/{frame}', { list: undefined }),
+    { description: 'Immutable revision-bound SlideForge scene.', mimeType: 'image/svg+xml' },
+    (uri, match) => {
+      const parsed = slideInput.safeParse({ deckId: match.deckId, slideId: match.slideId, revision: Number(match.revision) });
+      const time = match.frame === 'static' ? undefined : z.number().int().min(0).max(120_000).safeParse(Number(match.frame));
+      if (!parsed.success || (time && !time.success)) throw new Error('Invalid slide resource.');
+      const content = studio.revisionSvg(getDeck(studio, parsed.data), parsed.data.slideId, time ? { timeMs: time.data, reduced: false } : undefined);
+      return { contents: [{ uri: uri.href, mimeType: 'image/svg+xml', text: content }] };
+    });
+
+  server.registerResource('deck-snapshot',
+    new ResourceTemplate('slideforge://decks/{id}', { list: undefined }),
+    { description: 'Editable SlideForge presentation JSON snapshot.', mimeType: 'application/json' },
+    (uri, match) => {
+      const id = z.uuid().parse(match.id);
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(studio.get(id)) }] };
+    });
+
+  server.registerResource('slide-snapshot',
+    new ResourceTemplate('slideforge://decks/{id}/slides/{slideId}', { list: undefined }),
+    { description: 'Editable SlideForge slide JSON snapshot.', mimeType: 'application/json' },
+    (uri, match) => {
+      const parsed = slideInput.parse({ deckId: match.id, slideId: match.slideId });
+      const found = studio.get(parsed.deckId).slides.find((s) => s.id === parsed.slideId);
+      if (!found) throw new Error('Slide not found.');
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(found) }] };
+    });
+
+  server.registerResource('template-spec',
+    new ResourceTemplate('slideforge://templates/{id}', { list: undefined }),
+    { description: 'SlideForge semantic template metadata.', mimeType: 'application/json' },
+    (uri, match) => {
+      const id = templateChoiceSchema.options[0].shape.id.or(z.enum(['list', 'textlist'])).parse(match.id);
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(studio.getTemplate(id)) }] };
+    });
+
+  server.registerResource('export-artifact',
+    new ResourceTemplate('slideforge://artifacts/{id}', { list: undefined }),
+    { description: 'Bounded local output from an explicit export request.' },
+    (uri, match) => {
+      const id = z.uuid().parse(match.id);
+      const artifact = studio.artifacts.get(id);
+      return { contents: [{ uri: uri.href, mimeType: artifact.mimeType, blob: Buffer.from(artifact.bytes).toString('base64') }] };
+    });
+
+  server.registerResource('skill-guide',
+    new ResourceTemplate('slideforge://skills/{name}', { list: undefined }),
+    { description: 'SlideForge authoring and verification skill guidance.', mimeType: 'text/plain' },
+    (uri, match) => {
+      const name = String(match.name);
+      const guide = builtInSkills[name];
+      if (!guide) throw new Error('Skill not found.');
+      return { contents: [{ uri: uri.href, mimeType: 'text/plain', text: guide }] };
+    });
+
+  server.registerPrompt('create-academic-deck', {
+    description: 'Draft a structured academic presentation outline and validate every slide.',
+    argsSchema: z.strictObject({ topic: z.string().min(1).max(200), locale: localeTagSchema.optional() }),
+  }, ({ topic, locale }) => ({
+    messages: [{
+      role: 'user',
+      content: { type: 'text', text: `Create a structured academic presentation on "${topic}" (${locale ?? 'en-US'}). Validate each slide with validate_slide and inspect render_slide frames before finalizing.` },
+    }],
+  }));
+
+  server.registerPrompt('review-slide', {
+    description: 'Review a rendered SlideForge slide against academic design criteria.',
+    argsSchema: slideInput,
+  }, ({ deckId, slideId, revision }) => ({
+    messages: [{
+      role: 'user',
+      content: { type: 'text', text: `Review slide ${slideId} in deck ${deckId}${revision ? ` at revision ${revision}` : ''}. Read its editable content and inspect its rendered frame. Check wording, legibility, alignment, chart units, sources and speaker-note privacy. Describe specific issues with evidence before editing.` },
+    }],
+  }));
+
+  server.registerPrompt('repair-deck', {
+    description: 'Repair layout or data issues across a deck while preserving locked elements and source text.',
+    argsSchema: deckInput,
+  }, ({ deckId, revision }) => ({
+    messages: [{
+      role: 'user',
+      content: { type: 'text', text: `Run validate_deck on ${deckId}${revision ? ` (rev ${revision})` : ''}. Use repair_slide for failing slides while keeping user text, numeric rows, and locked elements intact.` },
+    }],
+  }));
+
+  server.registerPrompt('translate-deck', {
+    description: 'Translate slide titles and body text between en-US and vi-VN while preserving protected tokens.',
+    argsSchema: z.strictObject({ deckId: z.uuid(), targetLocale: localeTagSchema }),
+  }, ({ deckId, targetLocale }) => ({
+    messages: [{
+      role: 'user',
+      content: { type: 'text', text: `Check get_translation_status for deck ${deckId}. Draft and review translations for ${targetLocale}, preserving all numeric metrics, URLs, and citation tokens, and verify layout fit via validate_deck.` },
+    }],
+  }));
+
+  server.registerPrompt('motion-review', {
+    description: 'Review slide motion timeline, click stages, and reduced-motion equivalence.',
+    argsSchema: slideInput,
+  }, ({ deckId, slideId }) => ({
+    messages: [{
+      role: 'user',
+      content: { type: 'text', text: `Inspect get_motion for slide ${slideId} in deck ${deckId}. Render start, mid, and end frames via render_slide and confirm reduced-motion behavior.` },
+    }],
+  }));
+}

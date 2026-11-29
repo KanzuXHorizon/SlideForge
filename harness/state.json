@@ -1,20 +1,20 @@
 {
   "schemaVersion": 2,
   "status": "in_progress",
-  "currentGate": "G4",
+  "currentGate": "G7",
   "gates": {
     "G0": "in_progress",
     "G1": "in_progress",
     "G2": "verified",
     "G3": "verified",
     "G4": "in_progress",
-    "G5": "in_progress",
-    "G6": "in_progress",
+    "G5": "verified",
+    "G6": "verified",
     "G7": "in_progress",
     "G8": "in_progress",
     "G9": "pending"
   },
-  "lastVerifiedCommit": "1454e7b",
+  "lastVerifiedCommit": "4defa56",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -24,8 +24,9 @@
     "harness/reviews/motion-slice.md",
     "harness/reviews/editor-presenter-mcp.md",
     "harness/reviews/localization-agent-exports.md",
-    "harness/reviews/catalog-visuals-motion.md"
+    "harness/reviews/catalog-visuals-motion.md",
+    "harness/reviews/mcp-parity-agent.md"
   ],
   "blockers": [],
-  "nextAction": "Proceed to Phase 2: complete G4 Studio journeys & data/asset editing, G5/G6 MCP parity (49 tools) & 30-scenario agent eval, G7 exports & PPTX import, G8 hardening/bench, and G9 clean-checkout release audit."
+  "nextAction": "Phase 3: add PPTX timing subset, verify exports/imports, verify all Studio E2E/a11y/i18n journeys, run security/bench/demo, and execute clean-checkout pnpm verify + pnpm release:verify."
 }

@@ -1,0 +1,55 @@
+import { repairSlideRequestSchema } from '@slideforge/contracts';
+import type { Deck, Slide, TemplateChoice } from '@slideforge/contracts';
+import { StudioError } from '@slideforge/service';
+import type { Studio } from '@slideforge/service';
+
+export { repairSlideRequestSchema };
+
+export type RepairSlideResult =
+  | { status: 'repaired' | 'unchanged'; deck: Deck; attempts: string[] }
+  | { status: 'quality-failed'; attempts: string[]; issue: string };
+
+function candidateTemplates(slide: Slide): TemplateChoice[] {
+  const count = slide.items?.length ?? 0;
+  if (count === 0) return [{ id: 'standard' }];
+  if (slide.rows.length > 0 && count <= 3) return [{ id: 'dashboard' }, { id: 'list', columns: 2, marker: 'bullet' }, { id: 'list', columns: 3, marker: 'bullet' }];
+  if (count <= 4) return [{ id: 'list', columns: 2, marker: 'bullet' }, { id: 'cards' }, { id: 'list', columns: 3, marker: 'bullet' }];
+  return [{ id: 'list', columns: 3, marker: 'bullet' }, { id: 'list', columns: 2, marker: 'bullet' }, { id: 'cards' }];
+}
+
+export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideResult {
+  const parsed = repairSlideRequestSchema.safeParse(input);
+  if (!parsed.success) throw new StudioError('invalid', 'Invalid slide repair request.');
+  const { deckId, expectedRevision, slideId, requestId } = parsed.data;
+  const deck = studio.get(deckId);
+  if (deck.revision !== expectedRevision) {
+    throw new StudioError('conflict', 'This presentation changed before repair could be applied.');
+  }
+  const slide = deck.slides.find((s) => s.id === slideId);
+  if (!slide) throw new StudioError('missing', 'Slide not found.');
+  const locale = deck.sourceLocale ?? 'en-US';
+  const currentQuality = studio.inspectQuality(slide, locale);
+  if (currentQuality.ok) {
+    return { status: 'unchanged', deck, attempts: ['current'] };
+  }
+
+  const attempts: string[] = [];
+  for (const template of candidateTemplates(slide)) {
+    const label = template.id === 'list' ? `list-${template.columns}` : template.id;
+    attempts.push(label);
+    const candidate: Slide = { ...slide, template };
+    const review = studio.inspectQuality(candidate, locale);
+    if (!review.ok) continue;
+    const updated = studio.execute({
+      operation: 'batch_commands',
+      deckId,
+      expectedRevision,
+      requestId,
+      commands: [{ operation: 'switchTemplate', slideId, template }],
+    });
+    return { status: 'repaired', deck: updated, attempts };
+  }
+
+  const issue = currentQuality.diagnostics[0]?.code ?? 'LAYOUT_OVERFLOW';
+  return { status: 'quality-failed', attempts, issue };
+}

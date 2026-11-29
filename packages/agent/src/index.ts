@@ -4,6 +4,9 @@ import type { Deck, GenerationRequest, GenerationResult, GenerationTrace, Slide,
 import { StudioError } from '@slideforge/service';
 import type { Studio } from '@slideforge/service';
 
+export { repairSlideOffline, repairSlideRequestSchema } from './repair.js';
+export type { RepairSlideResult } from './repair.js';
+
 type Outline = GenerationRequest['slides'][number];
 
 const stable = (seed: string, label: string) => {
@@ -21,9 +24,12 @@ function ranked(input: Outline): TemplateChoice[] {
   return input.items.length < 4 ? [{ id: 'cards' }, list(1), list(2)] : [list(2), list(3), { id: 'cards' }];
 }
 
-export function generateOffline(studio: Studio, input: unknown): GenerationResult {
+export function generateOffline(studio: Studio, input: unknown, options?: { signal?: { cancelled: boolean } }): GenerationResult {
   const parsed = generationRequestSchema.safeParse(input);
   if (!parsed.success) throw new StudioError('invalid', 'Invalid structured outline.');
+  if (options?.signal?.cancelled) {
+    return { status: 'cancelled', trace: [], issue: 'CANCELLED' };
+  }
   const outline = parsed.data;
   const hash = createHash('sha256').update(JSON.stringify(outline)).digest('hex');
   const cover: Slide = {
@@ -37,6 +43,9 @@ export function generateOffline(studio: Studio, input: unknown): GenerationResul
   if (!verdict.renderSha256) return { status: 'quality-failed' as const, trace, issue: verdict.issue };
 
   for (const [index, section] of outline.slides.entries()) {
+    if (options?.signal?.cancelled) {
+      return { status: 'cancelled', trace, issue: 'CANCELLED' };
+    }
     const draft: Slide = {
       id: stable(hash, 'slide:' + index), title: section.title, body: section.body,
       items: section.items.map((item, position) => ({ ...item, id: stable(hash, `item:${index}:${position}`) })),

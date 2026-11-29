@@ -57,6 +57,18 @@ export const diagramEdgeSchema = z.strictObject({
   label: shortLabel.optional(),
 });
 
+export const tableDataSchema = z.strictObject({
+  headers: z.array(shortLabel).min(1).max(12),
+  rows: z.array(z.array(z.union([shortLabel, z.number(), z.null()])).max(12)).max(24),
+  align: z.array(z.enum(['left', 'right', 'center'])).max(12).optional(),
+  heatmap: z.boolean().optional(),
+});
+
+export const diagramDataSchema = z.strictObject({
+  nodes: z.array(diagramNodeSchema).max(32),
+  edges: z.array(diagramEdgeSchema).max(64).optional(),
+});
+
 export const visualDataSchema = z.strictObject({
   subtitle: mediumText.optional(),
   footer: shortLabel.optional(),
@@ -70,16 +82,8 @@ export const visualDataSchema = z.strictObject({
   points: z.array(scatterPointSchema).max(120).optional(),
   bins: z.array(z.strictObject({ label: shortLabel, count: z.number().int().min(0).max(1e9) })).max(32).optional(),
   boxes: z.array(boxPlotGroupSchema).max(12).optional(),
-  table: z.strictObject({
-    headers: z.array(shortLabel).min(1).max(12),
-    rows: z.array(z.array(z.union([shortLabel, z.number(), z.null()])).max(12)).max(24),
-    align: z.array(z.enum(['left', 'right', 'center'])).max(12).optional(),
-    heatmap: z.boolean().optional(),
-  }).optional(),
-  diagram: z.strictObject({
-    nodes: z.array(diagramNodeSchema).max(32),
-    edges: z.array(diagramEdgeSchema).max(64).optional(),
-  }).optional(),
+  table: tableDataSchema.optional(),
+  diagram: diagramDataSchema.optional(),
   equation: z.strictObject({
     latex: safeText.max(600),
     caption: mediumText.optional(),

@@ -280,6 +280,9 @@ importers:
 
   packages/service:
     dependencies:
+      '@slideforge/assets':
+        specifier: workspace:*
+        version: link:../assets
       '@slideforge/contracts':
         specifier: workspace:*
         version: link:../contracts

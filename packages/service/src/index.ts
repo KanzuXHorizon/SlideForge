@@ -1,20 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { prepareImage, ImageError } from '@slideforge/assets';
 import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, StudioError } from '@slideforge/contracts';
-import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand } from '@slideforge/contracts';
+import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
+import { validateSlideQuality } from '@slideforge/quality';
 import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
-import { validateSlideQuality } from '@slideforge/quality';
 import { DeckStore } from '@slideforge/storage';
-import { templateRegistry } from '@slideforge/templates';
-import { compileSlide } from './compile.js';
-import { Presentations } from './presentation.js';
-import { localizedSlide, translationStatus, validateTranslation } from './localization.js';
+import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
 import { Artifacts } from './artifacts.js';
+import { compileSlide } from './compile.js';
+import { JobManager } from './jobs.js';
+import { localizedSlide, translationStatus, validateTranslation } from './localization.js';
+import { Presentations } from './presentation.js';
 
 const motionTargets = new Set([
   'title', 'body', 'chart', 'artwork', 'diagram', 'table', 'kpi', 'widget',
@@ -22,15 +24,35 @@ const motionTargets = new Set([
   'citations', 'bilingual', 'poster', 'quote',
 ]);
 
-export { StudioError, ArchiveError };
+const builtInThemes = [
+  { id: 'academic-paper', name: 'Academic Paper', accent: '#A83C08', background: '#F8F9FA' },
+  { id: 'seminar-navy', name: 'Seminar Navy', accent: '#155B98', background: '#192C48' },
+  { id: 'clean-slate', name: 'Clean Slate', accent: '#166534', background: '#F7F8FA' },
+] as const;
+
+const builtInIcons = [
+  { id: 'circle', label: 'Circle marker', style: 'geometric', keywords: ['bullet', 'point', 'status', 'dot'] },
+  { id: 'check', label: 'Check mark', style: 'status', keywords: ['done', 'pass', 'verify', 'approve', 'complete'] },
+  { id: 'diamond', label: 'Diamond node', style: 'geometric', keywords: ['decision', 'milestone', 'highlight', 'key'] },
+] as const;
+
+export { ImageError, StudioError, ArchiveError };
 export { localeTagSchema } from '@slideforge/contracts';
 export { writeDatabaseSnapshot } from '@slideforge/storage';
 export { maxArchiveBytes } from '@slideforge/importer';
 
+function deterministicUuid(seed: string) {
+  const bytes = createHash('sha256').update(seed).digest('hex');
+  return [bytes.slice(0, 8), bytes.slice(8, 12), '5' + bytes.slice(13, 16), '8' + bytes.slice(17, 20), bytes.slice(20, 32)].join('-');
+}
+
 export class Studio {
   private readonly store: DeckStore;
+  private readonly localAssets = new Map<string, AssetBlob['descriptor']>();
   readonly presentations = new Presentations();
   readonly artifacts = new Artifacts();
+  readonly jobs = new JobManager();
+
   constructor(path: string) {
     this.store = new DeckStore(path);
   }
@@ -80,42 +102,102 @@ export class Studio {
       const target = this.store.history(id, currentHistory.redo);
       deck = this.getRevision(id, target.cursor);
       history = { cursor: target.cursor, parent: null, redo: target.redo };
+    } else if (first?.operation === 'duplicateDeck') {
+      if (command.operation === 'batch_commands' && command.commands.length !== 1) {
+        throw new StudioError('invalid', 'duplicateDeck must run as a standalone command.');
+      }
+      if (this.store.get(first.newDeckId)) throw new StudioError('conflict', 'Target deck identity is already in use.');
+      const cloned: Deck = { ...structuredClone(current), id: first.newDeckId, revision: 1, title: `${current.title} (Copy)`.slice(0, 100) };
+      this.store.append(cloned, command.requestId, fingerprint, { cursor: 1, parent: null, redo: null });
+      return cloned;
     } else if (command.operation === 'restoreRevision') {
       deck = this.getRevision(id, command.revision);
     } else {
-      const batch = command.commands;
-      if (!batch.every((item): item is SlideCommand => 'slideId' in item || item.operation === 'reorderSlides')) {
-        throw new StudioError('invalid', 'The edit batch contains a history command.');
-      }
-      deck = editDeck(current, batch);
-      for (const item of batch) {
-        if (item.operation !== 'reviewTranslation') continue;
-        const candidate = deck.slides.find(({ id }) => id === item.slideId)!;
-        validateTranslation(deck, candidate, item.locale, item.translation);
-        if (item.translation.status === 'approved') {
-          const localized = localizedSlide(deck, candidate, item.locale);
-          const layout = planSlide(localized);
-          if (!layout.canFit || inspectTextGeometry(compileSlide(localized, layout, item.locale)).length) {
-            throw new StudioError('invalid', 'The approved translation exceeds the slide layout. Keep it as a draft and revise it.');
+      const batch = command.commands as SlideCommand[];
+      const crossDeck = batch.filter((item): item is Extract<SlideCommand, { operation: 'copySlidesAcrossDecks' }> =>
+        item.operation === 'copySlidesAcrossDecks');
+      const local = batch.filter((item) => item.operation !== 'copySlidesAcrossDecks');
+      deck = local.length ? editDeck(current, local) : structuredClone(current);
+      for (const copy of crossDeck) {
+        const sourceDeck = this.get(copy.sourceDeckId);
+        const assetMap = new Map((deck.assets ?? []).map((a) => [a.sha256, a]));
+        const copiedSlides: Slide[] = [];
+        for (const sid of copy.slideIds) {
+          const found = sourceDeck.slides.find((s) => s.id === sid && !s.trashed);
+          if (!found) throw new StudioError('missing', 'Source slide not found for cross-deck copy.');
+          const clone = structuredClone(found);
+          clone.id = deterministicUuid(`${command.requestId}:${copy.sourceDeckId}:${sid}`);
+          for (const hash of clone.reference?.images ?? []) {
+            const desc = sourceDeck.assets?.find((a) => a.sha256 === hash);
+            if (desc) assetMap.set(desc.sha256, desc);
           }
+          copiedSlides.push(clone);
+        }
+        if (deck.slides.length + copiedSlides.length > 200) throw new StudioError('conflict', 'This presentation has reached its 200-slide limit.');
+        if (assetMap.size) deck.assets = [...assetMap.values()];
+        if (copy.afterId) {
+          const pos = deck.slides.findIndex((s) => s.id === copy.afterId && !s.trashed);
+          if (pos < 0) throw new StudioError('missing', 'Insertion position was not found.');
+          deck.slides.splice(pos + 1, 0, ...copiedSlides);
+        } else {
+          deck.slides.push(...copiedSlides);
         }
       }
-      const changed = new Set(batch.filter((item) =>
-        item.operation === 'updateText' || item.operation === 'updateDataset' ||
-        item.operation === 'switchTemplate' || item.operation === 'updateSmartItems').map(({ slideId }) => slideId));
-      const affected = new Set(batch.filter((item) => item.operation === 'updateMotion' || item.operation === 'updateSmartItems').map(({ slideId }) => slideId));
-      for (const slide of deck.slides) if (slide.motion && affected.has(slide.id)) this.validateMotion(slide.motion, slide);
-      if (deck.slides.some((slide) => {
-        if (!changed.has(slide.id)) return false;
-        const plan = planSlide(slide);
-        return !plan.canFit || inspectTextGeometry(compileSlide(slide, plan)).length > 0;
-      })) {
-        throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
-      }
+      this.validateBatchEdits(deck, batch);
     }
     deck = { ...deck, revision };
     this.store.append(deck, command.requestId, fingerprint, history);
     return deck;
+  }
+
+  private validateBatchEdits(deck: Deck, batch: ReadonlyArray<SlideCommand>) {
+    for (const item of batch) {
+      if (item.operation !== 'reviewTranslation') continue;
+      const candidate = deck.slides.find(({ id }) => id === item.slideId)!;
+      validateTranslation(deck, candidate, item.locale, item.translation);
+      if (item.translation.status === 'approved') {
+        const localized = localizedSlide(deck, candidate, item.locale);
+        const layout = planSlide(localized);
+        if (!layout.canFit || inspectTextGeometry(compileSlide(localized, layout, item.locale)).length) {
+          throw new StudioError('invalid', 'The approved translation exceeds the slide layout. Keep it as a draft and revise it.');
+        }
+      }
+    }
+    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'updateSmartItems', 'updateSlide', 'updateVisualData']);
+    const motionChecks = new Set(['updateMotion', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
+    const changed = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
+      'slideId' in item && layoutChecks.has(item.operation)).map(({ slideId }) => slideId));
+    const affected = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
+      'slideId' in item && motionChecks.has(item.operation)).map(({ slideId }) => slideId));
+    for (const slide of deck.slides) if (slide.motion && affected.has(slide.id)) this.validateMotion(slide.motion, slide);
+    if (deck.slides.some((slide) => {
+      if (!changed.has(slide.id)) return false;
+      const plan = planSlide(slide);
+      return !plan.canFit || inspectTextGeometry(compileSlide(slide, plan)).length > 0;
+    })) {
+      throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
+    }
+  }
+
+  previewCommands(input: unknown) {
+    const parsed = commandSchema.safeParse(input);
+    if (!parsed.success || parsed.data.operation !== 'batch_commands') {
+      throw new StudioError('invalid', 'Provide a valid batch_commands payload to preview.');
+    }
+    const command = parsed.data;
+    const current = this.get(command.deckId);
+    if (current.revision !== command.expectedRevision) {
+      throw new StudioError('conflict', 'This presentation changed. Reopen the saved revision before previewing.');
+    }
+    const batch = command.commands.filter((c): c is SlideCommand => c.operation !== 'undo' && c.operation !== 'redo');
+    const previewDeck = batch.length ? editDeck(current, batch as SlideCommand[]) : structuredClone(current);
+    this.validateBatchEdits(previewDeck, batch as SlideCommand[]);
+    const slideChecks = previewDeck.slides.filter((s) => !s.trashed).map((s) => ({
+      slideId: s.id,
+      quality: this.inspectQuality(s, previewDeck.sourceLocale ?? 'en-US'),
+      renderSha256: createHash('sha256').update(this.revisionSvg(previewDeck, s.id)).digest('hex'),
+    }));
+    return { deckId: previewDeck.id, expectedRevision: current.revision, slides: slideChecks };
   }
 
   getRevision(deckId: string, revision: number): Deck {
@@ -136,18 +218,84 @@ export class Studio {
     return deck;
   }
 
-  list() {
-    return this.store.list();
+  list(filter?: { includeTrashed?: boolean; folder?: string; search?: string }) {
+    const items = this.store.list();
+    if (!filter) {
+      return items.filter(({ id }) => !this.store.get(id)?.trashed);
+    }
+    const q = filter.search?.toLocaleLowerCase();
+    return items.filter((summary) => {
+      const full = this.store.get(summary.id);
+      if (!filter.includeTrashed && full?.trashed) return false;
+      if (filter.folder !== undefined && (full?.folder ?? '') !== filter.folder) return false;
+      if (q && !summary.title.toLocaleLowerCase().includes(q)) return false;
+      return true;
+    });
   }
 
   listTemplates() {
     return templateRegistry.map(({ id, label, maxItems, capability, role }) => ({ id, label, maxItems, capability, role }));
   }
 
+  getTemplate(id: TemplateChoice['id']) {
+    return describeTemplate(id);
+  }
+
+  getTemplateExamples(id: TemplateChoice['id'], locale: LocaleTag = 'en-US') {
+    const slide = sampleSlideForTemplate(id, locale);
+    const svg = renderSvg(compileSlide(slide, undefined, locale));
+    return { template: describeTemplate(id), slide, svg };
+  }
+
+  listThemes(deckId?: string) {
+    const custom = deckId ? (this.get(deckId).theme ? [this.get(deckId).theme!] : []) : [];
+    return [...builtInThemes, ...custom];
+  }
+
+  listAssets(deckId?: string) {
+    if (deckId) return this.get(deckId).assets ?? [];
+    const seen = new Map<string, AssetBlob['descriptor']>(this.localAssets);
+    for (const { id } of this.store.list()) {
+      for (const asset of this.store.get(id)?.assets ?? []) seen.set(asset.sha256, asset);
+    }
+    return [...seen.values()];
+  }
+
+  searchIcons(query = '', limit = 20) {
+    const q = query.trim().toLocaleLowerCase();
+    return builtInIcons.filter((icon) =>
+      !q || icon.id.includes(q) || icon.label.toLocaleLowerCase().includes(q) || icon.keywords.some((k) => k.includes(q)),
+    ).slice(0, Math.max(1, Math.min(limit, 50)));
+  }
+
+  importLocalAsset(bytes: Buffer) {
+    try {
+      const prepared = prepareImage(bytes, 'user-local');
+      this.store.saveAssets([prepared]);
+      this.localAssets.set(prepared.descriptor.sha256, prepared.descriptor);
+      return prepared.descriptor;
+    } catch (error) {
+      if (error instanceof ImageError) throw new StudioError('invalid', error.message);
+      throw error;
+    }
+  }
+
   inspectQuality(slide: Slide, locale: LocaleTag = 'en-US') {
     const plan = planSlide(slide);
     const scene = compileSlide(slide, plan, locale);
     return validateSlideQuality(slide, scene);
+  }
+
+  validateDeck(deckId: string, revision?: number, locales?: LocaleTag[]) {
+    const deck = revision === undefined ? this.get(deckId) : this.getRevision(deckId, revision);
+    const langs = locales?.length ? locales : [deck.sourceLocale ?? 'en-US'];
+    const slides = deck.slides.filter((s) => !s.trashed).flatMap((slide) =>
+      langs.map((locale) => {
+        const localized = localizedSlide(deck, slide, locale);
+        return { slideId: slide.id, locale, ...this.inspectQuality(localized, locale) };
+      }),
+    );
+    return { deckId: deck.id, revision: deck.revision, ok: slides.every((s) => s.ok), slides };
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {
@@ -183,6 +331,24 @@ export class Studio {
   encodeNative(id: string) {
     const deck = this.get(id);
     return encodeNativeDeck(deck, (deck.assets ?? []).map((asset) => this.store.asset(asset)));
+  }
+
+  async createBackupArtifact(deckId: string, revision?: number): Promise<LocalExport> {
+    const deck = revision === undefined ? this.get(deckId) : this.getRevision(deckId, revision);
+    const bytes = await encodeNativeDeck(deck, (deck.assets ?? []).map((asset) => this.store.asset(asset)));
+    return {
+      bytes,
+      extension: 'slideforge',
+      mimeType: 'application/vnd.slideforge+zip',
+      fidelity: {
+        format: 'slideforge',
+        revision: deck.revision,
+        locale: deck.sourceLocale ?? 'en-US',
+        slides: deck.slides.map((s) => ({ id: s.id, frames: 1 })),
+        notesIncluded: true,
+        diagnostics: [],
+      },
+    };
   }
 
   async exportDeck(input: unknown): Promise<LocalExport> {

@@ -12,7 +12,7 @@ export const exportRequestSchema = z.strictObject({
 
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 export type ExportFidelity = {
-  format: ExportRequest['format'];
+  format: ExportRequest['format'] | 'slideforge';
   revision: number;
   locale: 'en-US' | 'vi-VN';
   slides: Array<{ id: string; frames: number }>;

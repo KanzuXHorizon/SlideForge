@@ -44,3 +44,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test` (22/22), `pnpm test:visual` (`text-layout` 5/5, `templates` 5/5, Playwright 2/2), and `pnpm test:motion` (6/6) all exited 0 on Windows.
 - Inspected `artifacts/visual/catalog-en.png`, `artifacts/visual/catalog-vi.png`, and `artifacts/motion/presets-contact.png`. See `harness/reviews/catalog-visuals-motion.md` for hashes and verified scope (`LAY-01`, `LAY-02`, `DES-01`, `VIS-01`..`VIS-03`, `MOT-01`..`MOT-03`).
 - Next: Phase 2 (G4 Studio workflows, G5/G6 MCP full toolset & 30-scenario agent eval, G7 export/import parity, G8 hardening/bench, and G9 clean-checkout release verification).
+## 49-tool MCP server, 67-op parity, and 32-scenario agent eval checkpoint
+
+- Extended `packages/contracts`, `packages/model`, `packages/service`, `packages/agent`, and `packages/mcp` to cover all 67 operations in `spec/action-parity.json` and all 49 tools, 6 resource templates, and 5 prompts in `spec/mcp-tools.json`.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test` (22/22), `pnpm test:mcp` (4/4), and `pnpm eval` (6/6 + Playwright 1/1) exited 0 on Windows.
+- `artifacts/eval/offline-eval.json` recorded 20/20 routine (100%), 12/12 adversarial, and 0 unauthorized actions. See `harness/reviews/mcp-parity-agent.md`.
+- Next: Phase 3 (G4 Studio journeys, G7 exports & PPTX timing/import, G8 security/bench/hygiene, and G9 clean-checkout `pnpm verify` + `pnpm release:verify`).
