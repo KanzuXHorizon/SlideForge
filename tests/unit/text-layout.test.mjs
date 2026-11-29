@@ -6,6 +6,7 @@ import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
 import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDesign } from '../../packages/quality/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
+import { getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from '../../packages/visuals/dist/index.js';
 
 test('font metrics distinguish wide glyphs and Vietnamese combining marks', () => {
   assert.ok(measureText('WWWW', 56, 700).width > measureText('iiii', 56, 700).width);
@@ -509,4 +510,83 @@ test('Vietnamese visual templates avoid untranslated English boilerplate and qua
   };
   const negative = critiqueSlideDesign({ title: 'Bad VI', body: '', rows: [] }, badScene, [], 'vi-VN');
   assert.ok(negative.issues.some((issue) => issue.code === 'UNTRANSLATED_VISUAL_BOILERPLATE' && issue.severity === 'error'));
+});
+
+test('offline Lucide icon engine searches EN/VI synonyms and emits valid scaled SVG marks', () => {
+  const viDb = searchIcons('cơ sở dữ liệu', 'vi-VN', 5);
+  assert.ok(viDb.some((entry) => entry.id === 'database'));
+  const enSec = searchIcons('security', 'en-US', 5);
+  assert.ok(enSec.some((entry) => entry.id.includes('shield')));
+  assert.equal(getIconMeta('database')?.license, 'ISC');
+  assert.equal(resolveRoleIcon('database'), 'database');
+  assert.equal(resolveRoleIcon('api'), 'plug');
+
+  for (const id of ['database', 'server', 'cpu', 'shield', 'git-branch', 'users', 'layers', 'file-text', 'plug', 'cog']) {
+    const marks = iconMarks(id, 500, 400, 32, { color: '#155B98', container: 'rounded', containerFill: '#DBEAFE' });
+    assert.ok(marks.length >= 2, `${id} emits container + vector marks`);
+    for (const mark of marks) {
+      if (mark.kind === 'path') {
+        assert.doesNotMatch(mark.d, /NaN|undefined/);
+        assert.ok(mark.bounds.width > 0 && mark.bounds.height > 0);
+        const startMatch = mark.d.match(/^M\s+([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)/u);
+        assert.ok(startMatch, `${id} starts with absolute M: ${mark.d}`);
+        assert.ok(Number(startMatch[1]) >= 498 && Number(startMatch[1]) <= 534, `${id} start X translated: ${mark.d}`);
+        assert.ok(Number(startMatch[2]) >= 398 && Number(startMatch[2]) <= 434, `${id} start Y translated: ${mark.d}`);
+      }
+    }
+  }
+});
+
+test('flowchart and architecture diagrams render semantic node roles, icons, and labeled routing', () => {
+  const flow = {
+    title: 'Pipeline architecture and routing',
+    body: '',
+    template: { id: 'flow_chart' },
+    rows: [],
+    visualData: {
+      diagram: {
+        nodes: [
+          { id: 'in', label: 'Client', role: 'start' },
+          { id: 'gw', label: 'API Gateway', role: 'api' },
+          { id: 'chk', label: 'Valid?', role: 'decision' },
+          { id: 'db', label: 'Primary DB', role: 'database' },
+          { id: 'err', label: 'Audit Log', role: 'document' },
+        ],
+        edges: [
+          { from: 'in', to: 'gw' },
+          { from: 'gw', to: 'chk' },
+          { from: 'chk', to: 'db', label: 'Yes' },
+          { from: 'chk', to: 'err', label: 'No' },
+        ],
+      },
+    },
+  };
+  const flowScene = compileSlide(flow, undefined, 'en-US');
+  assert.deepEqual(inspectSceneQuality(flowScene), []);
+  assert.ok(flowScene.marks.some((m) => m.kind === 'ellipse' && m.targetId === 'diagram'), 'database cylinder cap rendered');
+  assert.ok(flowScene.marks.some((m) => m.kind === 'path' && m.allowOverlapGroup === 'icon'), 'API/document Lucide icon paths rendered');
+
+  const arch = {
+    ...flow,
+    template: { id: 'architecture' },
+    visualData: {
+      diagram: {
+        nodes: [
+          { id: 'api', label: 'Ingress API', role: 'api' },
+          { id: 'svc', label: 'Worker Pool', role: 'service' },
+          { id: 'q', label: 'Job Queue', role: 'queue' },
+          { id: 'db', label: 'Postgres', role: 'database' },
+        ],
+        edges: [
+          { from: 'api', to: 'svc', label: 'RPC' },
+          { from: 'svc', to: 'q' },
+          { from: 'q', to: 'db' },
+        ],
+      },
+    },
+  };
+  const archScene = compileSlide(arch, undefined, 'en-US');
+  assert.deepEqual(inspectSceneQuality(archScene), []);
+  assert.ok(archScene.marks.some((m) => m.kind === 'text' && m.text === 'RPC'), 'architecture edge label rendered');
+  assert.ok(archScene.marks.some((m) => m.kind === 'path' && m.allowOverlapGroup === 'icon'), 'architecture node icons rendered');
 });

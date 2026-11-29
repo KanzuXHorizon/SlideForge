@@ -7,6 +7,8 @@ import { compileTableOrPlanningTemplate } from './tables.js';
 import { compileWidgetOrAcademicTemplate, evaluateCalculator } from './widgets.js';
 
 export type { DataValidationIssue } from './charts.js';
+export type { IconMetadata, IconRenderOptions } from './icons.js';
+export { getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from './icons.js';
 export { evaluateCalculator, validateChartData, validateDiagramGraph };
 
 export function compileVisualTemplate(

@@ -11,6 +11,7 @@
   "dependencies": {
     "@slideforge/contracts": "workspace:*",
     "@slideforge/design-tokens": "workspace:*",
-    "@slideforge/scene": "workspace:*"
+    "@slideforge/scene": "workspace:*",
+    "lucide-static": "^1.84.0"
   }
 }

@@ -1,5 +1,6 @@
 import { flowchartDiagram, type Slide, type VisualData } from '@slideforge/contracts';
 import type { Mark, Point, Rect } from '@slideforge/scene';
+import { iconMarks, resolveRoleIcon } from './icons.js';
 import { contrastTextFor, makeText, wrapTextLines, type SlideThemeSpec } from './shared.js';
 
 type Graph = NonNullable<VisualData['diagram']>;
@@ -7,6 +8,11 @@ type Node = Graph['nodes'][number];
 type Edge = NonNullable<Graph['edges']>[number];
 type PositionedNode = Rect & { rank: number };
 const targetId = 'diagram';
+
+const ICON_ROLES = new Set([
+  'service', 'api', 'server', 'queue', 'actor', 'person', 'document', 'milestone',
+  'module', 'component', 'external', 'input', 'output', 'state', 'hub', 'spoke',
+]);
 
 function groupRanks(nodes: Node[], edges: Edge[]): Node[][] {
   if (!edges.length) {
@@ -38,7 +44,7 @@ function placeNodes(columns: Node[][], slot: Rect) {
   const columnWidth = (slot.width - 48) / columns.length;
   const widestColumn = Math.max(...columns.map((column) => column.length));
   const rowHeight = Math.min(190, (slot.height - 100) / widestColumn);
-  const nodeWidth = Math.min(300, columnWidth * 0.56);
+  const nodeWidth = Math.min(268, columnWidth * 0.52);
   const nodeHeight = Math.min(106, rowHeight * 0.76);
   for (const [rank, column] of columns.entries()) {
     for (const [row, node] of column.entries()) {
@@ -65,13 +71,18 @@ function connectionMarks(
     ? [start, { x: elbow, y: start.y }, { x: elbow, y: end.y }, end]
     : [start, { x: exit, y: start.y }, { x: exit, y: gutter }, { x: entry, y: gutter }, { x: entry, y: end.y }, end];
   const marks: Mark[] = [];
+  const dashed = !adjacent && target.rank <= source.rank;
   for (const [index, from] of points.slice(0, -1).entries()) {
     const to = points[index + 1]!;
     if (from.x === to.x && from.y === to.y) continue;
-    marks.push({ kind: 'line', x1: from.x, y1: from.y, x2: to.x, y2: to.y,
-      stroke: theme.muted, strokeWidth: 2.5, targetId });
+    marks.push({
+      kind: 'line', x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+      stroke: theme.muted, strokeWidth: 2.5,
+      ...(dashed ? { strokeDasharray: '7 5' } : {}),
+      targetId,
+    });
   }
-  const arrowLength = Math.min(13, end.x - entry);
+  const arrowLength = Math.min(13, Math.max(8, end.x - entry));
   marks.push({ kind: 'polygon', points: [[end.x, end.y], [end.x - arrowLength, end.y - 6], [end.x - arrowLength, end.y + 6]], fill: theme.muted, targetId });
   if (edge.label?.trim()) {
     const labelStart = start.y === end.y ? start.x : elbow;
@@ -79,31 +90,69 @@ function connectionMarks(
     const x2 = adjacent ? end.x : Math.max(entry, exit);
     const y = adjacent ? end.y : gutter;
     marks.push(makeText(edge.label, (x1 + x2) / 2, y - 10, 22, {
-      align: 'middle', maxWidth: Math.max(1, x2 - x1 - 6), weight: 600, fill: theme.ink,
+      align: 'middle', maxWidth: Math.max(120, x2 - x1 + 24), weight: 600, fill: theme.ink,
       backgroundFill: theme.background, targetId,
     }));
   }
   return marks;
 }
 
-function nodeMarks(node: Node, box: PositionedNode, theme: SlideThemeSpec): Mark[] {
-  const decision = node.role === 'decision';
+export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideThemeSpec): Mark[] {
+  const decision = node.role === 'decision' || node.variant === 'decision';
   const terminal = node.role === 'start' || node.role === 'end';
+  const database = node.role === 'database' || node.role === 'storage' || node.variant === 'database';
+  const sharp = theme.surfaceStyle === 'swiss-sharp';
   const fill = decision ? theme.accent : terminal ? theme.ink : theme.surface;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
-  const shape: Mark = decision
-    ? { kind: 'polygon', points: [[x, box.y], [box.x + box.width, y], [x, box.y + box.height], [box.x, y]], fill, targetId }
-    : { kind: 'rect', x: box.x, y: box.y, width: box.width, height: box.height, fill,
-      radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : terminal ? box.height / 2 : 6,
-      stroke: terminal ? undefined : theme.border, strokeWidth: 2, targetId };
+  const shapes: Mark[] = [];
+  let textCenterX = x;
+  let textCenterY = y;
+  let maxWidth = decision ? box.width * 0.62 : box.width - 24;
+
+  if (decision) {
+    shapes.push({ kind: 'polygon', points: [[x, box.y], [box.x + box.width, y], [x, box.y + box.height], [box.x, y]], fill, targetId });
+  } else if (database) {
+    const capH = Math.min(22, Math.max(14, box.height * 0.22));
+    shapes.push({
+      kind: 'rect', x: box.x, y: box.y + capH / 2, width: box.width, height: box.height - capH / 2,
+      fill, radius: sharp ? 0 : 8, stroke: theme.border, strokeWidth: 2, targetId,
+    });
+    shapes.push({
+      kind: 'ellipse', x: box.x, y: box.y, width: box.width, height: capH,
+      fill: theme.surfaceAlt, stroke: theme.border, strokeWidth: 2, targetId, allowOverlapGroup: 'node-cap',
+    });
+    textCenterY = y + capH * 0.3;
+  } else {
+    shapes.push({
+      kind: 'rect', x: box.x, y: box.y, width: box.width, height: box.height, fill,
+      radius: sharp ? 0 : terminal ? box.height / 2 : 6,
+      stroke: terminal ? undefined : theme.border, strokeWidth: 2, targetId,
+    });
+    const showIcon = !terminal && box.width >= 150 && (Boolean(node.icon) || (node.role ? ICON_ROLES.has(node.role) : false) || node.variant === 'icon-leading' || node.variant === 'service-card');
+    if (showIcon) {
+      const iconId = node.icon ?? resolveRoleIcon(node.role);
+      const iconSize = Math.min(24, Math.max(18, Math.round(box.height * 0.26)));
+      const iconX = box.x + 16;
+      const iconY = y - iconSize / 2;
+      shapes.push(...iconMarks(iconId, iconX, iconY, iconSize, {
+        color: theme.accent,
+        strokeWidth: 2,
+        targetId,
+        allowOverlapGroup: 'icon',
+      }));
+      const pad = iconSize + 24;
+      textCenterX = box.x + pad + (box.width - pad - 12) / 2;
+      maxWidth = Math.max(40, box.width - pad - 16);
+    }
+  }
+
   const options = { align: 'middle', weight: 700, fill: contrastTextFor(fill), backgroundFill: fill, targetId } as const;
-  const maxWidth = decision ? box.width * 0.62 : box.width - 24;
   const maxLines = box.height >= 80 ? 3 : box.height >= 56 ? 2 : 1;
   const copy = [node.label, node.sublabel].filter(Boolean).join(' ');
-  const lines = wrapTextLines(copy, x, 0, Math.max(1, maxWidth), 22, 25, maxLines, options);
-  const offset = y + 7 - (lines.length - 1) * 12.5;
-  return [shape, ...lines.map((mark) => mark.kind === 'text'
+  const lines = wrapTextLines(copy, textCenterX, 0, Math.max(1, maxWidth), 22, 25, maxLines, options);
+  const offset = textCenterY + 7 - (lines.length - 1) * 12.5;
+  return [...shapes, ...lines.map((mark) => mark.kind === 'text'
     ? { ...mark, y: mark.y + offset, bounds: { ...mark.bounds, y: mark.bounds.y + offset } }
     : mark)];
 }
@@ -117,6 +166,6 @@ export function compileFlowchart(slide: Slide, slot: Rect, theme: SlideThemeSpec
   return [
     ...valid.flatMap((edge, index) =>
       connectionMarks(edge, positions.get(edge.from)!, positions.get(edge.to)!, slot.y + 42 + (index % 3) * 10, theme)),
-    ...nodes.flatMap((node) => nodeMarks(node, positions.get(node.id)!, theme)),
+    ...nodes.flatMap((node) => semanticNodeMarks(node, positions.get(node.id)!, theme)),
   ];
 }

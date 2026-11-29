@@ -124,3 +124,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Added optional `container: 'open' | 'framed'` chart grammar via shared `plotBox()`, `tabularNums` on numeric chart/KPI/table marks, complete `vi-VN` fallback localization across `packages/visuals`, and `UNTRANSLATED_VISUAL_BOILERPLATE` negative audit diagnostics.
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:visual` (22/22 + 6/6 + 3/3), `pnpm test:i18n` (2/2 + 1/1), `pnpm test:export` (2/2 + 3/3), and `node scripts/polish-audit.mjs --tag charts-vi-l10n` (168/168) all exited 0.
 - Inspected 1920×1080 VI chart PNG renders; see `harness/reviews/design-overhaul-charts-vi.md`. Next build the offline iconography engine and semantic diagram node variants.
+
+## Offline iconography and semantic diagram engine checkpoint
+
+- Installed ISC-licensed `lucide-static` (2,151 icons), created `packages/visuals/src/icons.ts` with EN/VI search and scaled vector mark emission, and upgraded `flowchart.ts` & `diagrams.ts` (`compileArchitecture`) with semantic node roles, database cylinders, decision diamonds, and labeled elbow routing.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:visual` (24/24 + 6/6 + 3/3), `pnpm test:export` (2/2 + 3/3), `pnpm test:mcp` (4/4), `pnpm audit --prod` (0), and `node scripts/polish-audit.mjs --tag icons-diagrams` (168/168) all exited 0.
+- Inspected 1920×1080 EN/VI flowchart and architecture PNG renders; see `harness/reviews/design-overhaul-icons-diagrams.md`. Next polish the Studio workspace and inspector UI.

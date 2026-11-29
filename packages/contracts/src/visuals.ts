@@ -51,7 +51,16 @@ export const diagramNodeSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/),
   label: shortLabel,
   sublabel: mediumText.optional(),
-  role: z.enum(['start', 'step', 'decision', 'hub', 'spoke', 'end', 'person', 'service']).optional(),
+  role: z.enum([
+    'start', 'step', 'process', 'decision', 'hub', 'spoke', 'end', 'person', 'actor',
+    'service', 'database', 'storage', 'api', 'server', 'queue', 'document', 'module',
+    'component', 'state', 'milestone', 'external', 'input', 'output',
+  ]).optional(),
+  icon: z.string().regex(/^[a-z0-9-]{1,64}$/).optional(),
+  variant: z.enum([
+    'default', 'minimal', 'icon-leading', 'icon-above', 'circle', 'filled',
+    'outlined', 'editorial', 'service-card', 'database', 'decision', 'status',
+  ]).optional(),
   parentId: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/).optional(),
   lane: shortLabel.optional(),
   start: z.number().min(0).max(1000).optional(),

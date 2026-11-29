@@ -10,11 +10,20 @@ function escape(value: string): string {
 
 type ImageResolver = (sha256: string) => { mime: string; base64: string } | undefined;
 
-function styleAttrs(mark: { stroke?: string; strokeWidth?: number; strokeDasharray?: string; opacity?: number }) {
+function styleAttrs(mark: {
+  stroke?: string;
+  strokeWidth?: number;
+  strokeDasharray?: string;
+  strokeLinecap?: 'round' | 'butt' | 'square';
+  strokeLinejoin?: 'round' | 'miter' | 'bevel';
+  opacity?: number;
+}) {
   const stroke = mark.stroke ? ` stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"` : '';
   const dash = mark.strokeDasharray ? ` stroke-dasharray="${escape(mark.strokeDasharray)}"` : '';
+  const cap = mark.strokeLinecap ? ` stroke-linecap="${mark.strokeLinecap}"` : '';
+  const join = mark.strokeLinejoin ? ` stroke-linejoin="${mark.strokeLinejoin}"` : '';
   const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
-  return stroke + dash + opacity;
+  return stroke + dash + cap + join + opacity;
 }
 
 function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined, index: number): string {
@@ -35,8 +44,9 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
         : mark.strokeDasharray
           ? ` stroke-dasharray="${escape(mark.strokeDasharray)}"`
           : '';
+      const cap = mark.strokeLinecap ? ` stroke-linecap="${mark.strokeLinecap}"` : '';
       const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
-      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}" stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"${stroke}${opacity}/>`;
+      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}" stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"${stroke}${cap}${opacity}/>`;
     }
     case 'text': {
       const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';

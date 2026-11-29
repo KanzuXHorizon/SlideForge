@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Build offline iconography registry and semantic diagram node roles/routing across visuals and flowchart/architecture diagrams.",
+  "nextAction": "Polish Studio workspace visual hierarchy, stage framing, grouped inspector cards, and slide rail thumbnails while preserving all accessible selectors.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Open vs framed chart containers, tabular numerals, complete VI visual localization, and negative boilerplate audit",
-    "evidence": "harness/reviews/design-overhaul-charts-vi.md"
+    "lastVerifiedSlice": "Offline Lucide iconography engine and semantic diagram node variants/routing",
+    "evidence": "harness/reviews/design-overhaul-icons-diagrams.md"
   }
 }

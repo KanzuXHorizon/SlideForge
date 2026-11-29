@@ -1,6 +1,6 @@
-import type { LocaleTag, Slide } from '@slideforge/contracts';
+import type { LocaleTag, Slide, VisualData } from '@slideforge/contracts';
 import type { Mark, Rect } from '@slideforge/scene';
-import { compileFlowchart } from './flowchart.js';
+import { compileFlowchart, semanticNodeMarks } from './flowchart.js';
 import { compileVenn } from './venn.js';
 import {
   contrastTextFor,
@@ -234,8 +234,21 @@ function compileHubAndSpoke(slide: Slide, slot: Rect, locale: LocaleTag, theme: 
 }
 
 function compileArchitecture(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4, locale).map((i, idx) => ({ id: `n${idx}`, label: i.title }));
-  const edges = slide.visualData?.diagram?.edges ?? nodes.slice(1).map((n, i) => ({ from: nodes[i]!.id, to: n.id }));
+  const raw = slide.visualData?.diagram;
+  const nodes: NonNullable<VisualData['diagram']>['nodes'] = raw?.nodes?.length
+    ? raw.nodes
+    : itemsOf(slide, 4, locale).map((i, idx) => ({
+        id: `n${idx}`,
+        label: i.title,
+        sublabel: i.body,
+        role: (['api', 'service', 'queue', 'database'] as const)[idx % 4],
+      }));
+  const edges: NonNullable<NonNullable<VisualData['diagram']>['edges']> =
+    raw?.edges ?? nodes.slice(1).map((n, i) => ({ from: nodes[i]!.id, to: n.id }));
+  const hasExplicitRoles = nodes.some((n) => n.role || n.icon || n.variant) || edges.some((e) => e.label);
+  if (hasExplicitRoles && nodes.length <= 12) {
+    return compileFlowchart({ ...slide, visualData: { ...slide.visualData, diagram: { nodes, edges } } }, slot, theme);
+  }
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const n = Math.min(nodes.length, 6);
   const cols = Math.min(n, 4);
@@ -254,13 +267,9 @@ function compileArchitecture(slide: Slide, slot: Rect, locale: LocaleTag, theme:
     if (!a || !b) continue;
     marks.push({ kind: 'line', x1: a.cx, y1: a.cy, x2: b.cx, y2: b.cy, stroke: theme.ink, strokeWidth: 3, targetId: 'diagram' });
   }
-  nodes.slice(0, n).forEach((node, idx) => {
+  nodes.slice(0, n).forEach((node) => {
     const { cx, cy } = pos.get(node.id)!;
-    const fill = theme.series[idx % theme.series.length]!;
-    const txtFill = contrastTextFor(fill);
-    const r = theme.surfaceStyle === 'swiss-sharp' ? 0 : 8;
-    marks.push({ kind: 'rect', x: cx - 125, y: cy - 52, width: 250, height: 104, radius: r, fill, targetId: 'diagram' });
-    marks.push(makeText(node.label, cx, cy + 8, 22, { align: 'middle', weight: 700, fill: txtFill, maxWidth: 210, backgroundFill: fill, targetId: 'diagram' }));
+    marks.push(...semanticNodeMarks(node, { x: cx - 125, y: cy - 52, width: 250, height: 104, rank: 0 }, theme));
   });
   return marks;
 }

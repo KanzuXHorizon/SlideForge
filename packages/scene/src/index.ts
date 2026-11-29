@@ -9,8 +9,8 @@ export type Mark = (
   | ({ kind: 'image'; assetSha256: string; crop?: Rect; opacity?: number } & Rect)
   | ({ kind: 'ellipse'; fill: string; stroke?: string; strokeWidth?: number; opacity?: number } & Rect)
   | { kind: 'polygon'; points: Array<readonly [number, number]>; fill: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; strokeDasharray?: string; opacity?: number }
-  | { kind: 'path'; d: string; bounds: Rect; fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string; opacity?: number }
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; strokeDasharray?: string; strokeLinecap?: 'round' | 'butt' | 'square'; opacity?: number }
+  | { kind: 'path'; d: string; bounds: Rect; fill?: string; stroke?: string; strokeWidth?: number; strokeDasharray?: string; strokeLinecap?: 'round' | 'butt' | 'square'; strokeLinejoin?: 'round' | 'miter' | 'bevel'; opacity?: number }
   | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; truncated?: true; fill: string; size: number; weight?: number; fontFamily?: 'sans' | 'serif' | 'mono'; letterSpacing?: number; tabularNums?: boolean; align?: 'start' | 'middle' | 'end'; opacity?: number }
 ) & {
   targetId?: string;
