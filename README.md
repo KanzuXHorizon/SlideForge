@@ -1,12 +1,18 @@
-# SlideForge Engineering Kit v3 — final audited specification — start here
+# SlideForge
 
-This is a **specification and executable preflight harness**, not a built application. Original implementation is to be created by Codex in this directory. The intended outcome is a professional, independent local-first smart presentation studio, MCP server and MCP host/client, usable throughout university. Default Windows 11 / Linux, bilingual Vietnamese and English. No paid APIs, remote deployment or proprietary vendor dependency required for the offline core.
+An independent local-first presentation studio in development. The first checkpoint supports creating a presentation, editing its slide text and numeric chart, saving, reopening and presenting the saved slide. The acceptance plan also covers an MCP server and host, motion, bilingual editing, import and export.
+
+## Run the Studio
+
+With Node.js 22.18+ and pnpm 10.29.2, run `pnpm install --frozen-lockfile` and `pnpm dev`. Open the loopback URL printed by the server. Decks are stored in the local application data directory. Set `SLIDEFORGE_DB` to use a different SQLite file and `SLIDEFORGE_PORT` to use a different port.
+
+Run `pnpm doctor`, `pnpm lint`, `pnpm typecheck`, `pnpm test:architecture` and `pnpm test` for the current checks. Install a browser with `pnpm exec playwright install chromium` and run `pnpm test:e2e` after building for the browser journey.
 
 ## First run (Vietnamese)
 1. Extract this ZIP into a NEW project folder (e.g. `D:\Projects\SlideForge`). Keep the folder structure. Install/update Codex using its official instructions; confirm it supports Goals. Install a supported Node.js LTS (Node 22 or newer if verified compatible); run `node scripts/preflight.mjs` and `node scripts/audit-kit.mjs` from root. Preflight checks kit contents and original ZIP hashes; it is NOT a product test.
 2. Open this directory in Codex, initialize git only after reading `.gitignore`, keep all `fixtures/private` data local. Do not upload the ZIP/repo containing private originals. `GOAL.md` is the canonical Goal; the separately delivered GOAL prompt file has identical text. Paste its one-line `/goal ...` command in a Goal-capable Codex surface (or paste the objective without `/goal` in an existing Goal field). Do not run `/goal` in PowerShell.
 3. Codex reads AGENTS.md and follows the gate sequence. Normal product decisions are delegated; explicit permission, spending, secrets or destructive actions are not. Goal completion is evidence-driven, not a timer. If session budget/approval stops work, reopen same project and use `/goal resume` if supported and active, or set the same objective again. It reads durable state, not conversation memory.
-4. After implementation use `pnpm doctor`, `pnpm dev`, `pnpm demo`, `pnpm verify`, `pnpm release:verify`. These are **future implementation commands**, not commands that already exist in this starter kit. See PLANS for which gates introduce each command. The preflight and evidence-lint scripts are the executable code already supplied.
+4. Follow PLANS for the gates that introduce `pnpm demo`, `pnpm verify` and `pnpm release:verify`.
 
 ## Reading order
 - `AGENTS.md`: compact repository operating contract; `GOAL.md`: completion objective; `PLANS.md`: execution plan and acceptance checkpoints.
@@ -19,4 +25,4 @@ This is a **specification and executable preflight harness**, not a built applic
 Feature parity is measured against 73 observed reference entries (including lifecycle/classic roles), plus motion, localization/translation, academic and visual extensions; not a copy of proprietary UI, source or internal formats. Native player supports motion; PPTX requires an explicitly tested supported subset with loss reports. No guarantee that a single agent session completes this large engineering project, that aesthetics exceed all commercial products, or that measured autonomy reaches 90% before testing. Mandatory tests cannot be waived by an aesthetic score.
 
 ## V3 audit additions
-Read docs/FINAL_AUDIT_V3.md for evidence and limits. The binding refinements are docs/USER_JOURNEYS.md, docs/SLIDE_DESIGN_SYSTEM.md, docs/MCP_ACTION_PARITY.md, spec/layout-rules.json, spec/action-parity.json and fixtures/public/v3-journeys.json. Run both starter checks. The app is NOT implemented. The original V2 commands still apply; new acceptance IDs are in the registry.
+Read docs/FINAL_AUDIT_V3.md for evidence and limits. The binding refinements are docs/USER_JOURNEYS.md, docs/SLIDE_DESIGN_SYSTEM.md, docs/MCP_ACTION_PARITY.md, spec/layout-rules.json, spec/action-parity.json and fixtures/public/v3-journeys.json. The acceptance IDs are in the registry and current implementation evidence is under harness.

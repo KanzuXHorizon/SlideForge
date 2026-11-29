@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import type { Deck, Slide } from '@slideforge/contracts';
+import { execute, svgUrl } from './client';
+
+function SlideInspector({ slide, busy, save, onDirty }: {
+  slide: Slide;
+  busy: boolean;
+  save: (title: string, body: string, rows: Slide['rows']) => Promise<void>;
+  onDirty: (dirty: boolean) => void;
+}) {
+  const [title, setTitle] = useState(slide.title);
+  const [body, setBody] = useState(slide.body);
+  const [nextKey, setNextKey] = useState(slide.rows.length);
+  const [rows, setRows] = useState(() => slide.rows.map(({ label, value }, key) => ({ key, label, value: String(value) })));
+  const dirty = title !== slide.title || body !== slide.body ||
+    rows.length !== slide.rows.length || rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
+
+  useEffect(() => {
+    onDirty(dirty);
+    if (!dirty) return;
+    const keepDraft = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', keepDraft);
+    return () => window.removeEventListener('beforeunload', keepDraft);
+  }, [dirty, onDirty]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    await save(title, body, rows.map(({ label, value }) => ({ label, value: Number(value) })));
+  }
+
+  function update(key: number, cell: 'label' | 'value', value: string) {
+    setRows((current) => current.map((row) => row.key === key ? { ...row, [cell]: value } : row));
+  }
+
+  return <form className="inspector" onSubmit={submit}>
+    <h2>Slide content</h2>
+    <fieldset disabled={busy} className="inspector-fields">
+      <label>Slide title<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <label>Slide body<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+      <fieldset className="chart-form">
+        <legend>Chart data</legend>
+        <table>
+          <thead><tr><th scope="col">Category</th><th scope="col">Value</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{rows.map((row, index) => <tr key={row.key}>
+            <td><input required maxLength={24} aria-label={`Category ${index + 1}`} value={row.label} onChange={(event) => update(row.key, 'label', event.target.value)} /></td>
+            <td><input required type="number" min="-1000000000" max="1000000000" step="any" aria-label={`Value ${index + 1}`} value={row.value} onChange={(event) => update(row.key, 'value', event.target.value)} /></td>
+            <td><button type="button" className="remove" aria-label={`Remove data row ${index + 1}`} onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}>×</button></td>
+          </tr>)}</tbody>
+        </table>
+        <button type="button" className="secondary" disabled={rows.length >= 6} onClick={() => {
+          setRows((current) => [...current, { key: nextKey, label: '', value: '' }]);
+          setNextKey((current) => current + 1);
+        }}>Add data row</button>
+      </fieldset>
+      <button className="primary" disabled={!dirty}>Save slide</button>
+    </fieldset>
+  </form>;
+}
+
+export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) {
+  const [deck, setDeck] = useState(initial);
+  const [selected, setSelected] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState('');
+  const slide = deck.slides[selected] ?? deck.slides[0];
+  if (!slide) return <p role="alert">This presentation has no slides.</p>;
+  const slideId = slide.id;
+
+  async function save(title: string, body: string, rows: Slide['rows']) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      setDeck(await execute({
+        operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(),
+        commands: [{ operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows }],
+      }));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'The slide could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <header className="topbar editor-bar">
+      {brand}
+      <h1>{deck.title}</h1>
+      <span className="save-state" role="status">{busy ? 'Saving…' : dirty || error ? 'Unsaved' : 'Saved'}</span>
+      <a className="primary" href={`/present/${deck.id}`}>Present</a>
+    </header>
+    <main className="editor">
+      <nav className="rail" aria-label="Slides">
+        {deck.slides.map((item, index) => <button type="button" key={item.id} className="thumbnail" disabled={busy || (dirty && index !== selected)} aria-current={index === selected ? 'true' : undefined} onClick={() => setSelected(index)}>
+          <img src={`${svgUrl(deck.id, item.id)}?v=${deck.revision}`} alt="" />
+          <span>{index + 1}. {item.title || 'Blank slide'}</span>
+        </button>)}
+      </nav>
+      <section className="canvas" aria-label="Canvas">
+        <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}`} alt="Slide preview" />
+      </section>
+      <aside className="inspector-panel">
+        {error && <p className="problem" role="alert">{error}</p>}
+        <SlideInspector key={`${slide.id}:${deck.revision}`} slide={slide} busy={busy} save={save} onDirty={setDirty} />
+      </aside>
+    </main>
+  </>;
+}

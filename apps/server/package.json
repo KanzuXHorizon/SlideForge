@@ -1,0 +1,8 @@
+{
+  "name": "@slideforge/server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@slideforge/service": "workspace:*"
+  }
+}

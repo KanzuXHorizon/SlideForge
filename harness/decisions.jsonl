@@ -1,1 +1,2 @@
 
+{"id":"bootstrap-sqlite","category":"delegated","question":"Which local SQLite adapter should the first slice exercise?","decision":"Use Node 22.18+ node:sqlite DatabaseSync for the initial adapter.","rationale":"The actual Windows runtime exercised WAL, strict tables and process restart without a native add-on installation. Node 22 emits an experimental warning, so keep the adapter behind storage and verify Linux before release.","requirementIds":["ENG-01","MOD-02","REL-01"],"resolvedWithoutQuestion":true,"evidence":["harness/reviews/manual-slice.md"]}

@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.server.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "declaration": false,
+    "noEmit": true
+  },
+  "include": [
+    "apps/studio/src"
+  ]
+}

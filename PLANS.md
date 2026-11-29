@@ -1,5 +1,7 @@
 # Living execution plan — G0–G9
 
+The initial manual path now runs in a real browser with SQLite persistence and a single SVG scene path. See `harness/tasks/manual-slice.md` and `harness/reviews/manual-slice.md` for the exact scope and remaining validation.
+
 Do not stop at scaffold. Each gate consists of small vertical slices, with explicit requirement IDs from `spec/requirements.json`, assertions, actual executed commands, evidence, review and checkpoint. Read domain specs only as needed. Use `prompts/SLICE.md` and `prompts/REVIEW.md`. Update this living plan with actual progress, discovery, decisions and outcomes; preserve required scope. A gate is verified only when requirements assigned to it have fresh passing evidence, no unresolved mandatory blocker. Later integration rechecks earlier gates. Independent gates may advance while a real blocker remains, but do not mark blocked gates complete. No change to thresholds without explicit evidence/ADR; no quiet downgrade.
 
 | Gate | Sequence and deliverables | Exit verification |

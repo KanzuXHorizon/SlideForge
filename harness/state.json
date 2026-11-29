@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
-  "status": "not_started",
+  "status": "in_progress",
   "currentGate": "G0",
   "gates": {
-    "G0": "pending",
+    "G0": "in_progress",
     "G1": "pending",
     "G2": "pending",
     "G3": "pending",
@@ -15,7 +15,7 @@
     "G9": "pending"
   },
   "lastVerifiedCommit": null,
-  "evidence": [],
+  "evidence": ["harness/reviews/manual-slice.md"],
   "blockers": [],
-  "nextAction": "Run node scripts/preflight.mjs; inspect environment/git and implement first G0 vertical slice."
+  "nextAction": "Verify the checkpoint on a fresh checkout, then implement versioned storage migration and recovery before RAW ingestion."
 }

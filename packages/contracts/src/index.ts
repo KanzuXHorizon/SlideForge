@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+const entityId = z.uuid();
+const requestId = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+// eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
+const displayText = z.string().regex(/^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u, 'Contains an unsupported control character.');
+const deckTitle = displayText.trim().min(1).max(100);
+const slideTitle = displayText.max(100);
+const slideBody = displayText.max(320);
+const rows = z.array(z.strictObject({
+  label: displayText.trim().min(1).max(24).regex(/^[^\t\r\n]+$/u, 'Use a single-line category.'),
+  value: z.number().min(-1e9).max(1e9),
+})).max(6);
+
+const slideSchema = z.strictObject({
+  id: entityId,
+  title: slideTitle,
+  body: slideBody,
+  rows,
+});
+
+export const deckSchema = z.strictObject({
+  version: z.literal(1),
+  id: entityId,
+  revision: z.number().int().positive(),
+  title: deckTitle,
+  slides: z.array(slideSchema).min(1).max(200),
+});
+
+const slideCommand = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('updateText'), slideId: entityId, title: slideTitle, body: slideBody }),
+  z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows }),
+]);
+
+export const commandSchema = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('createDeck'), title: deckTitle, requestId }),
+  z.strictObject({
+    operation: z.literal('batch_commands'),
+    deckId: entityId,
+    expectedRevision: z.number().int().positive(),
+    requestId,
+    commands: z.array(slideCommand).min(1).max(40),
+  }),
+]);
+
+export type Deck = z.infer<typeof deckSchema>;
+export type Slide = Deck['slides'][number];
+export type Command = z.infer<typeof commandSchema>;
+export type SlideCommand = z.infer<typeof slideCommand>;
+export type DeckSummary = Pick<Deck, 'id' | 'title' | 'revision'>;
+
+export class StudioError extends Error {
+  constructor(readonly code: 'invalid' | 'missing' | 'conflict', message: string) {
+    super(message);
+  }
+}

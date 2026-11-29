@@ -1,0 +1,10 @@
+{
+  "name": "@slideforge/studio",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@slideforge/contracts": "workspace:*",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  }
+}
