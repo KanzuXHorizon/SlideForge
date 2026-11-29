@@ -244,7 +244,15 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
           }} />
         <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />
         <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty || translationDirty || shapeDirty} onDirty={setTemplateDirty}
-          save={(template, items) => submit([{ operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items }])} />
+          save={(template, items, intersections) => {
+            const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
+              { operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items },
+            ];
+            if (intersections) commands.push({ operation: 'updateVisualData', slideId, visualData: {
+              ...slide.visualData, venn: { intersections },
+            } });
+            return submit(commands);
+          }} />
         <PreflightPanel deck={deck} slide={slide} previewLocale={previewLocale} disabled={busy || hasDraft}
           selectSlide={(id) => { setSelected(id); setFrameTime(undefined); }} submit={submit} />
         <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}

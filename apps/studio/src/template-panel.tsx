@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Slide, SmartItem, TemplateChoice, TemplateListing } from '@slideforge/contracts';
+import type { Slide, SmartItem, TemplateChoice, TemplateListing, VisualData } from '@slideforge/contracts';
 import { listTemplates } from './client';
 import { useLocale } from './locale';
+import { SetIntersectionFields } from './set-intersection-fields';
 
 type CategoryKey = 'all' | 'chart' | 'diagram' | 'kpi' | 'editorial' | 'planning' | 'academic';
+type Intersections = NonNullable<VisualData['venn']>['intersections'];
 
 function classifyTemplate(tpl: TemplateListing): Exclude<CategoryKey, 'all'> {
   const id = tpl.id;
@@ -20,20 +22,26 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   slide: Slide;
   disabled: boolean;
   onDirty: (dirty: boolean) => void;
-  save: (template: TemplateChoice, items: SmartItem[]) => Promise<unknown>;
+  save: (template: TemplateChoice, items: SmartItem[], intersections?: Intersections) => Promise<unknown>;
 }) {
   const { t } = useLocale();
   const initial: TemplateChoice = slide.template ?? { id: 'standard' };
   const [config, setConfig] = useState<TemplateChoice>(initial);
   const [items, setItems] = useState(slide.items ?? []);
+  const originalIntersections = slide.visualData?.venn?.intersections ?? [];
+  const [intersections, setIntersections] = useState(originalIntersections);
   const [options, setOptions] = useState<TemplateListing[]>();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryKey>('all');
   const [loadError, setLoadError] = useState(false);
   const [open, setOpen] = useState(false);
   const current = options?.find(({ id }) => id === config.id);
-  const dirty = JSON.stringify(config) !== JSON.stringify(initial) || JSON.stringify(items) !== JSON.stringify(slide.items ?? []);
+  const changedIntersections = JSON.stringify(intersections) !== JSON.stringify(originalIntersections);
+  const dirty = JSON.stringify(config) !== JSON.stringify(initial) || JSON.stringify(items) !== JSON.stringify(slide.items ?? []) || changedIntersections;
   const overLimit = items.length > (current?.maxItems ?? 0);
+  const editingIntersections = config.id === 'vennDiagram' || changedIntersections;
+  const invalidIntersections = editingIntersections && intersections.some(({ setIds }) =>
+    setIds.length < 2 || setIds.length > 4 || setIds.some((id) => !items.some((item) => item.id === id)));
 
   useEffect(() => {
     if (!open || options) return;
@@ -62,7 +70,9 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (current && dirty && !overLimit && !disabled) await save(config, items);
+    if (current && dirty && !overLimit && !invalidIntersections && !disabled) {
+      await save(config, items, changedIntersections ? intersections : undefined);
+    }
   }
 
   const query = search.trim().toLowerCase();
@@ -142,7 +152,9 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
         </fieldset>)}
         {current && current.maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= current.maxItems}
           onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>{t('Add group')}</button>}
-        <button className="secondary" disabled={!dirty || !current || overLimit}>{t('Apply template')}</button>
+        {editingIntersections && <SetIntersectionFields items={items} intersections={intersections} change={setIntersections} />}
+        {invalidIntersections && <p role="status">{t('Choose at least two existing sets for each intersection.')}</p>}
+        <button className="secondary" disabled={!dirty || !current || overLimit || invalidIntersections}>{t('Apply template')}</button>
       </fieldset>
     </form>}
   </details>;

@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Preserve full Venn labels with measured placement and remove unsupported implied intersection semantics. Reproduce in tests, visually inspect both locales, and run pnpm test:visual.",
+  "nextAction": "Reproduce KPI number and unit formatting and excessive empty space. Improve the shared KPI compiler with measured layout and compare EN/VI results.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Studio flowchart authoring through shared diagram revisions",
-    "evidence": "harness/reviews/design-overhaul-flowchart-studio.md"
+    "lastVerifiedSlice": "Measured set labels and explicit membership through Studio, MCP and PPTX",
+    "evidence": "harness/reviews/design-overhaul-sets.md"
   }
 }

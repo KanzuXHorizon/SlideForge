@@ -1,6 +1,7 @@
-import type { Slide } from '@slideforge/contracts';
+import type { LocaleTag, Slide } from '@slideforge/contracts';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileFlowchart } from './flowchart.js';
+import { compileVenn } from './venn.js';
 import {
   contrastTextFor,
   makeText,
@@ -62,32 +63,6 @@ function cardBox(slot: Rect, theme: SlideThemeSpec, targetId: string, fillOverri
     };
   }
   return surfaceBox(slot, theme, targetId);
-}
-
-function compileVenn(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 2).slice(0, 4);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
-  const cx = slot.x + slot.width / 2;
-  const cy = slot.y + slot.height / 2;
-  const r = Math.min(slot.height * 0.34, 190);
-  const quadOffsets: ReadonlyArray<readonly [number, number]> = [[-r * 0.52, -r * 0.25], [r * 0.52, -r * 0.25], [0, r * 0.48], [0, -r * 0.65]];
-  const offsets: ReadonlyArray<readonly [number, number]> = items.length === 2
-    ? [[-r * 0.55, 0], [r * 0.55, 0]]
-    : quadOffsets.slice(0, items.length);
-  items.forEach((item, idx) => {
-    const [dx, dy] = offsets[idx]!;
-    const color = theme.series[idx % theme.series.length]!;
-    marks.push({
-      kind: 'ellipse', x: cx + dx - r, y: cy + dy - r, width: r * 2, height: r * 2,
-      fill: color, opacity: 0.22, stroke: color, strokeWidth: 3, allowOverlapGroup: 'venn', targetId: 'diagram',
-    });
-    const lx = cx + dx * 1.65;
-    const ly = cy + dy * 1.45;
-    marks.push(makeText(item.title, lx, ly, 24, { align: 'middle', weight: 700, maxWidth: 220, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
-  });
-  marks.push(makeText('Overlap', cx, cy + 8, 22, { align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
-  return marks;
 }
 
 function compileSwot(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
@@ -406,11 +381,12 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, variant: 'stack' | 'jou
 export function compileDiagramTemplate(
   slide: Slide,
   slot: Rect,
+  locale: LocaleTag,
   theme: SlideThemeSpec = resolveSlideTheme(),
 ): Mark[] | undefined {
   switch (slide.template?.id) {
     case 'vennDiagram':
-      return compileVenn(slide, slot, theme);
+      return compileVenn(slide, slot, locale, theme);
     case 'swot_diagram':
       return compileSwot(slide, slot, theme);
     case 'pyramid':

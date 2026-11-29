@@ -249,6 +249,20 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     const flowResource = (await client.readResource({ uri: flow.uri })).contents[0];
     assert.match(flowResource.text, />Pass<\/text>/);
     assert.match(flowResource.text, />Overflow<\/text>/);
+    const sets = [randomUUID(), randomUUID()];
+    const venn = { intersections: [{ setIds: sets, label: 'Shared evidence checks' }] };
+    deck = (await call('batch_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands: [
+      { operation: 'switchTemplate', slideId: s2, template: { id: 'vennDiagram' } },
+      { operation: 'updateSmartItems', slideId: s2, items: [
+        { id: sets[0], title: 'Field records', body: 'Collected on site.' },
+        { id: sets[1], title: 'Lab records', body: 'Collected in the lab.' },
+      ] },
+      { operation: 'updateVisualData', slideId: s2, visualData: { ...deck.slides.find(({ id }) => id === s2).visualData, venn } },
+    ] })).deck;
+    assert.deepEqual(studio.get(deckId).slides.find(({ id }) => id === s2).visualData.venn, venn);
+    const setPreview = await call('render_slide', { deckId, slideId: s2 });
+    const setResource = (await client.readResource({ uri: setPreview.uri })).contents[0];
+    assert.match(setResource.text, /Shared evidence checks/);
 
     // Motion, transition, notes, sources, translation
     const stageId = randomUUID();

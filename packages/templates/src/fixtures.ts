@@ -570,6 +570,20 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
   };
 
   switch (id) {
+    case 'vennDiagram': {
+      const sets = [
+        item(1, label('Editorial design and information hierarchy', 'Thiết kế biên tập và phân cấp thông tin'),
+          label('Make the claim and evidence easy to scan.', 'Giúp người đọc dễ nhận ra luận điểm và bằng chứng.')),
+        item(2, label('Engineering validation and deterministic layout', 'Kiểm chứng kỹ thuật và bố cục tất định'),
+          label('Measure text, geometry, and output across formats.', 'Đo văn bản, hình học và kết quả ở nhiều định dạng.')),
+      ];
+      return { ...common, items: sets, visualData: {
+        venn: { intersections: [{
+          setIds: sets.map(({ id }) => id),
+          label: label('Readable evidence with verifiable placement', 'Bằng chứng dễ đọc với vị trí có thể kiểm chứng'),
+        }] },
+      } };
+    }
     case 'dashboard':
       return {
         ...common,

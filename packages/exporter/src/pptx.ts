@@ -16,7 +16,12 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
     case 'ellipse':
       page.addShape(pptx.ShapeType.ellipse, {
         x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height),
-        line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+        line: mark.stroke
+          ? { color: hex(mark.stroke), width: (mark.strokeWidth ?? 1) / 2, transparency: 100 * (1 - (mark.opacity ?? 1)) }
+          : { transparency: 100 },
+        fill: mark.fill === 'none'
+          ? { type: 'none' }
+          : { color: hex(mark.fill), transparency: 100 * (1 - (mark.opacity ?? 1)) },
       });
       break;
     case 'text': {

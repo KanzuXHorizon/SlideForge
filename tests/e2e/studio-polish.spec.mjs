@@ -181,3 +181,39 @@ test('Studio authors and revises a labeled decision graph using the saved slide 
     await app.close();
   }
 });
+
+test('Studio records explicit Venn membership and keeps full labels after reload', async ({ page }) => {
+  const app = await launchStudio('studio-venn');
+  try {
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Evidence membership');
+    await page.getByRole('button', { name: 'New presentation' }).click();
+    const panel = page.locator('summary', { hasText: 'Template and content groups' });
+    await panel.click();
+    await page.getByPlaceholder('Search templates').fill('Venn');
+    await page.getByLabel('Slide template').selectOption('vennDiagram');
+    for (const [index, title] of [[1, 'Field trial quality assurance'], [2, 'Independent records review']]) {
+      await page.getByRole('button', { name: 'Add group' }).click();
+      await page.getByLabel(`Group ${index} heading`).fill(title);
+    }
+    await page.getByRole('button', { name: 'Add intersection' }).click();
+    await page.getByLabel('Shared membership label').fill('Documented samples checked by both teams');
+    const apply = page.getByRole('button', { name: 'Apply template' });
+    await expect(apply).toBeDisabled();
+    await page.getByRole('checkbox', { name: 'Field trial quality assurance' }).check();
+    await page.getByRole('checkbox', { name: 'Independent records review' }).check();
+    await apply.click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.reload();
+    await panel.click();
+    await expect(page.getByLabel('Shared membership label')).toHaveValue('Documented samples checked by both teams');
+    await expect(page.getByRole('checkbox', { name: 'Field trial quality assurance' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Independent records review' })).toBeChecked();
+    const src = await page.getByAltText('Slide preview').getAttribute('src');
+    const svg = await (await page.request.get(new URL(src, page.url()).href)).text();
+    expect(svg).toContain('<ellipse');
+    expect(svg).toContain('Documented samples checked by both teams');
+  } finally {
+    await app.close();
+  }
+});

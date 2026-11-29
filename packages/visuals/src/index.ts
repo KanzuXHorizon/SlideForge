@@ -17,7 +17,7 @@ export function compileVisualTemplate(
 ): Mark[] {
   return (
     compileChartTemplate(slide, slot, locale, theme) ??
-    compileDiagramTemplate(slide, slot, theme) ??
+    compileDiagramTemplate(slide, slot, locale, theme) ??
     compileTableOrPlanningTemplate(slide, slot, locale, theme) ??
     compileWidgetOrAcademicTemplate(slide, slot, locale, theme) ??
     []

@@ -19,7 +19,7 @@ The reference catalog contains 73 entries observed via the plugin MCP. IDs in co
 | section | divider | short heading and section number |
 | wordCloud | word cloud | weighted data, deterministic collision-free placement |
 | product_laptop | device mockup | original device frame, real screenshot and callouts |
-| vennDiagram | Venn | 2–4 sets, explicit overlap labels; not misleading area |
+| vennDiagram | Venn | Measured set names and details. A declared two-set intersection uses schematic circles, and other memberships use a labeled list. |
 | xygraph | scatter/quadrant | axes/labels, negative values, scatter and 2x2 matrix |
 | swot_diagram | SWOT | 4 editable quadrants, hierarchy and reflow |
 | thermometer | progress | range 0–100, validate value and label |

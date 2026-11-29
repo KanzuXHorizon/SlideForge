@@ -81,6 +81,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .motion-fields { display: grid; gap: 10px; }
 .flowchart-record { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .flowchart-record legend { padding: 0 4px; font-weight: 650; }
+.set-member { display: flex; align-items: flex-start; gap: 8px; }
+.set-member input { width: auto; flex: none; margin-top: 4px; }
 .motion-tracks { padding-left: 18px; }
 .motion-tracks li { margin-bottom: 8px; }
 .template-item { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }

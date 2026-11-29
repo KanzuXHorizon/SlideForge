@@ -138,20 +138,21 @@ test('preflight distinguishes weak design from visual content loss and invalid d
   assert.ok(weak.issues.some(({ code, category }) => code === 'WEAK_HEADLINE_HIERARCHY' && category === 'design'));
   assert.ok(weak.issues.some(({ code }) => code === 'UNDERUSED_PANEL'));
 
-  const venn = { ...slide, template: { id: 'vennDiagram' }, items: [
-    { id: 'a', title: 'Participants with prior experience administering longitudinal field trials', body: '' },
-    { id: 'b', title: 'Staff', body: '' },
-  ] };
-  const clipped = critiqueSlideDesign(venn, compileSlide(venn));
-  assert.ok(clipped.issues.some(({ code, category, severity }) => code === 'TRUNCATED_VISUAL_TEXT' && category === 'communication' && severity === 'error'));
-  assert.equal(clipped.technicalStatus, 'issues-found');
-  const intentional = { ...venn, items: [{ id: 'a', title: 'Wait…', body: '' }, venn.items[1]] };
-  assert.ok(!critiqueSlideDesign(intentional, compileSlide(intentional)).issues.some(({ code }) => code === 'TRUNCATED_VISUAL_TEXT'));
-
   const flow = { ...slide, template: { id: 'flow_chart' }, visualData: { diagram: {
     nodes: [{ id: 'test', label: 'Accepted?', role: 'decision' }, { id: 'done', label: 'Done' }],
     edges: [{ from: 'test', to: 'done' }, { from: 'test', to: 'missing' }],
   } } };
+  const withLabel = (label) => ({ ...flow, visualData: { diagram: {
+    ...flow.visualData.diagram,
+    edges: [{ from: 'test', to: 'done', label }],
+  } } });
+  const long = withLabel('Participants with prior experience administering longitudinal field trials '.repeat(2).slice(0, 120));
+  const clipped = critiqueSlideDesign(long, compileSlide(long));
+  assert.ok(clipped.issues.some(({ code, category, severity }) => code === 'TRUNCATED_VISUAL_TEXT' && category === 'communication' && severity === 'error'));
+  assert.equal(clipped.technicalStatus, 'issues-found');
+  const intentional = withLabel('Wait…');
+  assert.ok(!critiqueSlideDesign(intentional, compileSlide(intentional)).issues.some(({ code }) => code === 'TRUNCATED_VISUAL_TEXT'));
+
   const branching = critiqueSlideDesign(flow, compileSlide(flow));
   assert.ok(branching.issues.some(({ code }) => code === 'INCOMPLETE_DECISION_BRANCHES'));
   assert.ok(branching.issues.some(({ code }) => code === 'INVALID_DIAGRAM_EDGE'));
@@ -252,4 +253,52 @@ test('flowchart renders explicit labeled branches, terminates arrows at nodes, a
   const explicitNone = render({ nodes: chain, edges: [] });
   for (const { label } of chain) assert.ok(explicitNone.marks.some((mark) => mark.kind === 'text' && mark.text === label), label);
   assert.ok(!explicitNone.marks.some((mark) => mark.targetId === 'diagram' && mark.kind === 'line'));
+});
+
+test('set diagrams retain all authored copy and reserve circles for declared overlap', () => {
+  const items = [
+    { id: '00000000-0000-4000-8000-000000000201', title: 'Những người điều phối nghiên cứu theo dõi dài hạn', body: 'Các địa điểm đã xác nhận dữ liệu và lưu hồ sơ.' },
+    { id: '00000000-0000-4000-8000-000000000202', title: 'Đội ngũ kiểm định chất lượng dữ liệu tại hiện trường', body: 'Đánh giá độ tin cậy của kết quả theo từng địa điểm.' },
+  ];
+  const base = { title: 'So sánh phạm vi', body: '', template: { id: 'vennDiagram' }, rows: [], items };
+  const render = (slide) => compileSlide(slide, undefined, 'vi-VN');
+  for (const layout of ['default', 'split-left', 'split-right']) {
+    const outside = render({ ...base, layout });
+    assert.ok(!outside.marks.some((mark) => mark.kind === 'ellipse'));
+    assert.ok(!outside.marks.some((mark) => mark.kind === 'text' && mark.text === 'Overlap'));
+    const slide = { ...base, layout, visualData: { venn: { intersections: [
+      { setIds: items.map(({ id }) => id), label: 'Cùng tiến hành kiểm tra độc lập' },
+    ] } } };
+    const scene = render(slide);
+    assert.ok(scene.marks.filter((mark) => mark.kind === 'ellipse').length >= 2);
+    const text = scene.marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text).join(' ');
+    for (const { title, body } of items) {
+      assert.ok(text.includes(title), title);
+      assert.ok(text.includes(body), body);
+    }
+    assert.ok(text.includes('Cùng tiến hành kiểm tra độc lập'));
+    assert.ok(!scene.marks.some((mark) => mark.truncated));
+    assert.deepEqual(inspectSceneQuality(scene), []);
+  }
+  const invalid = { ...base, visualData: { venn: { intersections: [
+    { setIds: [items[0].id, '00000000-0000-4000-8000-000000000211'], label: 'Invalid membership' },
+  ] } } };
+  assert.ok(!render(invalid).marks.some((mark) => mark.kind === 'ellipse'));
+  assert.ok(critiqueSlideDesign(invalid, render(invalid)).issues.some(({ code }) => code === 'INVALID_SET_REFERENCE'));
+  const long = 'H'.repeat(100);
+  const widest = render({ ...base, layout: 'split-left', items: [{ ...items[0], title: long }, items[1]] });
+  assert.ok(widest.marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text).join('').includes(long));
+  assert.deepEqual(inspectSceneQuality(widest), []);
+  const third = { id: '00000000-0000-4000-8000-000000000203', title: 'Nhóm phân tích', body: 'Xử lý sai lệch.' };
+  const complex = render({
+    ...base, items: [...items, third], visualData: { venn: { intersections: [
+      { setIds: [items[0].id, third.id], label: 'Đối chiếu hồ sơ' },
+      { setIds: [...items.map(({ id }) => id), third.id], label: 'Kiểm tra số liệu' },
+    ] } },
+  });
+  assert.ok(!complex.marks.some((mark) => mark.kind === 'ellipse'));
+  const listed = complex.marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text);
+  assert.ok(listed.includes('A, C Đối chiếu hồ sơ'));
+  assert.ok(listed.includes('A, B, C Kiểm tra số liệu'));
+  assert.deepEqual(inspectSceneQuality(complex), []);
 });

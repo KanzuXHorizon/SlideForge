@@ -87,9 +87,21 @@ function diagramIssues(slide: Slide): CritiqueIssue[] {
   return issues;
 }
 
+function setIssues(slide: Slide): CritiqueIssue[] {
+  if (slide.template?.id !== 'vennDiagram') return [];
+  const ids = new Set(slide.items?.map(({ id }) => id));
+  const intersections = slide.visualData?.venn?.intersections ?? [];
+  if (intersections.every(({ setIds }) => setIds.every((id) => ids.has(id)))) return [];
+  return [{
+    category: 'communication', severity: 'error', code: 'INVALID_SET_REFERENCE',
+    message: 'An intersection refers to a missing set.',
+    suggestion: 'Restore the missing set or update the membership for that intersection.',
+  }];
+}
+
 export function critiqueSlideDesign(slide: Slide, scene: Scene, contextIssues: readonly CritiqueIssue[] = []): DesignCritique {
   const quality = validateSlideQuality(slide, scene);
-  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide)];
+  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide)];
 
   for (const diag of quality.diagnostics) {
     issues.push({

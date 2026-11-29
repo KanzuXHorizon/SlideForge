@@ -20,6 +20,34 @@ const faces = weights.flatMap((weight) => subsets.map((subset) => {
 }));
 const segmenter = new Intl.Segmenter('vi', { granularity: 'grapheme' });
 
+export function wrapMeasuredText(value: string, width: number, size: number, weight: FontWeight): string[] {
+  const fits = (text: string) => measureText(text, size, weight).width <= width;
+  return value.normalize('NFC').split(/\r\n?|\n/u).flatMap((paragraph) => {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of paragraph.trim().split(/\s+/u)) {
+      if (line && fits(line + ' ' + word)) {
+        line += ' ' + word;
+        continue;
+      }
+      if (line) lines.push(line);
+      if (fits(word)) {
+        line = word;
+        continue;
+      }
+      line = '';
+      for (const { segment } of segmenter.segment(word)) {
+        if (line && !fits(line + segment)) {
+          lines.push(line);
+          line = '';
+        }
+        line += segment;
+      }
+    }
+    return [...lines, line];
+  });
+}
+
 export function measureText(value: string, size: number, weight: FontWeight = 400): Measure {
   const available = faces.filter((face) => face.weight === weight);
   const runs: Array<{ text: string; face: (typeof available)[number] | undefined }> = [];

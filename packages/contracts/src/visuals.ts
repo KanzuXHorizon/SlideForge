@@ -84,6 +84,13 @@ export const visualDataSchema = z.strictObject({
   boxes: z.array(boxPlotGroupSchema).max(12).optional(),
   table: tableDataSchema.optional(),
   diagram: diagramDataSchema.optional(),
+  venn: z.strictObject({
+    intersections: z.array(z.strictObject({
+      setIds: z.array(z.uuid()).min(2).max(4)
+        .refine((ids) => new Set(ids).size === ids.length, 'An intersection must reference distinct sets.'),
+      label: shortLabel.refine((label) => Boolean(label.trim()), 'An intersection needs a label.'),
+    })).max(12),
+  }).optional(),
   equation: z.strictObject({
     latex: safeText.max(600),
     caption: mediumText.optional(),

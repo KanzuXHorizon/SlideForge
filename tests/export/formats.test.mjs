@@ -12,6 +12,7 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     const first = base.slides[0].id;
     const second = '00000000-0000-4000-8000-000000000002';
     const hidden = '00000000-0000-4000-8000-000000000003';
+    const setIds = ['00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000102'];
     const deck = studio.execute({
       operation: 'batch_commands', deckId: base.id, expectedRevision: 1, requestId: 'sample',
       commands: [
@@ -26,6 +27,14 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
         } },
         { operation: 'addSlide', slideId: second, afterId: first },
         { operation: 'updateText', slideId: second, title: 'Conclusions', body: 'Schedule another review.' },
+        { operation: 'switchTemplate', slideId: second, template: { id: 'vennDiagram' } },
+        { operation: 'updateSmartItems', slideId: second, items: [
+          { id: setIds[0], title: 'Engineering reviewers', body: 'Confirm the recovered geometry.' },
+          { id: setIds[1], title: 'Academic reviewers', body: 'Confirm the published evidence.' },
+        ] },
+        { operation: 'updateVisualData', slideId: second, visualData: {
+          venn: { intersections: [{ setIds, label: 'Both verify the review record' }] },
+        } },
         { operation: 'addSlide', slideId: hidden, afterId: second },
         { operation: 'updateText', slideId: hidden, title: 'Hidden slides stay private', body: '' },
         { operation: 'setSlideHidden', slideId: hidden, hidden: true },
@@ -69,6 +78,12 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     assert.match(slide, /<p:timing>/);
     assert.match(slide, /<p:spTgt spid="/);
     assert.equal(bundle.file('ppt/slides/slide3.xml'), null);
+    const venn = await bundle.file('ppt/slides/slide2.xml').async('string');
+    assert.match(venn, /<a:t>Engineering reviewers<\/a:t>|<a:t>A Engineering reviewers<\/a:t>/);
+    assert.match(venn, /Both verify the review record/);
+    assert.equal([...venn.matchAll(/prst="ellipse"/g)].length, 4);
+    assert.match(venn, /<a:alpha val="15000"\s*\/>/);
+    assert.doesNotMatch(venn, /val="NONE"/);
     const notes = await bundle.file('ppt/notesSlides/notesSlide1.xml').async('string');
     assert.match(notes, /Private speaker cue/);
     const chart = await bundle.file('ppt/charts/chart1.xml').async('string');

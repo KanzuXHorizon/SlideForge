@@ -54,6 +54,7 @@ export function localizationAuditIssues(deck: Deck, slide: Slide, locale: Locale
     ...(visual?.series ?? []).map(({ name }) => name),
     ...(visual?.diagram?.nodes ?? []).flatMap(({ label, sublabel }) => [label, sublabel]),
     ...(visual?.diagram?.edges ?? []).map(({ label }) => label),
+    ...(visual?.venn?.intersections ?? []).map(({ label }) => label),
     ...(slide.items ?? []).flatMap(({ title, body }) => [title, body]),
   ];
   if (labels.some((label) => label?.trim())) {
