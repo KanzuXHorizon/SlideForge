@@ -11,12 +11,13 @@ import {
 } from './shared.js';
 
 function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const table = slide.visualData?.table ?? {
-    headers: ['Category', 'Baseline', 'Observed', 'Delta'],
+    headers: vi ? ['Hạng mục', 'Đối chứng', 'Quan sát', 'Chênh lệch'] : ['Category', 'Baseline', 'Observed', 'Delta'],
     rows: [
-      ['Site A', 40, 52, '+30%'],
-      ['Site B', 35, 31, '-11%'],
-      ['Site C', 28, 36, '+29%'],
+      [vi ? 'Điểm A' : 'Site A', 40, 52, '+30%'],
+      [vi ? 'Điểm B' : 'Site B', 35, 31, '-11%'],
+      [vi ? 'Điểm C' : 'Site C', 28, 36, '+29%'],
     ],
     align: ['left', 'right', 'right', 'right'] as Array<'left' | 'right' | 'center'>,
     heatmap: false,
@@ -48,17 +49,21 @@ function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
       const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell) : String(cell);
       const al = table.align?.[ci] === 'right' ? 'end' : table.align?.[ci] === 'center' ? 'middle' : 'start';
       const tx = al === 'end' ? x0 + (ci + 1) * colW - 18 : al === 'middle' ? x0 + ci * colW + colW / 2 : x0 + ci * colW + 18;
-      marks.push(makeText(text, tx, ry + rowH / 2 + 8, 22, { align: al, weight: ci === 0 ? 600 : 400, maxWidth: colW - 28, fill: theme.ink, backgroundFill: bg, targetId: 'table' }));
+      marks.push(makeText(text, tx, ry + rowH / 2 + 8, 22, {
+        align: al, weight: ci === 0 ? 600 : 400, tabularNums: typeof cell === 'number' || al === 'end',
+        maxWidth: colW - 28, fill: theme.ink, backgroundFill: bg, targetId: 'table',
+      }));
     });
   });
   return marks;
 }
 
-function compileGantt(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
+function compileGantt(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const nodes = slide.visualData?.diagram?.nodes ?? [
-    { id: 'g1', label: 'Planning', start: 0, end: 30, status: 'done' as const },
-    { id: 'g2', label: 'Fieldwork', start: 25, end: 75, status: 'active' as const },
-    { id: 'g3', label: 'Review', start: 70, end: 100, status: 'planned' as const },
+    { id: 'g1', label: vi ? 'Lập kế hoạch' : 'Planning', start: 0, end: 30, status: 'done' as const },
+    { id: 'g2', label: vi ? 'Thực địa' : 'Fieldwork', start: 25, end: 75, status: 'active' as const },
+    { id: 'g3', label: vi ? 'Rà soát' : 'Review', start: 70, end: 100, status: 'planned' as const },
   ];
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
@@ -69,7 +74,7 @@ function compileGantt(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
   for (let p = 0; p <= 4; p++) {
     const gx = trackX + (trackW * p) / 4;
     marks.push({ kind: 'line', x1: gx, y1: slot.y + 40, x2: gx, y2: slot.y + slot.height - 24, stroke: theme.grid, strokeWidth: 1.5, targetId: 'diagram' });
-    marks.push(makeText(`W${p * 4}`, gx, slot.y + 32, 20, { align: 'middle', fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
+    marks.push(makeText(`${vi ? 'T' : 'W'}${p * 4}`, gx, slot.y + 32, 20, { align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
   }
   nodes.slice(0, 6).forEach((n, idx) => {
     const y = slot.y + 52 + idx * rowH;
@@ -82,18 +87,22 @@ function compileGantt(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
   return marks;
 }
 
-function compileCalendarMonth(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
+function compileCalendarMonth(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const cal = slide.visualData?.calendar;
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'calendar')];
-  const header = `${cal?.monthLabel ?? 'November 2026'} (${cal?.timezone ?? 'UTC'})`;
+  const header = `${cal?.monthLabel ?? (vi ? 'Tháng 11 2026' : 'November 2026')} (${cal?.timezone ?? 'UTC'})`;
   marks.push(makeText(header, slot.x + 32, slot.y + 46, 26, { weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'calendar' }));
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const days = vi ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const gridX = slot.x + 28;
   const gridY = slot.y + 72;
   const colW = (slot.width - 56) / 7;
   const rowH = (slot.height - 100) / 5;
-  const eventsByDay = new Map((cal?.days ?? [{ day: 4, events: ['Audit'] }, { day: 15, events: ['Review'] }]).map((d) => [d.day, d.events ?? []]));
+  const eventsByDay = new Map((cal?.days ?? [
+    { day: 4, events: [vi ? 'Kiểm toán' : 'Audit'] },
+    { day: 15, events: [vi ? 'Rà soát' : 'Review'] },
+  ]).map((d) => [d.day, d.events ?? []]));
   days.forEach((d, i) => {
     marks.push(makeText(d, gridX + i * colW + 12, gridY + 26, 20, { weight: 700, fill: theme.muted, backgroundFill: bg, targetId: 'calendar' }));
   });
@@ -107,7 +116,7 @@ function compileCalendarMonth(slide: Slide, slot: Rect, theme: SlideThemeSpec): 
     const fill = ev?.length ? theme.accentSoft : theme.background;
     const numInk = contrastTextFor(fill);
     marks.push({ kind: 'rect', x, y, width: colW - 6, height: rowH - 8, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, fill, stroke: theme.border, strokeWidth: 1, targetId: 'calendar' });
-    marks.push(makeText(String(dayNum), x + 10, y + 28, 20, { weight: 700, fill: numInk, backgroundFill: fill, targetId: 'calendar' }));
+    marks.push(makeText(String(dayNum), x + 10, y + 28, 20, { weight: 700, tabularNums: true, fill: numInk, backgroundFill: fill, targetId: 'calendar' }));
     if (ev?.[0]) {
       marks.push(makeText(ev[0], x + 10, y + 58, 20, { fill: theme.isDark ? numInk : theme.accent, weight: 600, maxWidth: colW - 24, backgroundFill: fill, targetId: 'calendar' }));
     }
@@ -115,15 +124,17 @@ function compileCalendarMonth(slide: Slide, slot: Rect, theme: SlideThemeSpec): 
   return marks;
 }
 
-function compileCalendarWeek(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
+function compileCalendarWeek(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const events = slide.visualData?.calendar?.weekEvents ?? [
-    { day: 'Mon', startHour: 9, endHour: 11, title: 'Lab sync' },
-    { day: 'Wed', startHour: 13, endHour: 15, title: 'Review' },
-    { day: 'Fri', startHour: 10, endHour: 12, title: 'Seminar' },
+    { day: 'Mon', startHour: 9, endHour: 11, title: vi ? 'Họp lab' : 'Lab sync' },
+    { day: 'Wed', startHour: 13, endHour: 15, title: vi ? 'Rà soát' : 'Review' },
+    { day: 'Fri', startHour: 10, endHour: 12, title: vi ? 'Hội thảo' : 'Seminar' },
   ];
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'calendar')];
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const dayKeys = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const days = vi ? ['T2', 'T3', 'T4', 'T5', 'T6'] : dayKeys;
   const colW = (slot.width - 140) / days.length;
   const top = slot.y + 68;
   const bodyH = slot.height - 96;
@@ -135,10 +146,12 @@ function compileCalendarWeek(slide: Slide, slot: Rect, theme: SlideThemeSpec): M
   });
   for (const hour of [8, 12, 16]) {
     const hy = top + ((hour - 8) / 10) * bodyH;
-    marks.push(makeText(`${hour}:00`, slot.x + 86, hy + 20, 20, { align: 'end', fill: theme.muted, backgroundFill: bg, targetId: 'calendar' }));
+    marks.push(makeText(`${hour}:00`, slot.x + 86, hy + 20, 20, { align: 'end', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'calendar' }));
   }
   events.forEach((ev, idx) => {
-    const di = Math.max(0, days.indexOf(ev.day));
+    const byKey = dayKeys.indexOf(ev.day);
+    const byLabel = days.indexOf(ev.day);
+    const di = Math.max(0, byKey >= 0 ? byKey : byLabel);
     const x = slot.x + 108 + di * colW;
     const y = top + (Math.max(0, ev.startHour - 8) / 10) * bodyH;
     const h = Math.max(44, ((ev.endHour - ev.startHour) / 10) * bodyH);
@@ -150,11 +163,12 @@ function compileCalendarWeek(slide: Slide, slot: Rect, theme: SlideThemeSpec): M
   return marks;
 }
 
-function compileKanbanOrTasks(slide: Slide, slot: Rect, horizontalTasks: boolean, theme: SlideThemeSpec): Mark[] {
+function compileKanbanOrTasks(slide: Slide, slot: Rect, locale: LocaleTag, horizontalTasks: boolean, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const lanes = slide.visualData?.kanban ?? [
-    { lane: 'Planned', cards: [{ title: 'Define metrics', percent: 25 }] },
-    { lane: 'Active', cards: [{ title: 'Verify layout', percent: 70 }] },
-    { lane: 'Complete', cards: [{ title: 'Preflight checks', percent: 100, done: true }] },
+    { lane: vi ? 'Kế hoạch' : 'Planned', cards: [{ title: vi ? 'Xác định chỉ số' : 'Define metrics', percent: 25 }] },
+    { lane: vi ? 'Đang làm' : 'Active', cards: [{ title: vi ? 'Kiểm tra bố cục' : 'Verify layout', percent: 70 }] },
+    { lane: vi ? 'Hoàn thành' : 'Complete', cards: [{ title: vi ? 'Kiểm tra trước xuất' : 'Preflight checks', percent: 100, done: true }] },
   ];
   const bg = surfaceFill(theme);
   const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : 12;
@@ -186,8 +200,8 @@ function compileKanbanOrTasks(slide: Slide, slot: Rect, horizontalTasks: boolean
       const cy = slot.y + 76 + ci * 124;
       marks.push({ kind: 'rect', x: x + 20, y: cy, width: colW - 40, height: 104, radius, fill: theme.background, stroke: theme.border, strokeWidth: 1.5, targetId: 'kanban' });
       marks.push(makeText(card.title, x + 36, cy + 44, 24, { weight: 700, maxWidth: colW - 72, fill: theme.ink, backgroundFill: theme.background, targetId: 'kanban' }));
-      const tag = card.done ? 'Done' : card.percent !== undefined ? `${card.percent}%` : (card.tag ?? 'Open');
-      marks.push(makeText(tag, x + 36, cy + 80, 20, { fill: card.done ? theme.positive : theme.accent, weight: 600, backgroundFill: theme.background, targetId: 'kanban' }));
+      const tag = card.done ? (vi ? 'Xong' : 'Done') : card.percent !== undefined ? `${card.percent}%` : (card.tag ?? (vi ? 'Mở' : 'Open'));
+      marks.push(makeText(tag, x + 36, cy + 80, 20, { fill: card.done ? theme.positive : theme.accent, weight: 600, tabularNums: true, backgroundFill: theme.background, targetId: 'kanban' }));
     });
   });
   return marks;
@@ -203,15 +217,15 @@ export function compileTableOrPlanningTemplate(
     case 'table-v2':
       return compileTable(slide, slot, locale, theme);
     case 'gantt_chart':
-      return compileGantt(slide, slot, theme);
+      return compileGantt(slide, slot, locale, theme);
     case 'calendar-month':
-      return compileCalendarMonth(slide, slot, theme);
+      return compileCalendarMonth(slide, slot, locale, theme);
     case 'calendar-week':
-      return compileCalendarWeek(slide, slot, theme);
+      return compileCalendarWeek(slide, slot, locale, theme);
     case 'kanban':
-      return compileKanbanOrTasks(slide, slot, false, theme);
+      return compileKanbanOrTasks(slide, slot, locale, false, theme);
     case 'horizontal-task-list':
-      return compileKanbanOrTasks(slide, slot, true, theme);
+      return compileKanbanOrTasks(slide, slot, locale, true, theme);
     default:
       return undefined;
   }

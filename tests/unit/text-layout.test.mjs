@@ -456,3 +456,57 @@ test('themes differentiate typography, header chrome, and SVG font embedding cle
   }
   assert.equal(headerSignatures.size, 6, 'all six themes emit distinct header chrome geometry');
 });
+
+test('chart containers follow theme plotStyle and slide override with tabular numerals', () => {
+  const slide = {
+    title: 'Cohort metrics',
+    body: '',
+    template: { id: 'chart_column' },
+    rows: [{ label: 'Q1', value: 42 }, { label: 'Q2', value: 58 }],
+  };
+  const openEditorial = compileSlide(slide, undefined, 'en-US', { id: 'editorial-premium' });
+  const framedTech = compileSlide(slide, undefined, 'en-US', { id: 'modern-technology' });
+  const forcedOpenTech = compileSlide({ ...slide, chartStyle: { container: 'open' } }, undefined, 'en-US', { id: 'modern-technology' });
+
+  const hasChartFrame = (scene) => scene.marks.some((m) => m.kind === 'rect' && m.targetId === 'chart' && m.width > 1200 && m.height > 200);
+  assert.equal(hasChartFrame(openEditorial), false, 'editorial open plot omits large container');
+  assert.equal(hasChartFrame(framedTech), true, 'tech framed plot includes container');
+  assert.equal(hasChartFrame(forcedOpenTech), false, 'slide container:open override omits container');
+  assert.match(renderSvg(openEditorial), /font-variant-numeric="tabular-nums"/);
+});
+
+test('Vietnamese visual templates avoid untranslated English boilerplate and quality audit flags negatives', () => {
+  const visualIds = [
+    'thermometer', 'countdown', 'timer', 'roi_calculator', 'math', 'research-method',
+    'swot_diagram', 'cycle_diagram', 'table-v2', 'gantt_chart', 'calendar-month',
+    'kanban', 'world_map', 'boxplot', 'wordCloud', 'product_laptop', 'user_testimonial',
+  ];
+  for (const id of visualIds) {
+    const slide = {
+      title: `Kiểm thử tiếng Việt ${id}`,
+      body: 'Nội dung bản địa hóa.',
+      template: { id },
+      rows: [{ label: 'Mẫu A', value: 48 }, { label: 'Mẫu B', value: 64 }],
+    };
+    const scene = compileSlide(slide, undefined, 'vi-VN');
+    assert.deepEqual(inspectSceneQuality(scene), [], `${id} vi-VN quality`);
+    const critique = critiqueSlideDesign(slide, scene, [], 'vi-VN');
+    assert.equal(
+      critique.issues.some((issue) => issue.code === 'UNTRANSLATED_VISUAL_BOILERPLATE'),
+      false,
+      `${id} has untranslated boilerplate: ${JSON.stringify(critique.issues)}`,
+    );
+  }
+
+  const badScene = {
+    width: 1920,
+    height: 1080,
+    background: '#F8F9FA',
+    title: 'Bad VI',
+    marks: [
+      { kind: 'text', x: 80, y: 160, text: 'Device Viewport', size: 32, weight: 700, fill: '#0B2545', backgroundFill: '#F8F9FA', bounds: { x: 80, y: 128, width: 240, height: 36 } },
+    ],
+  };
+  const negative = critiqueSlideDesign({ title: 'Bad VI', body: '', rows: [] }, badScene, [], 'vi-VN');
+  assert.ok(negative.issues.some((issue) => issue.code === 'UNTRANSLATED_VISUAL_BOILERPLATE' && issue.severity === 'error'));
+});

@@ -302,7 +302,7 @@ export class Studio {
     const lang = locale ?? deck.sourceLocale ?? 'en-US';
     const localized = localizedSlide(deck, slide, lang);
     const scene = compileSlide(localized, undefined, lang, deck.theme);
-    return critiqueSlideDesign(localized, scene, localizationAuditIssues(deck, slide, lang));
+    return critiqueSlideDesign(localized, scene, localizationAuditIssues(deck, slide, lang), lang);
   }
 
   preflightDeck(deckId: string, revision?: number, locale?: LocaleTag) {
@@ -318,7 +318,7 @@ export class Studio {
           issues: localizationAuditIssues(deck, slide, lang),
         };
       });
-    return auditDeckPreflight(deck, compiled);
+    return auditDeckPreflight(deck, compiled, lang);
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {

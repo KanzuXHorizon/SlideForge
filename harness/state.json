@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Implement open vs framed chart containers, tabular numerals, and complete Vietnamese localization across visual compilers and negative audit diagnostics.",
+  "nextAction": "Build offline iconography registry and semantic diagram node roles/routing across visuals and flowchart/architecture diagrams.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Multi-font Lora/Inter/JetBrains Mono visual language and 6-theme differentiation",
-    "evidence": "harness/reviews/design-overhaul-themes.md"
+    "lastVerifiedSlice": "Open vs framed chart containers, tabular numerals, complete VI visual localization, and negative boilerplate audit",
+    "evidence": "harness/reviews/design-overhaul-charts-vi.md"
   }
 }

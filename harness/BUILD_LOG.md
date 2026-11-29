@@ -118,3 +118,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Added OFL-1.1 `@fontsource/lora` and `@fontsource/jetbrains-mono` with verified Vietnamese subsets, multi-font `fontkit` measurement, per-scene `@font-face` embedding, distinct 6-theme header chrome, and theme typography/plot tokens.
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:visual` (20/20 + 6/6 + 3/3), `pnpm test:export` (2/2 + 3/3), `pnpm audit --prod` (0), and `node scripts/polish-audit.mjs --tag theme-typography` (168/168) all exited 0.
 - Inspected 1920×1080 EN/VI PNG renders; see `harness/reviews/design-overhaul-themes.md`. Next upgrade open vs framed chart grammar and complete VI localization in visuals.
+
+## Open/framed chart grammar and VI visual localization checkpoint
+
+- Added optional `container: 'open' | 'framed'` chart grammar via shared `plotBox()`, `tabularNums` on numeric chart/KPI/table marks, complete `vi-VN` fallback localization across `packages/visuals`, and `UNTRANSLATED_VISUAL_BOILERPLATE` negative audit diagnostics.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:visual` (22/22 + 6/6 + 3/3), `pnpm test:i18n` (2/2 + 1/1), `pnpm test:export` (2/2 + 3/3), and `node scripts/polish-audit.mjs --tag charts-vi-l10n` (168/168) all exited 0.
+- Inspected 1920×1080 VI chart PNG renders; see `harness/reviews/design-overhaul-charts-vi.md`. Next build the offline iconography engine and semantic diagram node variants.

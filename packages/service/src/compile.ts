@@ -169,7 +169,7 @@ function chart(slide: Slide, top: number, locale: LocaleTag, theme: SlideThemeSp
   const baseline = scale(0);
   const height = Math.min(84, 350 / slide.rows.length);
   const bottom = top + 40 + height * slide.rows.length;
-  const open = theme.surfaceStyle === 'open';
+  const open = (slide.chartStyle?.container ?? theme.plotStyle) === 'open';
   const cardBg = open ? theme.background : theme.surface;
   const marks: Mark[] = [
     open
@@ -206,7 +206,7 @@ function chart(slide: Slide, top: number, locale: LocaleTag, theme: SlideThemeSp
     }
     marks.push(
       { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: theme.ink, backgroundFill: cardBg, textRole: 'chart' },
-      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), fill: theme.ink, backgroundFill: cardBg, textRole: 'chart' },
+      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), tabularNums: true, fill: theme.ink, backgroundFill: cardBg, textRole: 'chart' },
     );
   });
   return marks.map((mark) => ({ ...mark, targetId: 'chart' }));

@@ -37,12 +37,13 @@ export function validateDiagramGraph(slide: Slide): Array<{ code: 'DIAGRAM_CYCLE
   return issues;
 }
 
-function itemsOf(slide: Slide, min = 3) {
+function itemsOf(slide: Slide, min = 3, locale: LocaleTag = 'en-US') {
+  const vi = locale === 'vi-VN';
   const list = slide.items?.length ? slide.items : [
-    { id: '1', title: 'Phase 1', body: 'Define research scope' },
-    { id: '2', title: 'Phase 2', body: 'Collect primary samples' },
-    { id: '3', title: 'Phase 3', body: 'Validate findings' },
-    { id: '4', title: 'Phase 4', body: 'Publish evidence' },
+    { id: '1', title: vi ? 'Giai đoạn 1' : 'Phase 1', body: vi ? 'Xác định phạm vi nghiên cứu' : 'Define research scope' },
+    { id: '2', title: vi ? 'Giai đoạn 2' : 'Phase 2', body: vi ? 'Thu thập mẫu chính' : 'Collect primary samples' },
+    { id: '3', title: vi ? 'Giai đoạn 3' : 'Phase 3', body: vi ? 'Kiểm chứng kết quả' : 'Validate findings' },
+    { id: '4', title: vi ? 'Giai đoạn 4' : 'Phase 4', body: vi ? 'Công bố bằng chứng' : 'Publish evidence' },
   ];
   return list.slice(0, Math.max(min, list.length));
 }
@@ -65,10 +66,12 @@ function cardBox(slot: Rect, theme: SlideThemeSpec, targetId: string, fillOverri
   return surfaceBox(slot, theme, targetId);
 }
 
-function compileSwot(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const labels = ['Strengths', 'Weaknesses', 'Opportunities', 'Threats'];
+function compileSwot(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const labels = locale === 'vi-VN'
+    ? ['Điểm mạnh', 'Điểm yếu', 'Cơ hội', 'Thách thức']
+    : ['Strengths', 'Weaknesses', 'Opportunities', 'Threats'];
   const colors = [theme.positive, theme.negative, theme.accent, theme.series[2] ?? theme.accent];
-  const items = itemsOf(slide, 4).slice(0, 4);
+  const items = itemsOf(slide, 4, locale).slice(0, 4);
   const bg = surfaceFill(theme);
   const gap = 24;
   const w = (slot.width - gap) / 2;
@@ -88,8 +91,8 @@ function compileSwot(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
   return marks;
 }
 
-function compilePyramidOrFunnel(slide: Slide, slot: Rect, funnel: boolean, horizontal: boolean, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 6);
+function compilePyramidOrFunnel(slide: Slide, slot: Rect, locale: LocaleTag, funnel: boolean, horizontal: boolean, theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 6);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   if (horizontal) {
@@ -134,8 +137,8 @@ function compilePyramidOrFunnel(slide: Slide, slot: Rect, funnel: boolean, horiz
   return marks;
 }
 
-function compileTarget(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 5);
+function compileTarget(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 5);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const cx = slot.x + slot.width * 0.34;
@@ -153,8 +156,8 @@ function compileTarget(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] 
   return marks;
 }
 
-function compileChevrons(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 6);
+function compileChevrons(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 6);
   const marks: Mark[] = [];
   const gap = 12;
   const w = (slot.width - gap * (items.length - 1)) / items.length;
@@ -178,8 +181,8 @@ function compileChevrons(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[
   return marks;
 }
 
-function compileCircularOrCycle(slide: Slide, slot: Rect, cycle: boolean, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 6);
+function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cycle: boolean, theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 6);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const cx = slot.x + slot.width / 2;
@@ -188,7 +191,7 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, cycle: boolean, theme:
   const ry = slot.height * 0.34;
   marks.push({ kind: 'ellipse', x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2, fill: 'none', stroke: theme.accent, strokeWidth: 4, targetId: 'diagram' });
   if (cycle) {
-    marks.push(makeText('Cycle', cx, cy + 10, 30, { align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
+    marks.push(makeText(locale === 'vi-VN' ? 'Chu trình' : 'Cycle', cx, cy + 10, 30, { align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
   }
   items.forEach((item, idx) => {
     const angle = -Math.PI / 2 + (idx * Math.PI * 2) / items.length;
@@ -204,8 +207,8 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, cycle: boolean, theme:
   return marks;
 }
 
-function compileHubAndSpoke(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4).map((item, i) => ({ id: item.id, label: item.title, role: i === 0 ? 'hub' as const : 'spoke' as const }));
+function compileHubAndSpoke(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4, locale).map((item, i) => ({ id: item.id, label: item.title, role: i === 0 ? 'hub' as const : 'spoke' as const }));
   const hub = nodes[0]!;
   const spokes = nodes.slice(1, 7);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
@@ -230,8 +233,8 @@ function compileHubAndSpoke(slide: Slide, slot: Rect, theme: SlideThemeSpec): Ma
   return marks;
 }
 
-function compileArchitecture(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4).map((i, idx) => ({ id: `n${idx}`, label: i.title }));
+function compileArchitecture(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4, locale).map((i, idx) => ({ id: `n${idx}`, label: i.title }));
   const edges = slide.visualData?.diagram?.edges ?? nodes.slice(1).map((n, i) => ({ from: nodes[i]!.id, to: n.id }));
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const n = Math.min(nodes.length, 6);
@@ -262,12 +265,13 @@ function compileArchitecture(slide: Slide, slot: Rect, theme: SlideThemeSpec): M
   return marks;
 }
 
-function compileOrgChart(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
+function compileOrgChart(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const nodes = slide.visualData?.diagram?.nodes ?? [
-    { id: 'root', label: 'Director' },
-    { id: 'c1', label: 'Methods', parentId: 'root' },
-    { id: 'c2', label: 'Analysis', parentId: 'root' },
-    { id: 'c3', label: 'Review', parentId: 'root' },
+    { id: 'root', label: vi ? 'Điều hành' : 'Director' },
+    { id: 'c1', label: vi ? 'Phương pháp' : 'Methods', parentId: 'root' },
+    { id: 'c2', label: vi ? 'Phân tích' : 'Analysis', parentId: 'root' },
+    { id: 'c3', label: vi ? 'Rà soát' : 'Review', parentId: 'root' },
   ];
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const root = nodes.find((n) => !n.parentId) ?? nodes[0]!;
@@ -292,8 +296,8 @@ function compileOrgChart(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[
   return marks;
 }
 
-function compileTimeline(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 5);
+function compileTimeline(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 5);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const cy = slot.y + slot.height * 0.48;
@@ -311,8 +315,8 @@ function compileTimeline(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[
   return marks;
 }
 
-function compileGearsOrPuzzle(slide: Slide, slot: Rect, isGears: boolean, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 4);
+function compileGearsOrPuzzle(slide: Slide, slot: Rect, locale: LocaleTag, isGears: boolean, theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 4);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const colW = (slot.width - 80) / items.length;
@@ -335,8 +339,8 @@ function compileGearsOrPuzzle(slide: Slide, slot: Rect, isGears: boolean, theme:
   return marks;
 }
 
-function compileColumnsDiagram(slide: Slide, slot: Rect, variant: 'stack' | 'journey' | 'connection' | 'sequence', theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3).slice(0, 4);
+function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, variant: 'stack' | 'journey' | 'connection' | 'sequence', theme: SlideThemeSpec): Mark[] {
+  const items = itemsOf(slide, 3, locale).slice(0, 4);
   const marks: Mark[] = [];
   if (variant === 'connection') {
     const leftW = slot.width * 0.44;
@@ -354,7 +358,7 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, variant: 'stack' | 'jou
     const targetFill = theme.accent;
     const targetTxt = contrastTextFor(targetFill);
     marks.push({ kind: 'rect', x: tx, y: ty - 84, width: slot.width * 0.34, height: 168, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 18, fill: targetFill, targetId: 'diagram' });
-    marks.push(makeText(slide.title || 'Unified Target', tx + slot.width * 0.17, ty + 8, 26, { align: 'middle', weight: 700, fill: targetTxt, maxWidth: slot.width * 0.3, backgroundFill: targetFill, targetId: 'diagram' }));
+    marks.push(makeText(slide.title || (locale === 'vi-VN' ? 'Mục tiêu thống nhất' : 'Unified Target'), tx + slot.width * 0.17, ty + 8, 26, { align: 'middle', weight: 700, fill: targetTxt, maxWidth: slot.width * 0.3, backgroundFill: targetFill, targetId: 'diagram' }));
     return marks;
   }
   const gap = 24;
@@ -388,43 +392,43 @@ export function compileDiagramTemplate(
     case 'vennDiagram':
       return compileVenn(slide, slot, locale, theme);
     case 'swot_diagram':
-      return compileSwot(slide, slot, theme);
+      return compileSwot(slide, slot, locale, theme);
     case 'pyramid':
-      return compilePyramidOrFunnel(slide, slot, false, false, theme);
+      return compilePyramidOrFunnel(slide, slot, locale, false, false, theme);
     case 'funnel':
-      return compilePyramidOrFunnel(slide, slot, true, false, theme);
+      return compilePyramidOrFunnel(slide, slot, locale, true, false, theme);
     case 'horizontal-funnel':
-      return compilePyramidOrFunnel(slide, slot, true, true, theme);
+      return compilePyramidOrFunnel(slide, slot, locale, true, true, theme);
     case 'target':
-      return compileTarget(slide, slot, theme);
+      return compileTarget(slide, slot, locale, theme);
     case 'step_chevrons':
-      return compileChevrons(slide, slot, theme);
+      return compileChevrons(slide, slot, locale, theme);
     case 'step_circular':
-      return compileCircularOrCycle(slide, slot, false, theme);
+      return compileCircularOrCycle(slide, slot, locale, false, theme);
     case 'cycle_diagram':
-      return compileCircularOrCycle(slide, slot, true, theme);
+      return compileCircularOrCycle(slide, slot, locale, true, theme);
     case 'hub_and_spoke':
-      return compileHubAndSpoke(slide, slot, theme);
+      return compileHubAndSpoke(slide, slot, locale, theme);
     case 'flow_chart':
       return compileFlowchart(slide, slot, theme);
     case 'architecture':
-      return compileArchitecture(slide, slot, theme);
+      return compileArchitecture(slide, slot, locale, theme);
     case 'orgchart':
-      return compileOrgChart(slide, slot, theme);
+      return compileOrgChart(slide, slot, locale, theme);
     case 'timeline':
-      return compileTimeline(slide, slot, theme);
+      return compileTimeline(slide, slot, locale, theme);
     case 'gears':
-      return compileGearsOrPuzzle(slide, slot, true, theme);
+      return compileGearsOrPuzzle(slide, slot, locale, true, theme);
     case 'puzzle':
-      return compileGearsOrPuzzle(slide, slot, false, theme);
+      return compileGearsOrPuzzle(slide, slot, locale, false, theme);
     case 'stackDiagram':
-      return compileColumnsDiagram(slide, slot, 'stack', theme);
+      return compileColumnsDiagram(slide, slot, locale, 'stack', theme);
     case 'journey':
-      return compileColumnsDiagram(slide, slot, 'journey', theme);
+      return compileColumnsDiagram(slide, slot, locale, 'journey', theme);
     case 'connection_diagram':
-      return compileColumnsDiagram(slide, slot, 'connection', theme);
+      return compileColumnsDiagram(slide, slot, locale, 'connection', theme);
     case 'sequence':
-      return compileColumnsDiagram(slide, slot, 'sequence', theme);
+      return compileColumnsDiagram(slide, slot, locale, 'sequence', theme);
     default:
       return undefined;
   }

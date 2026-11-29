@@ -20,6 +20,7 @@ export const chartStyleSchema = z.strictObject({
   accent: hexColor.optional(),
   showLegend: z.boolean().optional(),
   mode: z.enum(['grouped', 'stacked', 'bar', 'column']).optional(),
+  container: z.enum(['open', 'framed']).optional(),
   showEndLabels: z.boolean().optional(),
   focusSeriesIndex: z.number().int().min(0).max(11).nullable().optional(),
   referenceLine: z.strictObject({

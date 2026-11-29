@@ -209,6 +209,21 @@ export function surfaceFill(theme: SlideThemeSpec): string {
   return theme.surfaceStyle === 'open' ? theme.background : theme.surface;
 }
 
+export function plotBox(
+  slot: Rect,
+  theme: SlideThemeSpec,
+  slide: Pick<Slide, 'chartStyle'>,
+  targetId = 'chart',
+): { bg: string; marks: Mark[] } {
+  const mode = slide.chartStyle?.container ?? theme.plotStyle;
+  if (mode === 'open') return { bg: theme.background, marks: [] };
+  const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
+  return {
+    bg: theme.surface,
+    marks: [panelBox(slot, theme.surface, radius, targetId, theme.border)],
+  };
+}
+
 export function surfaceBox(slot: Rect, theme: SlideThemeSpec, targetId?: string): Mark {
   if (theme.surfaceStyle === 'open') {
     return {

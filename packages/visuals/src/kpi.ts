@@ -45,7 +45,7 @@ export function compileKpiGrid(slide: Slide, slot: Rect, locale: LocaleTag, sing
       for (const [column, field] of fields.entries()) {
         for (const [line, value] of field.lines.entries()) {
           text.push(makeText(value, slot.x + column * (width + gap) + 24, top + size + line * lineHeight,
-            field.size, { weight: field.weight, fill: field.fill, backgroundFill, targetId: 'kpi' }));
+            field.size, { weight: field.weight, tabularNums: index === 1 || index === 2, fill: field.fill, backgroundFill, targetId: 'kpi' }));
         }
       }
       top += count * lineHeight + reference.gap;

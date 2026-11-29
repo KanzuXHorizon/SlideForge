@@ -1,4 +1,4 @@
-import type { Deck, Slide } from '@slideforge/contracts';
+import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { markBounds, type Scene } from '@slideforge/scene';
 import { validateSlideQuality } from './index.js';
 
@@ -111,7 +111,29 @@ function bilingualIssues(slide: Slide): CritiqueIssue[] {
   }];
 }
 
-export function critiqueSlideDesign(slide: Slide, scene: Scene, contextIssues: readonly CritiqueIssue[] = []): DesignCritique {
+const UNTRANSLATED_VI_BOILERPLATE = [
+  'Device Viewport',
+  'Session Timer',
+  'Static export snapshot',
+  'Program Return',
+  'Attributed Source',
+  'Strengths:',
+  'Weaknesses:',
+  'Opportunities:',
+  'Threats:',
+  'Unified Target',
+  'Linear regression model',
+  'Local Video Poster',
+  'Offline web reference card (network disabled)',
+  'Classic freeform authoring canvas',
+] as const;
+
+export function critiqueSlideDesign(
+  slide: Slide,
+  scene: Scene,
+  contextIssues: readonly CritiqueIssue[] = [],
+  locale?: LocaleTag,
+): DesignCritique {
   const quality = validateSlideQuality(slide, scene);
   const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide)];
 
@@ -161,6 +183,18 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene, contextIssues: r
     message: `Visual text was cut short in ${truncated.length} rendered field(s).`,
     suggestion: 'Reflow the visual or use a layout that fits all labels.',
   });
+
+  if (locale === 'vi-VN') {
+    const renderedText = text.map((mark) => mark.text).join('\n');
+    const leaked = UNTRANSLATED_VI_BOILERPLATE.filter((phrase) => renderedText.includes(phrase));
+    if (leaked.length) issues.push({
+      category: 'communication',
+      severity: 'error',
+      code: 'UNTRANSLATED_VISUAL_BOILERPLATE',
+      message: `Vietnamese render contains untranslated English visual copy (${leaked[0]}).`,
+      suggestion: 'Localize chart, widget, and diagram labels for vi-VN.',
+    });
+  }
 
   if (GENERIC_COPY_RE.test(`${slide.title} ${slide.body}`)) {
     issues.push({
@@ -230,12 +264,13 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene, contextIssues: r
 export function auditDeckPreflight(
   deck: Deck,
   compiledSlides: ReadonlyArray<{ slide: Slide; scene: Scene; issues?: readonly CritiqueIssue[] }>,
+  locale?: LocaleTag,
 ): DeckPreflightReport {
   const slideCritiques = compiledSlides.map(({ slide, scene, issues }) => ({
     slideId: slide.id,
     title: slide.title,
     templateId: slide.template?.id ?? 'standard',
-    critique: critiqueSlideDesign(slide, scene, issues),
+    critique: critiqueSlideDesign(slide, scene, issues, locale),
   }));
 
   const deckFindings: DeckPreflightReport['deckFindings'] = [];

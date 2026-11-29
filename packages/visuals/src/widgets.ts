@@ -42,26 +42,34 @@ function compileGaugeOrCountdown(
   ];
   if (kind === 'thermometer') {
     const pct = Math.max(0, Math.min(100, slide.visualData?.metrics?.[0]?.value ?? 74));
-    const label = slide.visualData?.metrics?.[0]?.label ?? 'Progress';
-    marks.push(makeText(`${label}: ${formatPercentPoints(locale, pct)}`, slot.x + 48, slot.y + 92, 34, { weight: 700, fill: fg, backgroundFill: bg, targetId: 'widget' }));
+    const label = slide.visualData?.metrics?.[0]?.label ?? (locale === 'vi-VN' ? 'Tiến độ' : 'Progress');
+    marks.push(makeText(`${label}: ${formatPercentPoints(locale, pct)}`, slot.x + 48, slot.y + 92, 34, { weight: 700, tabularNums: true, fill: fg, backgroundFill: bg, targetId: 'widget' }));
     marks.push({ kind: 'rect', x: slot.x + 48, y: slot.y + 150, width: slot.width - 96, height: 64, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 32, fill: theme.border, targetId: 'widget' });
     marks.push({ kind: 'rect', x: slot.x + 48, y: slot.y + 150, width: Math.max(32, ((slot.width - 96) * pct) / 100), height: 64, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 32, fill: theme.accent, targetId: 'widget' });
-    marks.push(makeText('0%', slot.x + 48, slot.y + 256, 22, { fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
-    marks.push(makeText('100%', slot.x + slot.width - 48, slot.y + 256, 22, { align: 'end', fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
+    marks.push(makeText('0%', slot.x + 48, slot.y + 256, 22, { tabularNums: true, fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
+    marks.push(makeText('100%', slot.x + slot.width - 48, slot.y + 256, 22, { align: 'end', tabularNums: true, fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
     return marks;
   }
-  const cd = slide.visualData?.countdown ?? { targetLabel: kind === 'countdown' ? 'Deadline' : 'Session Timer', remaining: '05:00', timezone: 'UTC', frozen: true };
+  const vi = locale === 'vi-VN';
+  const cd = slide.visualData?.countdown ?? {
+    targetLabel: kind === 'countdown' ? (vi ? 'Hạn chót' : 'Deadline') : (vi ? 'Đồng hồ phiên' : 'Session Timer'),
+    remaining: '05:00',
+    timezone: 'UTC',
+    frozen: true,
+  };
   marks.push(makeText(cd.targetLabel, slot.x + slot.width / 2, slot.y + 112, 30, { align: 'middle', weight: 700, fill: fg, backgroundFill: bg, targetId: 'widget' }));
   marks.push(makeText(cd.remaining, slot.x + slot.width / 2, slot.y + slot.height * 0.56, 84, { align: 'middle', weight: 700, fontFamily: 'mono', tabularNums: true, fill: fg, backgroundFill: bg, targetId: 'widget' }));
-  marks.push(makeText(`${cd.timezone} · ${cd.frozen ? 'Static export snapshot' : 'Live'}`, slot.x + slot.width / 2, slot.y + slot.height - 48, 22, { align: 'middle', fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
+  const modeLabel = cd.frozen ? (vi ? 'Ảnh tĩnh xuất bản' : 'Static export snapshot') : (vi ? 'Trực tiếp' : 'Live');
+  marks.push(makeText(`${cd.timezone} · ${modeLabel}`, slot.x + slot.width / 2, slot.y + slot.height - 48, 22, { align: 'middle', fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
   return marks;
 }
 
 function compileCalculator(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const calc = slide.visualData?.calculator ?? {
-    label: 'Program Return',
+    label: vi ? 'Hiệu suất chương trình' : 'Program Return',
     formula: 'roi' as const,
-    inputs: [{ name: 'Benefit', value: 180, unit: 'k' }, { name: 'Cost', value: 120, unit: 'k' }],
+    inputs: [{ name: vi ? 'Lợi ích' : 'Benefit', value: 180, unit: 'k' }, { name: vi ? 'Chi phí' : 'Cost', value: 120, unit: 'k' }],
     resultUnit: '%',
   };
   const evaluated = evaluateCalculator(calc);
@@ -72,7 +80,7 @@ function compileCalculator(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
     const y = slot.y + 44 + idx * 108;
     marks.push({ kind: 'rect', x: slot.x + 32, y, width: leftW, height: 84, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: theme.background, stroke: theme.border, strokeWidth: 1.5, targetId: 'calculator' });
     marks.push(makeText(inp.name, slot.x + 56, y + 52, 26, { weight: 600, fill: theme.ink, backgroundFill: theme.background, targetId: 'calculator' }));
-    marks.push(makeText(formatMeasure(locale, inp.value, inp.unit), slot.x + 32 + leftW - 24, y + 52, 28, { align: 'end', weight: 700, fill: theme.ink, backgroundFill: theme.background, targetId: 'calculator' }));
+    marks.push(makeText(formatMeasure(locale, inp.value, inp.unit), slot.x + 32 + leftW - 24, y + 52, 28, { align: 'end', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: theme.background, targetId: 'calculator' }));
   });
   const rx = slot.x + leftW + 64;
   const rw = slot.width - leftW - 96;
@@ -80,8 +88,8 @@ function compileCalculator(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
   const onAccent = contrastTextFor(accentFill);
   marks.push({ kind: 'rect', x: rx, y: slot.y + 44, width: rw, height: slot.height - 88, radius, fill: accentFill, targetId: 'calculator' });
   marks.push(makeText(calc.label, rx + 32, slot.y + 104, 26, { weight: 700, fill: onAccent, maxWidth: rw - 64, backgroundFill: accentFill, targetId: 'calculator' }));
-  const resultLabel = evaluated.value === null ? 'Error (÷0)' : formatMeasure(locale, evaluated.value, calc.resultUnit);
-  marks.push(makeText(resultLabel, rx + 32, slot.y + 220, 64, { weight: 700, fill: onAccent, maxWidth: rw - 64, backgroundFill: accentFill, targetId: 'calculator' }));
+  const resultLabel = evaluated.value === null ? (vi ? 'Lỗi (÷0)' : 'Error (÷0)') : formatMeasure(locale, evaluated.value, calc.resultUnit);
+  marks.push(makeText(resultLabel, rx + 32, slot.y + 220, 64, { weight: 700, tabularNums: true, fill: onAccent, maxWidth: rw - 64, backgroundFill: accentFill, targetId: 'calculator' }));
   return marks;
 }
 
@@ -99,12 +107,16 @@ function formatMathDisplay(latex: string): string {
     .replace(/[{}]/gu, '');
 }
 
-function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] | undefined {
+function compileAcademicExtension(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] | undefined {
   const id = slide.template?.id;
+  const vi = locale === 'vi-VN';
   const bg = surfaceFill(theme);
   const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
   if (id === 'math') {
-    const eq = slide.visualData?.equation ?? { latex: 'y = \\beta_0 + \\beta_1 x + \\epsilon', caption: 'Linear regression model' };
+    const eq = slide.visualData?.equation ?? {
+      latex: 'y = \\beta_0 + \\beta_1 x + \\epsilon',
+      caption: vi ? 'Mô hình hồi quy tuyến tính' : 'Linear regression model',
+    };
     const marks: Mark[] = [surfaceBox(slot, theme, 'equation')];
     marks.push({ kind: 'rect', x: slot.x + 48, y: slot.y + 48, width: slot.width - 96, height: 180, radius, fill: theme.background, stroke: theme.border, strokeWidth: 2, targetId: 'equation' });
     marks.push(makeText(formatMathDisplay(eq.latex), slot.x + slot.width / 2, slot.y + 154, 42, { align: 'middle', weight: 700, fontFamily: 'serif', maxWidth: slot.width - 144, fill: theme.ink, backgroundFill: theme.background, targetId: 'equation' }));
@@ -132,11 +144,17 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
     return marks;
   }
   if (id === 'research-method') {
-    const r = slide.visualData?.research ?? {
+    const r = slide.visualData?.research ?? (vi ? {
+      question: 'Câu hỏi nghiên cứu', method: 'Nghiên cứu đối chứng', sample: 'n = 120',
+      results: 'Kết quả đã kiểm chứng', limitation: 'Phạm vi giới hạn', source: 'Bộ dữ liệu tổng hợp',
+    } : {
       question: 'Research question', method: 'Controlled study', sample: 'n = 120',
       results: 'Verified outcome', limitation: 'Scope bounded', source: 'Synthetic dataset',
-    };
-    const entries = [
+    });
+    const entries = vi ? [
+      ['Câu hỏi', r.question], ['Phương pháp', r.method], ['Mẫu', r.sample],
+      ['Kết quả', r.results], ['Giới hạn', r.limitation], ['Nguồn', r.source],
+    ] : [
       ['Question', r.question], ['Method', r.method], ['Sample', r.sample],
       ['Results', r.results], ['Limitation', r.limitation], ['Source', r.source],
     ];
@@ -154,7 +172,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
   }
   if (id === 'citation-list') {
     const cites = slide.visualData?.citations ?? [
-      { key: '[1]', authors: 'Author, A.', year: 2025, title: 'Primary Reference', venue: 'Conf' },
+      { key: '[1]', authors: vi ? 'Tác giả, A.' : 'Author, A.', year: 2025, title: vi ? 'Tài liệu tham khảo chính' : 'Primary Reference', venue: vi ? 'Hội nghị' : 'Conf' },
     ];
     const marks: Mark[] = [surfaceBox(slot, theme, 'citations')];
     cites.slice(0, 6).forEach((c, idx) => {
@@ -170,7 +188,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
     const h = (slot.height - 24) / 2;
     const marks: Mark[] = [];
     for (let i = 0; i < Math.max(3, items.length); i++) {
-      const it = items[i] ?? { id: String(i), title: `Section ${i + 1}`, body: 'Poster block' };
+      const it = items[i] ?? { id: String(i), title: `${vi ? 'Phần' : 'Section'} ${i + 1}`, body: vi ? 'Khối áp phích' : 'Poster block' };
       const x = slot.x + (i % 3) * (w + 24);
       const y = slot.y + Math.floor(i / 3) * (h + 24);
       marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'poster'));
@@ -182,8 +200,9 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
   return undefined;
 }
 
-function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] | undefined {
+function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] | undefined {
   const id = slide.template?.id;
+  const vi = locale === 'vi-VN';
   const bg = surfaceFill(theme);
   const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
   if (id === 'section') return [makeText(slide.visualData?.sectionNumber ?? '01', slot.x, slot.y + 72, 68, {
@@ -194,10 +213,10 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec
   if (id === 'user_testimonial') {
     const quoteBg = theme.coverBg;
     const marks: Mark[] = [panelBox(slot, quoteBg, radius, 'quote', theme.border)];
-    marks.push(makeText('“' + (slide.body || slide.title || 'Verified study quote.') + '”', slot.x + 56, slot.y + 112, 34, {
+    marks.push(makeText('“' + (slide.body || slide.title || (vi ? 'Trích dẫn nghiên cứu đã xác minh.' : 'Verified study quote.')) + '”', slot.x + 56, slot.y + 112, 34, {
       weight: 600, fontFamily: theme.displayFont, fill: theme.coverInk, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
     }));
-    marks.push(makeText('— ' + (slide.visualData?.sourceLabel ?? 'Attributed Source'), slot.x + 56, slot.y + slot.height - 56, 24, {
+    marks.push(makeText('— ' + (slide.visualData?.sourceLabel ?? (vi ? 'Nguồn trích dẫn' : 'Attributed Source')), slot.x + 56, slot.y + slot.height - 56, 24, {
       fill: theme.coverMuted, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
     }));
     return marks;
@@ -220,7 +239,7 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec
     const frameBg = theme.isDark ? '#070B14' : '#0F172A';
     marks.push({ kind: 'rect', x: slot.x, y: slot.y, width: frameW, height: frameH, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 20, fill: frameBg, stroke: theme.border, strokeWidth: 2, targetId: 'artwork' });
     marks.push({ kind: 'rect', x: slot.x + 28, y: slot.y + 28, width: frameW - 56, height: frameH - 64, radius: 8, fill: theme.surface, targetId: 'artwork' });
-    marks.push(makeText('Device Viewport', slot.x + frameW / 2, slot.y + frameH / 2, 30, { align: 'middle', weight: 700, fill: theme.ink, backgroundFill: theme.surface, targetId: 'artwork' }));
+    marks.push(makeText(vi ? 'Khung hiển thị thiết bị' : 'Device Viewport', slot.x + frameW / 2, slot.y + frameH / 2, 30, { align: 'middle', weight: 700, fill: theme.ink, backgroundFill: theme.surface, targetId: 'artwork' }));
     const cx = slot.x + frameW + 32;
     (slide.items ?? []).slice(0, 3).forEach((it, idx) => {
       marks.push(makeText(`• ${it.title}`, cx, slot.y + 64 + idx * 112, 24, { weight: 700, maxWidth: slot.width - frameW - 40, fill: theme.ink, backgroundFill: theme.background, targetId: 'artwork' }));
@@ -237,13 +256,19 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec
     const h = (slot.height - gap * (rows - 1)) / rows;
     const marks: Mark[] = [];
     for (let i = 0; i < Math.max(1, items.length); i++) {
-      const it = items[i] ?? { id: String(i), title: id, body: 'Media caption' };
+      const it = items[i] ?? { id: String(i), title: id, body: vi ? 'Chú thích phương tiện' : 'Media caption' };
       const x = slot.x + (i % cols) * (w + gap);
       const y = slot.y + Math.floor(i / cols) * (h + gap);
       marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'artwork'));
       const placeholderBg = theme.accentSoft;
       marks.push({ kind: 'rect', x: x + 20, y: y + 20, width: w - 40, height: Math.max(64, h - 104), radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: placeholderBg, targetId: 'artwork' });
-      const badge = id === 'video' ? '▶ Local Video Poster' : id === 'logogrid' ? 'Logo Slot' : id === 'team' ? 'Portrait' : it.title;
+      const badge = id === 'video'
+        ? (vi ? '▶ Ảnh bìa video cục bộ' : '▶ Local Video Poster')
+        : id === 'logogrid'
+          ? (vi ? 'Vị trí biểu trưng' : 'Logo Slot')
+          : id === 'team'
+            ? (vi ? 'Chân dung' : 'Portrait')
+            : it.title;
       marks.push(makeText(badge, x + w / 2, y + Math.max(64, h - 104) / 2 + 28, 24, {
         align: 'middle', weight: 700, fill: contrastTextFor(placeholderBg), maxWidth: w - 64, backgroundFill: placeholderBg, targetId: 'artwork',
       }));
@@ -254,10 +279,10 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec
   if (id === 'slidePlaceholder' || id === 'web-view' || id === 'authoring') {
     const marks: Mark[] = [surfaceBox(slot, theme, 'widget')];
     const msg = id === 'slidePlaceholder'
-      ? (slide.visualData?.placeholder?.message ?? 'Draft placeholder awaiting final generation')
+      ? (slide.visualData?.placeholder?.message ?? (vi ? 'Khối giữ chỗ chờ tạo nội dung hoàn chỉnh' : 'Draft placeholder awaiting final generation'))
       : id === 'web-view'
-        ? (slide.visualData?.mediaMeta?.url ?? 'Offline web reference card (network disabled)')
-        : 'Classic freeform authoring canvas';
+        ? (slide.visualData?.mediaMeta?.url ?? (vi ? 'Thẻ tham chiếu web ngoại tuyến (đã tắt mạng)' : 'Offline web reference card (network disabled)'))
+        : (vi ? 'Khung soạn thảo tự do truyền thống' : 'Classic freeform authoring canvas');
     marks.push(makeText(msg, slot.x + slot.width / 2, slot.y + slot.height / 2, 26, {
       align: 'middle', weight: 600, maxWidth: slot.width - 96, fill: theme.ink, backgroundFill: bg, targetId: 'widget',
     }));
@@ -284,6 +309,6 @@ export function compileWidgetOrAcademicTemplate(
     case 'roi_calculator':
       return compileCalculator(slide, slot, locale, theme);
     default:
-      return compileAcademicExtension(slide, slot, theme) ?? compileMediaOrEditorial(slide, slot, theme);
+      return compileAcademicExtension(slide, slot, locale, theme) ?? compileMediaOrEditorial(slide, slot, locale, theme);
   }
 }

@@ -42,7 +42,7 @@ export function verticalValueAxis(
     return [
       { kind: 'line', x1: x, y1: y, x2: right, y2: y, stroke: multiple === 0 ? theme.ink : theme.grid, strokeWidth: multiple === 0 ? 2 : 1, targetId: 'chart' },
       makeText(label, x - 16, y - glyphTop - glyphHeight / 2, tickLabelSize, {
-        align: 'end', fill: theme.muted, backgroundFill: background, targetId: 'chart',
+        align: 'end', tabularNums: true, fill: theme.muted, backgroundFill: background, targetId: 'chart',
       }),
     ];
   });

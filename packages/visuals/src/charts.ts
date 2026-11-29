@@ -10,9 +10,8 @@ import {
   formatNum,
   formatPercentPoints,
   makeText,
+  plotBox,
   resolveSlideTheme,
-  surfaceBox,
-  surfaceFill,
   type SlideThemeSpec,
 } from './shared.js';
 
@@ -60,8 +59,7 @@ function legendMarks(
 
 function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, grouped: boolean, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   marks.push(...legendMarks(series, slot.x + 36, slot.y + 42, theme, bg));
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const min = Math.min(0, ...allVals);
@@ -92,7 +90,7 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
       }
       const labelY = val >= 0 ? by - 10 : by + h + 24;
       marks.push(makeText(formatNum(locale, val), bx + barW / 2, labelY, 22, {
-        align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+        align: 'middle', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
       }));
     });
   });
@@ -101,8 +99,7 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
 
 function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rankedArrows: boolean, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const values = series[0]?.values.map((v) => v ?? 0) ?? [];
   const pairs = categories.map((label, i) => ({ label, value: values[i] ?? 0 }));
   if (rankedArrows) pairs.sort((a, b) => b.value - a.value);
@@ -138,7 +135,7 @@ function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rank
       }
     }
     marks.push(makeText(formatNum(locale, p.value), slot.x + slot.width - 28, center, 24, {
-      align: 'end', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      align: 'end', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
   });
   return marks;
@@ -149,8 +146,7 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   const style = slide.chartStyle;
   const reference = style?.referenceLine;
   const unit = slide.visualData?.valueUnit;
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const showLegend = style?.showLegend !== false;
   const coloredSeries = series.map((item, index) => ({
     ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? theme.series[index % theme.series.length]!,
@@ -243,8 +239,7 @@ function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
     steps.push({ label: locale === 'vi-VN' ? 'Tổng' : 'Total', start: 0, end: running, value: running, role: 'total' });
   }
 
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const boundsVals = steps.flatMap((s) => [s.start, s.end, 0]);
   const domain = [Math.min(...boundsVals), Math.max(...boundsVals)] as const;
   let axis = verticalValueAxis(slot, slot.y + 82, Math.max(80, slot.height - 192), ...domain, locale, theme, bg);
@@ -284,7 +279,7 @@ function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
     const sign = step.value < 0 ? '−' : isChange && step.value > 0 ? '+' : '';
     const labelY = step.value < 0 ? Math.max(y1, y2) + 26 : top - 10;
     marks.push(makeText(sign + formatMeasure(locale, Math.abs(step.value), slide.visualData?.valueUnit), cx, labelY, 22, {
-      align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      align: 'middle', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
     marks.push(...labels[idx]!.map((line, index) => makeText(line, cx, slot.y + slot.height - 36 - bottomReserve + index * 28, 22, {
       align: 'middle', weight: 600, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
@@ -310,9 +305,13 @@ function arcPath(cx: number, cy: number, rOuter: number, rInner: number, a0: num
 }
 
 function compilePieOrDonut(slide: Slide, slot: Rect, locale: LocaleTag, donut: boolean, theme: SlideThemeSpec): Mark[] {
-  const rows = slide.rows.length ? slide.rows : [{ label: 'Group A', value: 45 }, { label: 'Group B', value: 35 }, { label: 'Group C', value: 20 }];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const vi = locale === 'vi-VN';
+  const rows = slide.rows.length ? slide.rows : [
+    { label: vi ? 'Nhóm A' : 'Group A', value: 45 },
+    { label: vi ? 'Nhóm B' : 'Group B', value: 35 },
+    { label: vi ? 'Nhóm C' : 'Group C', value: 20 },
+  ];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const valid = rows.every((r) => r.value >= 0);
   const total = rows.reduce((s, r) => s + Math.max(0, r.value), 0);
   if (!valid || total <= 0) {
@@ -340,20 +339,19 @@ function compilePieOrDonut(slide: Slide, slot: Rect, locale: LocaleTag, donut: b
     const lx = slot.x + slot.width * 0.62;
     marks.push({ kind: 'rect', x: lx, y: ly - 22, width: 28, height: 28, radius: 6, fill: color, targetId: 'chart' });
     marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)} (${formatPercentPoints(locale, share * 100, 0)})`, lx + 42, ly, 24, {
-      weight: 600, maxWidth: slot.width * 0.34, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      weight: 600, tabularNums: true, maxWidth: slot.width * 0.34, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
     angle += sweep;
   });
   if (donut) {
-    marks.push(makeText(formatNum(locale, total), cx, cy + 12, 34, { align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'chart' }));
+    marks.push(makeText(formatNum(locale, total), cx, cy + 12, 34, { align: 'middle', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart' }));
   }
   return marks;
 }
 
 function compileRadialBars(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const rows = slide.rows.length ? slide.rows : [{ label: 'Alpha', value: 82 }, { label: 'Beta', value: 64 }, { label: 'Gamma', value: 48 }];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
   const cx = slot.x + slot.width * 0.35;
   const cy = slot.y + slot.height / 2;
@@ -375,7 +373,7 @@ function compileRadialBars(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
     const lx = slot.x + slot.width * 0.64;
     marks.push({ kind: 'rect', x: lx, y: ly - 20, width: 24, height: 24, radius: 5, fill: color, targetId: 'chart' });
     marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)}`, lx + 36, ly, 24, {
-      weight: 600, maxWidth: slot.width * 0.32, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      weight: 600, tabularNums: true, maxWidth: slot.width * 0.32, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
   });
   return marks;
@@ -386,8 +384,7 @@ function compileScatter(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slid
     { x: -30, y: 20, label: 'A' }, { x: 40, y: 55, label: 'B' },
     { x: 18, y: -28, label: 'C' }, { x: -22, y: -15, label: 'D' },
   ];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const plot: Rect = { x: slot.x + 110, y: slot.y + 48, width: slot.width - 200, height: slot.height - 116 };
   const xs = points.map((p) => p.x).concat([0]);
   const ys = points.map((p) => p.y).concat([0]);
@@ -417,9 +414,13 @@ function compileScatter(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slid
 }
 
 function compileProportionalCircles(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const rows = slide.rows.length ? slide.rows : [{ label: 'Cohort A', value: 64 }, { label: 'Cohort B', value: 36 }, { label: 'Cohort C', value: 16 }];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const vi = locale === 'vi-VN';
+  const rows = slide.rows.length ? slide.rows : [
+    { label: vi ? 'Nhóm A' : 'Cohort A', value: 64 },
+    { label: vi ? 'Nhóm B' : 'Cohort B', value: 36 },
+    { label: vi ? 'Nhóm C' : 'Cohort C', value: 16 },
+  ];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const max = Math.max(1, ...rows.map((r) => Math.max(0, r.value)));
   const colW = (slot.width - 64) / rows.length;
   const maxR = Math.min(colW * 0.36, slot.height * 0.32, 140);
@@ -436,9 +437,8 @@ function compileProportionalCircles(slide: Slide, slot: Rect, locale: LocaleTag,
 }
 
 function compilePictograph(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const rows = slide.rows.length ? slide.rows.slice(0, 3) : [{ label: 'Completed', value: 72 }];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const rows = slide.rows.length ? slide.rows.slice(0, 3) : [{ label: locale === 'vi-VN' ? 'Hoàn thành' : 'Completed', value: 72 }];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const rowH = Math.min(130, (slot.height - 80) / rows.length);
   rows.forEach((row, ri) => {
     const clamped = Math.max(0, Math.min(100, row.value));
@@ -463,8 +463,7 @@ function compilePictograph(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
 
 function compileHeatmap(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const cols = categories.length;
   const rows = series.length;
   const leftPad = 170;
@@ -500,8 +499,8 @@ function compileHeatmap(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slid
         kind: 'rect', x: cx + 4, y: ry + 4, width: cellW - 8, height: cellH - 8,
         radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, fill, targetId: 'chart',
       });
-      marks.push(makeText(val === null || val === undefined ? 'N/A' : formatNum(locale, val), cx + cellW / 2, ry + cellH / 2 + 8, 22, {
-        align: 'middle', weight: 700, fill: txtFill, backgroundFill: fill, targetId: 'chart',
+      marks.push(makeText(val === null || val === undefined ? (locale === 'vi-VN' ? 'Không có' : 'N/A') : formatNum(locale, val), cx + cellW / 2, ry + cellH / 2 + 8, 22, {
+        align: 'middle', weight: 700, tabularNums: true, fill: txtFill, backgroundFill: fill, targetId: 'chart',
       }));
     });
   });
@@ -510,8 +509,7 @@ function compileHeatmap(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slid
 
 function compileRadar(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const cx = slot.x + slot.width * 0.38;
   const cy = slot.y + slot.height / 2;
   const radius = Math.min(slot.height * 0.36, 210);
@@ -543,12 +541,12 @@ function compileRadar(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
 }
 
 function compileBoxplot(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const boxes = slide.visualData?.boxes ?? [
-    { label: 'Control', min: 12, q1: 24, median: 35, q3: 48, max: 62 },
-    { label: 'Treatment', min: 20, q1: 34, median: 48, q3: 60, max: 76 },
+    { label: vi ? 'Đối chứng' : 'Control', min: 12, q1: 24, median: 35, q3: 48, max: 62 },
+    { label: vi ? 'Thử nghiệm' : 'Treatment', min: 20, q1: 34, median: 48, q3: 60, max: 76 },
   ];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const plot: Rect = { x: slot.x + 110, y: slot.y + 52, width: slot.width - 150, height: slot.height - 124 };
   const min = Math.min(...boxes.map((b) => b.min));
   const max = Math.max(...boxes.map((b) => b.max));
@@ -577,8 +575,7 @@ function compileHistogram(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
   const bins = slide.visualData?.bins ?? [
     { label: '0-25', count: 8 }, { label: '25-50', count: 19 }, { label: '50-75', count: 14 }, { label: '75-100', count: 5 },
   ];
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const plot: Rect = { x: slot.x + 110, y: slot.y + 52, width: slot.width - 150, height: slot.height - 124 };
   const drawTop = plot.y + 36;
   const drawHeight = Math.max(80, plot.height - 38);
@@ -599,12 +596,15 @@ function compileHistogram(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
   return marks;
 }
 
-function compileWordCloud(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const words = (slide.items?.length ? slide.items.map((i, idx) => ({ text: i.title || `Term ${idx + 1}`, weight: 8 - idx })) : [
-    { text: 'Evidence', weight: 8 }, { text: 'Layout', weight: 7 }, { text: 'Metrics', weight: 6 }, { text: 'Bilingual', weight: 5 },
+function compileWordCloud(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
+  const words = (slide.items?.length ? slide.items.map((i, idx) => ({ text: i.title || `${vi ? 'Mục' : 'Term'} ${idx + 1}`, weight: 8 - idx })) : [
+    { text: vi ? 'Bằng chứng' : 'Evidence', weight: 8 },
+    { text: vi ? 'Bố cục' : 'Layout', weight: 7 },
+    { text: vi ? 'Chỉ số' : 'Metrics', weight: 6 },
+    { text: vi ? 'Song ngữ' : 'Bilingual', weight: 5 },
   ]);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const placed: Rect[] = [];
   const cols = 3;
   words.slice(0, 9).forEach((entry, idx) => {
@@ -626,13 +626,14 @@ function compileWordCloud(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark
 }
 
 function compileWorldMap(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const vi = locale === 'vi-VN';
   const regions = slide.visualData?.regions ?? [
-    { iso: 'NA', name: 'North America', value: 42 },
-    { iso: 'EU', name: 'Europe', value: 58 },
-    { iso: 'AS', name: 'Asia-Pacific', value: 76 },
+    { iso: 'NA', name: vi ? 'Bắc Mỹ' : 'North America', value: 42 },
+    { iso: 'EU', name: vi ? 'Châu Âu' : 'Europe', value: 58 },
+    { iso: 'AS', name: vi ? 'Châu Á - Thái Bình Dương' : 'Asia-Pacific', value: 76 },
   ];
   const byIso = new Map(regions.map((r) => [r.iso, r]));
-  const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
+  const { marks } = plotBox(slot, theme, slide, 'chart');
   const mapBoxes: Array<{ iso: 'NA' | 'SA' | 'EU' | 'AF' | 'AS' | 'OC'; x: number; y: number; w: number; h: number }> = [
     { iso: 'NA', x: 0.08, y: 0.14, w: 0.22, h: 0.30 },
     { iso: 'SA', x: 0.16, y: 0.50, w: 0.14, h: 0.34 },
@@ -702,7 +703,7 @@ export function compileChartTemplate(
     case 'histogram':
       return compileHistogram(slide, slot, locale, theme);
     case 'wordCloud':
-      return compileWordCloud(slide, slot, theme);
+      return compileWordCloud(slide, slot, locale, theme);
     case 'world_map':
       return compileWorldMap(slide, slot, locale, theme);
     default:
