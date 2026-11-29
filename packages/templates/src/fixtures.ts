@@ -832,6 +832,24 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
         },
       };
     case 'flow_chart':
+      return {
+        ...common,
+        visualData: {
+          diagram: {
+            nodes: [
+              { id: 'draft', label: label('Draft slide', 'Trang nháp'), role: 'start' },
+              { id: 'check', label: label('Does it fit?', 'Vừa khung?'), role: 'decision' },
+              { id: 'review', label: label('Review draft', 'Duyệt bản nháp'), role: 'end' },
+              { id: 'reflow', label: label('Reflow content', 'Sắp xếp lại'), role: 'step' },
+            ],
+            edges: [
+              { from: 'draft', to: 'check', label: label('Measure', 'Đo lường') },
+              { from: 'check', to: 'review', label: label('Fits', 'Vừa') },
+              { from: 'check', to: 'reflow', label: label('Overflow', 'Bị tràn') },
+            ],
+          },
+        },
+      };
     case 'orgchart':
     case 'hub_and_spoke':
     case 'connection_diagram':

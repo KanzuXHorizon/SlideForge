@@ -219,3 +219,37 @@ test('waterfall connects cumulative levels and distinguishes starting and final 
   assert.deepEqual(inspectSceneQuality(scene), []);
   assert.ok(!compileSlide({ ...slide, rows: [] }).marks.some(({ targetId }) => targetId === 'chart'));
 });
+
+test('flowchart renders explicit labeled branches, terminates arrows at nodes, and retains large graphs', () => {
+  const nodes = [
+    { id: 'draft', label: 'Draft', role: 'start' },
+    { id: 'check', label: 'Fits?', role: 'decision' },
+    { id: 'accept', label: 'Review', role: 'end' },
+    { id: 'repair', label: 'Reflow', role: 'step' },
+  ];
+  const edges = [
+    { from: 'draft', to: 'check', label: 'Measure' },
+    { from: 'check', to: 'accept', label: 'Fits' },
+    { from: 'check', to: 'repair', label: 'Overflow' },
+  ];
+  const slide = { title: 'Quality gate', body: '', rows: [], template: { id: 'flow_chart' },
+    visualData: { diagram: { nodes, edges } } };
+  const render = (diagram) => compileSlide({ ...slide, visualData: { diagram } });
+  const scene = render({ nodes, edges });
+  const marks = scene.marks.filter(({ targetId }) => targetId === 'diagram');
+  const text = marks.filter(({ kind }) => kind === 'text');
+  for (const { label } of [...nodes, ...edges]) assert.ok(text.some((mark) => mark.text === label), label);
+  const tips = marks.filter((mark) => mark.kind === 'polygon' && mark.points.length === 3).map(({ points }) => points[0]);
+  assert.equal(tips.length, edges.length);
+  const diamond = marks.find((mark) => mark.kind === 'polygon' && mark.points.length === 4);
+  assert.ok(tips.some(([x, y]) => x === diamond.points[3][0] && y === diamond.points[3][1]));
+  const branchTips = tips.filter(([x]) => x > diamond.points[1][0]);
+  assert.equal(new Set(branchTips.map(([, y]) => y)).size, 2);
+  const segments = marks.filter(({ kind }) => kind === 'line');
+  assert.ok(segments.every(({ x1, y1, x2, y2 }) => x1 === x2 || y1 === y2));
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const chain = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, label: `Step ${i + 1}` }));
+  const explicitNone = render({ nodes: chain, edges: [] });
+  for (const { label } of chain) assert.ok(explicitNone.marks.some((mark) => mark.kind === 'text' && mark.text === label), label);
+  assert.ok(!explicitNone.marks.some((mark) => mark.targetId === 'diagram' && mark.kind === 'line'));
+});

@@ -1,5 +1,6 @@
 import type { Slide } from '@slideforge/contracts';
 import type { Mark, Rect } from '@slideforge/scene';
+import { compileFlowchart } from './flowchart.js';
 import {
   contrastTextFor,
   makeText,
@@ -254,8 +255,8 @@ function compileHubAndSpoke(slide: Slide, slot: Rect, theme: SlideThemeSpec): Ma
   return marks;
 }
 
-function compileFlowOrArchitecture(slide: Slide, slot: Rect, isArch: boolean, theme: SlideThemeSpec): Mark[] {
-  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4).map((i, idx) => ({ id: `n${idx}`, label: i.title, role: idx === 1 ? 'decision' as const : 'step' as const }));
+function compileArchitecture(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
+  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4).map((i, idx) => ({ id: `n${idx}`, label: i.title }));
   const edges = slide.visualData?.diagram?.edges ?? nodes.slice(1).map((n, i) => ({ from: nodes[i]!.id, to: n.id }));
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const n = Math.min(nodes.length, 6);
@@ -279,12 +280,8 @@ function compileFlowOrArchitecture(slide: Slide, slot: Rect, isArch: boolean, th
     const { cx, cy } = pos.get(node.id)!;
     const fill = theme.series[idx % theme.series.length]!;
     const txtFill = contrastTextFor(fill);
-    if (node.role === 'decision' && !isArch) {
-      marks.push({ kind: 'polygon', points: [[cx, cy - 64], [cx + 125, cy], [cx, cy + 64], [cx - 125, cy]], fill, targetId: 'diagram' });
-    } else {
-      const r = theme.surfaceStyle === 'swiss-sharp' ? 0 : isArch ? 8 : 16;
-      marks.push({ kind: 'rect', x: cx - 125, y: cy - 52, width: 250, height: 104, radius: r, fill, targetId: 'diagram' });
-    }
+    const r = theme.surfaceStyle === 'swiss-sharp' ? 0 : 8;
+    marks.push({ kind: 'rect', x: cx - 125, y: cy - 52, width: 250, height: 104, radius: r, fill, targetId: 'diagram' });
     marks.push(makeText(node.label, cx, cy + 8, 22, { align: 'middle', weight: 700, fill: txtFill, maxWidth: 210, backgroundFill: fill, targetId: 'diagram' }));
   });
   return marks;
@@ -433,9 +430,9 @@ export function compileDiagramTemplate(
     case 'hub_and_spoke':
       return compileHubAndSpoke(slide, slot, theme);
     case 'flow_chart':
-      return compileFlowOrArchitecture(slide, slot, false, theme);
+      return compileFlowchart(slide, slot, theme);
     case 'architecture':
-      return compileFlowOrArchitecture(slide, slot, true, theme);
+      return compileArchitecture(slide, slot, theme);
     case 'orgchart':
       return compileOrgChart(slide, slot, theme);
     case 'timeline':

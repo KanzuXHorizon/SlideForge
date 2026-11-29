@@ -227,11 +227,28 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
       { operation: 'linkStatistic', slideId: s1, statId: 'kpi-1', label: 'Beta KPI', rowIndex: 1, mode: 'value' },
       { operation: 'updateChartStyle', slideId: s1, style: { accent: '#155B98', showLegend: true, mode: 'grouped' } },
       { operation: 'updateTable', slideId: s2, table: { headers: ['Col', 'Val'], rows: [['R1', 12]] } },
+      { operation: 'switchTemplate', slideId: s2, template: { id: 'flow_chart' } },
     ]);
     deck = (await call('update_dataset', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, rows: [{ label: 'Alpha', value: 15 }, { label: 'Beta', value: 30 }] })).deck;
     seenOps.add('updateDataset');
-    deck = (await call('update_diagram', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s2, diagram: { nodes: [{ id: 'n1', label: 'Start' }, { id: 'n2', label: 'End' }], edges: [{ from: 'n1', to: 'n2' }] } })).deck;
+    const diagram = {
+      nodes: [
+        { id: 'check', label: 'Fits?', role: 'decision' },
+        { id: 'review', label: 'Review' },
+        { id: 'reflow', label: 'Reflow' },
+      ],
+      edges: [
+        { from: 'check', to: 'review', label: 'Pass' },
+        { from: 'check', to: 'reflow', label: 'Overflow' },
+      ],
+    };
+    deck = (await call('update_diagram', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s2, diagram })).deck;
     seenOps.add('updateDiagram');
+    assert.deepEqual(studio.get(deckId).slides.find(({ id }) => id === s2).visualData.diagram, diagram);
+    const flow = await call('render_slide', { deckId, slideId: s2 });
+    const flowResource = (await client.readResource({ uri: flow.uri })).contents[0];
+    assert.match(flowResource.text, />Pass<\/text>/);
+    assert.match(flowResource.text, />Overflow<\/text>/);
 
     // Motion, transition, notes, sources, translation
     const stageId = randomUUID();

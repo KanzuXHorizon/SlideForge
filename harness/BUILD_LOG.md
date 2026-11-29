@@ -71,3 +71,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - The scene now shows true cumulative connectors, signed changes and a calculated final balance. Empty datasets produce no fabricated steps. The EN and VI 1920×1080 views were inspected.
 - Visual, export, motion, typecheck, lint and architecture tests passed. See `harness/reviews/design-overhaul-waterfall.md`. Next reproduce flowchart branching and missing connector direction.
+
+## Directed flowchart checkpoint
+
+- Reproduced a missing edge label on an explicit branching graph. Added role-based node geometry, ranked layout, connector arrowheads and labels. Checked EN and VI rendered slides and verified a saved graph through the SDK and SVG resource.
+- Build, typecheck, lint, architecture, visual, export and MCP passed. See `harness/reviews/design-overhaul-flowchart.md`. Next expose focused Studio editing on the same diagram command.
