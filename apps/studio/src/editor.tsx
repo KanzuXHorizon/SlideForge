@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Command, Deck, HistoryState, LocaleTag, Slide } from '@slideforge/contracts';
+import { flowchartDiagram, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
 import { execute, getHistory, listThemes, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
@@ -13,11 +13,12 @@ import { LocaleSwitcher, useLocale } from './locale';
 import { TranslationPanel } from './translation-panel';
 import { ExportPanel } from './export-panel';
 import { ShapePanel } from './shape-panel';
+import { FlowchartFields } from './flowchart-fields';
 
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
   busy: boolean;
-  save: (title: string, body: string, rows: Slide['rows'], notes: string) => Promise<unknown>;
+  save: (title: string, body: string, rows: Slide['rows'], notes: string, diagram?: VisualData['diagram']) => Promise<unknown>;
   onDirty: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
@@ -26,8 +27,12 @@ function SlideInspector({ slide, busy, save, onDirty }: {
   const [notes, setNotes] = useState(slide.notes ?? '');
   const [nextKey, setNextKey] = useState(slide.rows.length);
   const [rows, setRows] = useState(() => slide.rows.map(({ label, value }, key) => ({ key, label, value: String(value) })));
+  const [originalGraph] = useState(() => slide.template?.id === 'flow_chart' ? flowchartDiagram(slide) : undefined);
+  const [graph, setGraph] = useState(originalGraph);
+  const graphDirty = JSON.stringify(graph) !== JSON.stringify(originalGraph);
   const dirty = title !== slide.title || body !== slide.body || notes !== (slide.notes ?? '') ||
-    rows.length !== slide.rows.length || rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
+    graphDirty || rows.length !== slide.rows.length ||
+    rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
 
   useEffect(() => {
     onDirty(dirty);
@@ -39,7 +44,7 @@ function SlideInspector({ slide, busy, save, onDirty }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    await save(title, body, rows.map(({ label, value }) => ({ label, value: Number(value) })), notes);
+    await save(title, body, rows.map(({ label, value }) => ({ label, value: Number(value) })), notes, graphDirty ? graph : undefined);
   }
 
   function update(key: number, cell: 'label' | 'value', value: string) {
@@ -51,7 +56,7 @@ function SlideInspector({ slide, busy, save, onDirty }: {
     <fieldset disabled={busy} className="inspector-fields">
       <label>{t("Slide title")}<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label>{t("Slide body")}<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-      <fieldset className="chart-form">
+      {!graph && <fieldset className="chart-form">
         <legend>{t("Chart data")}</legend>
         <table>
           <thead><tr><th scope="col">{t("Category")}</th><th scope="col">{t("Value")}</th><th scope="col"><span className="sr-only">{t("Actions")}</span></th></tr></thead>
@@ -65,7 +70,8 @@ function SlideInspector({ slide, busy, save, onDirty }: {
           setRows((current) => [...current, { key: nextKey, label: '', value: '' }]);
           setNextKey((current) => current + 1);
         }}>{t("Add data row")}</button>
-      </fieldset>
+      </fieldset>}
+      {graph && <FlowchartFields graph={graph} change={setGraph} />}
       <details className="notes">
         <summary>{t("Speaker notes")}</summary>
         <label><span className="sr-only">{t("Private speaker notes")}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -228,11 +234,12 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
         <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
-          save={(title, body, rows, notes) => {
+          save={(title, body, rows, notes, diagram) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
             ];
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
+            if (diagram) commands.push({ operation: 'updateDiagram', slideId, diagram });
             return submit(commands);
           }} />
         <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />

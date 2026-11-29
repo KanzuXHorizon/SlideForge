@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Expose editable flowchart nodes and labeled edges in Studio through updateDiagram, and verify save, reopen, undo and equivalent MCP edits.",
+  "nextAction": "Preserve full Venn labels with measured placement and remove unsupported implied intersection semantics. Reproduce in tests, visually inspect both locales, and run pnpm test:visual.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Role-based flowcharts with directed connectors and labeled decision branches",
-    "evidence": "harness/reviews/design-overhaul-flowchart.md"
+    "lastVerifiedSlice": "Studio flowchart authoring through shared diagram revisions",
+    "evidence": "harness/reviews/design-overhaul-flowchart-studio.md"
   }
 }

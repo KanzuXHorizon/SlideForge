@@ -109,7 +109,7 @@ export function PreflightPanel({ deck, slide, previewLocale, disabled, selectSli
             <li key={idx}>
               <Finding issue={finding} />
               {finding.slideIds?.[0] && (
-                <button type="button" className="link-btn" onClick={() => selectSlide(finding.slideIds![0]!)}>
+                <button type="button" className="link-btn" disabled={disabled} onClick={() => selectSlide(finding.slideIds![0]!)}>
                   {t('Jump to slide')}
                 </button>
               )}
@@ -118,7 +118,7 @@ export function PreflightPanel({ deck, slide, previewLocale, disabled, selectSli
           {preflight.slideCritiques.filter(({ slideId, critique }) =>
             slideId !== slide.id && critique.technicalStatus === 'issues-found').map(({ slideId, title, critique }) => (
               <li key={slideId}>
-                <button type="button" className="link-btn" onClick={() => selectSlide(slideId)}>
+                <button type="button" className="link-btn" disabled={disabled} onClick={() => selectSlide(slideId)}>
                   {t('Jump to slide')}{title && ` · ${title}`}
                 </button>
                 {critique.issues.filter(({ severity }) => severity === 'error').map((issue, idx) =>

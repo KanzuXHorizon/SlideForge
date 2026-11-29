@@ -91,3 +91,93 @@ test('studio polish UX workflows support live themes, split layouts, template se
     await app.close();
   }
 });
+
+test('Studio authors and revises a labeled decision graph using the saved slide command', async ({ page }) => {
+  const app = await launchStudio('studio-flowchart');
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Decision workflow');
+    await page.getByRole('button', { name: 'New presentation' }).click();
+    await page.getByLabel('Slide title').fill('Route a draft');
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.locator('summary', { hasText: 'Template and content groups' }).click();
+    await page.getByPlaceholder('Search templates').fill('Flowchart');
+    await page.getByLabel('Slide template').selectOption('flow_chart');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    await page.locator('summary', { hasText: 'Flowchart data' }).click({ timeout: 3500 });
+
+    for (const [index, name, role] of [[1, 'Fits?', 'decision'], [2, 'Review', 'end'], [3, 'Reflow', 'step']]) {
+      await page.getByRole('button', { name: 'Add node' }).click();
+      const node = page.getByRole('group', { name: `Node ${index}`, exact: true });
+      await node.getByLabel('Label', { exact: true }).fill(name);
+      await node.getByRole('combobox', { name: 'Role', exact: true }).selectOption(role);
+    }
+    for (const [index, destination, label] of [[1, 'Review', 'Pass'], [2, 'Reflow', 'Overflow']]) {
+      await page.getByRole('button', { name: 'Add connection' }).click();
+      const edge = page.getByRole('group', { name: `Connection ${index}`, exact: true });
+      await edge.getByRole('combobox', { name: 'From', exact: true }).selectOption({ label: 'Fits?' });
+      await edge.getByRole('combobox', { name: 'To', exact: true }).selectOption({ label: destination });
+      await edge.getByLabel('Label', { exact: true }).fill(label);
+    }
+    await expect(page.getByRole('button', { name: 'New slide' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    const svg = async () => {
+      const src = await page.getByAltText('Slide preview').getAttribute('src');
+      return (await page.request.get(new URL(src, page.url()).href)).text();
+    };
+    expect(await svg()).toContain('>Overflow</text>');
+    await page.reload();
+    await page.locator('summary', { hasText: 'Flowchart data' }).click();
+    const branch = page.getByRole('group', { name: 'Connection 2', exact: true }).getByLabel('Label', { exact: true });
+    await expect(branch).toHaveValue('Overflow');
+    await branch.fill('Needs reflow');
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    expect(await svg()).toContain('>Needs reflow</text>');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(svg).toContain('>Overflow</text>');
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect.poll(svg).toContain('>Needs reflow</text>');
+    await page.locator('summary', { hasText: 'Flowchart data' }).click();
+    await branch.scrollIntoViewIfNeeded();
+    await branch.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('group', { name: 'Connection 2', exact: true })
+      .getByRole('button', { name: 'Remove connection' })).toBeFocused();
+    await mkdir('artifacts/polish/flowchart-studio', { recursive: true });
+    await page.screenshot({ path: 'artifacts/polish/flowchart-studio/editor-en.png' });
+    const a11y = await new AxeBuilder({ page }).include('.flowchart-record')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(a11y.violations).toEqual([]);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.getByLabel('Interface language').selectOption('vi-VN');
+    const vnBranch = page.getByRole('group', { name: 'Kết nối 2', exact: true });
+    await expect(vnBranch.getByLabel('Nhãn', { exact: true })).toHaveValue('Needs reflow');
+    await vnBranch.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'artifacts/polish/flowchart-studio/editor-vi.png' });
+
+    const deckId = new URL(page.url()).pathname.split('/').at(-1);
+    const deckUrl = `${app.origin}/api/decks/${deckId}`;
+    const latest = await (await page.request.get(deckUrl)).json();
+    const newerEdit = await page.request.post(`${app.origin}/api/commands`, {
+      headers: { Origin: app.origin },
+      data: {
+        operation: 'batch_commands', deckId, expectedRevision: latest.revision, requestId: 'concurrent-flowchart',
+        commands: [{ operation: 'renameDeck', title: 'Newer title' }],
+      },
+    });
+    expect(newerEdit.ok()).toBe(true);
+    const label = vnBranch.getByLabel('Nhãn', { exact: true });
+    await label.fill('Draft on old revision');
+    await page.getByRole('button', { name: 'Lưu trang chiếu' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Keep your edits' })).toBeVisible();
+    await expect(label).toHaveValue('Draft on old revision');
+    const saved = await (await page.request.get(deckUrl)).json();
+    expect(saved.slides[0].visualData.diagram.edges[1].label).toBe('Needs reflow');
+  } finally {
+    await app.close();
+  }
+});

@@ -76,3 +76,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Reproduced a missing edge label on an explicit branching graph. Added role-based node geometry, ranked layout, connector arrowheads and labels. Checked EN and VI rendered slides and verified a saved graph through the SDK and SVG resource.
 - Build, typecheck, lint, architecture, visual, export and MCP passed. See `harness/reviews/design-overhaul-flowchart.md`. Next expose focused Studio editing on the same diagram command.
+
+## Studio flowchart editing checkpoint
+
+- Reproduced the absent flowchart editor in Playwright. Added node and edge fields to the existing slide form and saved through `updateDiagram`. Browser evidence covers a labeled branch, reopen, undo/redo and a concurrent revision conflict with draft text retained.
+- Typecheck, lint, architecture, text-layout, browser, localization and MCP passed. Inspected EN and VI authoring, including visible keyboard focus. See `harness/reviews/design-overhaul-flowchart-studio.md`. Next address complete Venn labels and unsupported intersection semantics.

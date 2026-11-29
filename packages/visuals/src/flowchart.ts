@@ -1,19 +1,12 @@
-import type { Slide } from '@slideforge/contracts';
+import { flowchartDiagram, type Slide, type VisualData } from '@slideforge/contracts';
 import type { Mark, Point, Rect } from '@slideforge/scene';
 import { contrastTextFor, makeText, wrapTextLines, type SlideThemeSpec } from './shared.js';
 
-type Graph = NonNullable<NonNullable<Slide['visualData']>['diagram']>;
+type Graph = NonNullable<VisualData['diagram']>;
 type Node = Graph['nodes'][number];
 type Edge = NonNullable<Graph['edges']>[number];
 type PositionedNode = Rect & { rank: number };
 const targetId = 'diagram';
-
-function sourceGraph(slide: Slide): { nodes: Node[]; edges: Edge[] } {
-  const explicit = slide.visualData?.diagram;
-  if (explicit) return { nodes: explicit.nodes, edges: explicit.edges ?? [] };
-  const nodes = (slide.items ?? []).map(({ id, title, body }): Node => ({ id, label: title, sublabel: body }));
-  return { nodes, edges: nodes.slice(1).map(({ id }, index) => ({ from: nodes[index]!.id, to: id })) };
-}
 
 function groupRanks(nodes: Node[], edges: Edge[]): Node[][] {
   if (!edges.length) {
@@ -116,7 +109,7 @@ function nodeMarks(node: Node, box: PositionedNode, theme: SlideThemeSpec): Mark
 }
 
 export function compileFlowchart(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const { nodes, edges } = sourceGraph(slide);
+  const { nodes, edges = [] } = flowchartDiagram(slide);
   if (!nodes.length) return [];
   const ids = new Set(nodes.map(({ id }) => id));
   const valid = edges.filter(({ from, to }) => ids.has(from) && ids.has(to));

@@ -79,6 +79,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .motion-details { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
 .motion-details summary { font-weight: 650; cursor: pointer; margin-bottom: 12px; }
 .motion-fields { display: grid; gap: 10px; }
+.flowchart-record { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.flowchart-record legend { padding: 0 4px; font-weight: 650; }
 .motion-tracks { padding-left: 18px; }
 .motion-tracks li { margin-bottom: 8px; }
 .template-item { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }

@@ -27,6 +27,7 @@ export { exportRequestSchema } from './export.js';
 export type { ExportFidelity, ExportRequest, LocalExport } from './export.js';
 export { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
 export type { VisualData } from './visuals.js';
+export { flowchartDiagram } from './flowchart.js';
 export {
   batchCommandSchema,
   commandSchema,
@@ -182,6 +183,7 @@ export type NativeManifest = z.infer<typeof nativeManifestSchema>;
 
 export type Deck = z.infer<typeof deckSchema>;
 export type Slide = Deck['slides'][number];
+
 export type Command = z.infer<typeof commandSchema>;
 export type SlideCommand = z.infer<typeof slideCommandSchema>;
 export type DeckSummary = Pick<Deck, 'id' | 'title' | 'revision'>;
