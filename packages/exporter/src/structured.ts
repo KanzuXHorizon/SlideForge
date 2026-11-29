@@ -1,6 +1,6 @@
 import type { AssetBlob, Deck, ExportFidelity, ExportRequest, LocalExport } from '@slideforge/contracts';
 import type { ExportSlide } from './export-types.js';
-import { encodePptx } from './pptx.js';
+import { encodePptx, waterfallUsesShapes } from './pptx.js';
 import { bundleSlides, htmlSlides, printSlides } from './rendered.js';
 
 const mime = {
@@ -16,6 +16,7 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
   const transitions = views.some(({ slide }) => slide.transition?.type !== undefined && slide.transition.type !== 'cut');
   if (format === 'pptx') {
     diagnostics.push('PPTX_VIEWER_UNVERIFIED', 'PPTX_FONTS_NOT_EMBEDDED', 'PPTX_NATIVE_CHART_STYLE_MAY_DIFFER');
+    if (views.some(({ slide }) => waterfallUsesShapes(slide))) diagnostics.push('PPTX_WATERFALL_EDITABLE_SHAPES');
     if (animated) diagnostics.push('PPTX_TRACKS_STATIC');
     if (transitions) diagnostics.push('PPTX_TRANSITION_SPEED_APPROXIMATED');
     if (views.some(({ slide }) => slide.transition?.type === 'zoom' || slide.transition?.type === 'morph')) diagnostics.push('PPTX_ADVANCED_TRANSITION_OMITTED');

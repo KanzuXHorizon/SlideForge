@@ -106,3 +106,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Measured the headline, body and supporting groups. The title cover keeps the fourth group and reflows artwork into a separate region. Retested a short cover, a long Vietnamese cover, and real artwork in Chromium.
 - Visual, motion, RAW comparisons and export passed. See `harness/reviews/design-overhaul-covers.md`. Next add editable waterfall subtotals and verify cumulative truth.
+
+## Waterfall subtotals and totals checkpoint
+
+- Added typed `opening`, `change`, `subtotal`, and `total` waterfall stages across contracts, visuals, Studio authoring, PPTX export, and EN/VI localization.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:text-layout` (18/18), `pnpm test:mcp` (4/4), `pnpm test:export` (2/2 + 3/3), `pnpm test:e2e` (8/8), and `node scripts/polish-audit.mjs --tag waterfall-subtotals` (168/168) all exited 0.
+- Inspected 1920×1080 EN/VI waterfall PNG renders; see `harness/reviews/design-overhaul-waterfall-subtotals.md`. Next upgrade multi-font typography and 6-theme differentiation.

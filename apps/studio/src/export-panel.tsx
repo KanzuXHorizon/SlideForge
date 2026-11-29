@@ -8,6 +8,7 @@ const fidelityLabels = {
   PPTX_VIEWER_UNVERIFIED: 'Viewer playback has not been verified.',
   PPTX_FONTS_NOT_EMBEDDED: 'PowerPoint uses the viewer’s installed fonts.',
   PPTX_NATIVE_CHART_STYLE_MAY_DIFFER: 'Editable chart styling may differ in PowerPoint.',
+  PPTX_WATERFALL_EDITABLE_SHAPES: 'Waterfall bars and labels stay editable as shapes and text in PowerPoint.',
   PPTX_TRACKS_STATIC: 'Slide effects use a static frame in PowerPoint.',
   PPTX_TRANSITION_SPEED_APPROXIMATED: 'PowerPoint transitions use the closest standard speed.',
   PPTX_ADVANCED_TRANSITION_OMITTED: 'This PowerPoint export omits advanced transitions.',

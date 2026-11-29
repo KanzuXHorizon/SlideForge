@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Add editable waterfall subtotal and total semantics through Studio and MCP, then verify cumulative geometry and export coverage.",
+  "nextAction": "Upgrade multi-font typography and genuine 6-theme differentiation across design-tokens, scene, renderer, layout, and visuals.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Measured title covers that retain supporting copy and keep artwork separate",
-    "evidence": "harness/reviews/design-overhaul-covers.md"
+    "lastVerifiedSlice": "Editable waterfall opening, change, subtotal, and total stages with cumulative connectors and PPTX export",
+    "evidence": "harness/reviews/design-overhaul-waterfall-subtotals.md"
   }
 }

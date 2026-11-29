@@ -221,6 +221,30 @@ test('waterfall connects cumulative levels and distinguishes starting and final 
   assert.ok(!compileSlide({ ...slide, rows: [] }).marks.some(({ targetId }) => targetId === 'chart'));
 });
 
+test('waterfall subtotals show balance without adding it again and a named total ends the chart', () => {
+  const slide = { title: 'Movement', body: '', rows: [], template: { id: 'chart_waterfall' }, visualData: {
+    waterfall: [
+      { kind: 'opening', label: 'Opening cash', value: 10 },
+      { kind: 'change', label: 'Receipts', value: 7 },
+      { kind: 'subtotal', label: 'Before payment' },
+      { kind: 'change', label: 'Payment', value: -20 },
+      { kind: 'total', label: 'Closing cash' },
+    ],
+  } };
+  const scene = compileSlide(slide);
+  const marks = scene.marks.filter((mark) => mark.targetId === 'chart');
+  const labels = marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text);
+  for (const label of ['Before payment', 'Closing cash', '+7', '17', '−20', '−3']) assert.ok(labels.includes(label), label);
+  assert.ok(!labels.includes('Total'));
+  const bars = marks.filter((mark) => mark.kind === 'rect' && mark.barBaseY !== undefined);
+  assert.equal(bars.length, 5);
+  assert.equal(bars[2].barBaseY, bars[0].barBaseY);
+  assert.equal(bars[3].barBaseY, bars[2].y);
+  assert.equal(bars[4].barBaseY, bars[0].barBaseY);
+  assert.notEqual(bars[2].fill, bars[4].fill);
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});
+
 test('flowchart renders explicit labeled branches, terminates arrows at nodes, and retains large graphs', () => {
   const nodes = [
     { id: 'draft', label: 'Draft', role: 'start' },

@@ -1,5 +1,5 @@
-import type { LocaleTag, Slide } from '@slideforge/contracts';
-import { measureText } from '@slideforge/design-tokens';
+import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
+import { measureText, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
 import { endpointGutter, endpointMarks } from './line-labels.js';
@@ -231,20 +231,28 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
 }
 
 function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  if (!slide.rows.length) return [];
-  const steps: Array<{ label: string; start: number; end: number; value: number; role: 'opening' | 'change' | 'total' }> = [];
+  const stages = waterfallStages(slide);
+  if (!stages.length) return [];
   let running = 0;
-  for (const [index, { label, value }] of slide.rows.entries()) {
-    steps.push({ label, start: running, end: running + value, value, role: index === 0 ? 'opening' : 'change' });
-    running += value;
+  const steps = stages.map((stage) => {
+    const start = stage.kind === 'change' ? running : 0;
+    if ('value' in stage) running += stage.value;
+    return { label: stage.label, start, end: running, value: 'value' in stage ? stage.value : running, role: stage.kind };
+  });
+  if (steps.at(-1)?.role !== 'total') {
+    steps.push({ label: locale === 'vi-VN' ? 'Tổng' : 'Total', start: 0, end: running, value: running, role: 'total' });
   }
-  steps.push({ label: locale === 'vi-VN' ? 'Tổng' : 'Total', start: 0, end: running, value: running, role: 'total' });
 
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
   const boundsVals = steps.flatMap((s) => [s.start, s.end, 0]);
-  const axis = verticalValueAxis(slot, slot.y + 82, Math.max(80, slot.height - 192),
-    Math.min(...boundsVals), Math.max(...boundsVals), locale, theme, bg);
+  const domain = [Math.min(...boundsVals), Math.max(...boundsVals)] as const;
+  let axis = verticalValueAxis(slot, slot.y + 82, Math.max(80, slot.height - 192), ...domain, locale, theme, bg);
+  const labels = steps.map(({ label }) => wrapMeasuredText(label, axis.width / steps.length - 10, 22, 600));
+  const bottomReserve = 28 * Math.max(0, ...labels.map((lines) => lines.length - 1));
+  if (bottomReserve) {
+    axis = verticalValueAxis(slot, slot.y + 82, Math.max(80, slot.height - 192 - bottomReserve), ...domain, locale, theme, bg);
+  }
   marks.push(...axis.marks);
   const colW = axis.width / steps.length;
   const barW = Math.min(110, colW * 0.58);
@@ -263,22 +271,24 @@ function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
     const top = Math.min(y1, y2);
     const height = Math.abs(y2 - y1);
     const isChange = step.role === 'change';
-    const fill = isChange ? theme.series[step.value < 0 ? 1 : 0]! : theme.ink;
+    const subtotal = step.role === 'subtotal';
+    const fill = isChange ? theme.series[step.value < 0 ? 1 : 0]! : step.role === 'opening' ? theme.muted : theme.ink;
     if (height > 0) {
       marks.push({ kind: 'rect', x: cx - barW / 2, y: top, width: barW, height, barBaseY: y1,
-        radius: isChange && theme.surfaceStyle !== 'swiss-sharp' ? 4 : 0, fill, targetId: 'chart' });
+        radius: isChange && theme.surfaceStyle !== 'swiss-sharp' ? 4 : 0, fill: subtotal ? 'none' : fill,
+        stroke: subtotal ? fill : undefined, strokeWidth: subtotal ? 3 : undefined, targetId: 'chart' });
     } else {
       marks.push({ kind: 'line', x1: cx - barW / 2, y1, x2: cx + barW / 2, y2,
         stroke: fill, strokeWidth: 3, targetId: 'chart' });
     }
     const sign = step.value < 0 ? '−' : isChange && step.value > 0 ? '+' : '';
     const labelY = step.value < 0 ? Math.max(y1, y2) + 26 : top - 10;
-    marks.push(makeText(sign + formatNum(locale, Math.abs(step.value)), cx, labelY, 22, {
+    marks.push(makeText(sign + formatMeasure(locale, Math.abs(step.value), slide.visualData?.valueUnit), cx, labelY, 22, {
       align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
-    marks.push(makeText(step.label, cx, slot.y + slot.height - 36, 22, {
-      align: 'middle', weight: isChange ? 600 : 700, maxWidth: colW - 8, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
-    }));
+    marks.push(...labels[idx]!.map((line, index) => makeText(line, cx, slot.y + slot.height - 36 - bottomReserve + index * 28, 22, {
+      align: 'middle', weight: 600, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+    })));
   });
   return marks;
 }

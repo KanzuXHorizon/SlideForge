@@ -301,3 +301,43 @@ test('Studio persists line labels and a reference and can remove the reference',
     await app.close();
   }
 });
+
+test('Studio authors a computed subtotal and named closing balance in a waterfall', async ({ page }) => {
+  const app = await launchStudio('studio-waterfall');
+  try {
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Funding bridge');
+    await page.getByRole('button', { name: 'New presentation' }).click();
+    await page.locator('summary', { hasText: 'Template and content groups' }).click();
+    await page.getByPlaceholder('Search templates').fill('Waterfall');
+    await page.getByLabel('Slide template').selectOption('chart_waterfall');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    for (const [number, kind, label, value] of [
+      [1, 'opening', 'Opening', '100'], [2, 'change', 'Intake', '20'],
+      [3, 'subtotal', 'Midpoint'], [4, 'change', 'Spent', '-10'], [5, 'total', 'Closing'],
+    ]) {
+      await page.getByRole('button', { name: 'Add stage' }).click();
+      const row = page.getByRole('group', { name: `Stage ${number}` });
+      await row.getByLabel('Stage label').fill(label);
+      await row.getByRole('combobox', { name: 'Stage type' }).selectOption(kind);
+      if (value !== undefined) await row.getByLabel('Value', { exact: true }).fill(value);
+      else await expect(row.getByText('Calculated from preceding stages')).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Stage 3' }).getByRole('combobox')).toHaveValue('subtotal');
+    await expect(page.getByRole('group', { name: 'Stage 5' }).getByRole('combobox')).toHaveValue('total');
+    const src = await page.getByAltText('Slide preview').getAttribute('src');
+    const svg = await (await page.request.get(new URL(src, page.url()).href)).text();
+    for (const label of ['120', 'Midpoint', '110', 'Closing']) expect(svg).toContain(`>${label}</text>`);
+    await page.getByRole('group', { name: 'Stage 2' }).getByLabel('Value', { exact: true }).fill('25');
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    const nextSrc = await page.getByAltText('Slide preview').getAttribute('src');
+    const updated = await (await page.request.get(new URL(nextSrc, page.url()).href)).text();
+    for (const label of ['125', '115']) expect(updated).toContain(`>${label}</text>`);
+  } finally {
+    await app.close();
+  }
+});

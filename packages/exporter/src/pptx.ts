@@ -11,17 +11,24 @@ type Writer = InstanceType<typeof PptxGen>;
 const inch = (logical: number) => logical / 144;
 const hex = (value: string) => value.replace(/^#/u, '').toUpperCase();
 
+export function waterfallUsesShapes(slide: Slide): boolean {
+  return slide.template?.id === 'chart_waterfall' && Boolean(slide.visualData?.waterfall?.length);
+}
+
+function shapePaint(mark: { fill: string; stroke?: string; strokeWidth?: number; opacity?: number }) {
+  const transparency = 100 * (1 - (mark.opacity ?? 1));
+  return {
+    line: mark.stroke ? { color: hex(mark.stroke), width: (mark.strokeWidth ?? 1) / 2, transparency } : { transparency: 100 },
+    fill: mark.fill === 'none' ? { type: 'none' as const } : { color: hex(mark.fill), transparency },
+  };
+}
+
 function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark, resolve: (id: string) => AssetBlob | undefined) {
   switch (mark.kind) {
     case 'ellipse':
       page.addShape(pptx.ShapeType.ellipse, {
         x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height),
-        line: mark.stroke
-          ? { color: hex(mark.stroke), width: (mark.strokeWidth ?? 1) / 2, transparency: 100 * (1 - (mark.opacity ?? 1)) }
-          : { transparency: 100 },
-        fill: mark.fill === 'none'
-          ? { type: 'none' }
-          : { color: hex(mark.fill), transparency: 100 * (1 - (mark.opacity ?? 1)) },
+        ...shapePaint(mark),
       });
       break;
     case 'text': {
@@ -38,7 +45,7 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
     case 'rect':
       page.addShape(mark.radius ? pptx.ShapeType.roundRect : pptx.ShapeType.rect, {
         x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height), rectRadius: inch(mark.radius ?? 0),
-        line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+        ...shapePaint(mark),
       });
       break;
     case 'line':
@@ -105,11 +112,12 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   for (const { slide, scene } of views) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
+    const nativeRows = slide.rows.length > 0 && !waterfallUsesShapes(slide);
     for (const mark of scene.marks) {
-      if (mark.targetId !== 'chart' || !slide.rows.length) addMark(pptx, page, mark, resolve);
+      if (mark.targetId !== 'chart' || !nativeRows) addMark(pptx, page, mark, resolve);
     }
     const plot = targetBounds(scene).get('chart');
-    if (plot && slide.rows.length) {
+    if (plot && nativeRows) {
       page.addChart(pptx.ChartType.bar, [{ name: 'Values', labels: slide.rows.map(({ label }) => label), values: slide.rows.map(({ value }) => value) }], {
         x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height), barDir: 'bar',
         showLegend: false, showValue: true, dataLabelFormatCode: 'General', chartColors: ['9A431B'],

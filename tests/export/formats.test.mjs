@@ -109,3 +109,36 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     studio.close();
   }
 });
+
+test('typed waterfall exports cumulative geometry as editable PowerPoint objects', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const start = studio.execute({ operation: 'createDeck', title: 'Waterfall export', requestId: 'waterfall-start' });
+    const slideId = start.slides[0].id;
+    const deck = studio.execute({ operation: 'batch_commands', deckId: start.id, expectedRevision: 1, requestId: 'waterfall-edit',
+      commands: [
+        { operation: 'switchTemplate', slideId, template: { id: 'chart_waterfall' } },
+        { operation: 'updateDataset', slideId, rows: [{ label: 'Legacy row', value: 900 }] },
+        { operation: 'updateVisualData', slideId, visualData: { waterfall: [
+          { kind: 'opening', label: 'Opening', value: 100 },
+          { kind: 'change', label: 'Gain', value: 20 },
+          { kind: 'subtotal', label: 'Interim' },
+          { kind: 'change', label: 'Loss', value: -10 },
+          { kind: 'total', label: 'Close' },
+        ] } },
+      ],
+    });
+    const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const archive = await JSZip.loadAsync(output.bytes);
+    const xml = await archive.file('ppt/slides/slide1.xml').async('string');
+    assert.match(xml, /<a:t>Interim<\/a:t>/);
+    assert.match(xml, /<a:t>120<\/a:t>/);
+    assert.match(xml, /<a:t>Close<\/a:t>/);
+    assert.match(xml, /<a:t>110<\/a:t>/);
+    assert.match(xml, /<a:noFill\s*\/>/);
+    assert.doesNotMatch(xml, /Legacy row|<p:graphicFrame/);
+    assert.ok(output.fidelity.diagnostics.includes('PPTX_WATERFALL_EDITABLE_SHAPES'));
+  } finally {
+    studio.close();
+  }
+});

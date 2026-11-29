@@ -273,6 +273,35 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     const trendResource = (await client.readResource({ uri: trend.uri })).contents[0];
     assert.match(trendResource.text, /Review threshold · 20/);
     assert.match(trendResource.text, /Value · 30/);
+    const waterfall = [
+      { kind: 'opening', label: 'Opening', value: 20 },
+      { kind: 'change', label: 'Gain', value: 4 },
+      { kind: 'subtotal', label: 'Interim balance' },
+      { kind: 'change', label: 'Loss', value: -5 },
+      { kind: 'total', label: 'Final balance' },
+    ];
+    for (const invalid of [
+      [{ kind: 'subtotal', label: 'Unfounded' }],
+      [waterfall[0], { ...waterfall[2], value: 9 }],
+      [waterfall[0], waterfall[4], waterfall[3]],
+    ]) {
+      const invalidWaterfall = await client.callTool({ name: 'batch_commands', arguments: {
+        deckId, expectedRevision: deck.revision, requestId: req(), commands: [
+          { operation: 'updateVisualData', slideId: s2, visualData: { waterfall: invalid } },
+        ],
+      } });
+      assert.equal(invalidWaterfall.isError, true);
+    }
+    deck = (await call('batch_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands: [
+      { operation: 'switchTemplate', slideId: s2, template: { id: 'chart_waterfall' } },
+      { operation: 'updateVisualData', slideId: s2, visualData: { ...deck.slides.find(({ id }) => id === s2).visualData, waterfall } },
+    ] })).deck;
+    assert.deepEqual(studio.get(deckId).slides.find(({ id }) => id === s2).visualData.waterfall, waterfall);
+    const bridge = await call('render_slide', { deckId, slideId: s2 });
+    const bridgeResource = (await client.readResource({ uri: bridge.uri })).contents[0];
+    assert.match(bridgeResource.text, />Interim balance<\/text>/);
+    assert.match(bridgeResource.text, />Final balance<\/text>/);
+    assert.match(bridgeResource.text, />19<\/text>/);
 
     // Motion, transition, notes, sources, translation
     const stageId = randomUUID();

@@ -1,9 +1,19 @@
 import { z } from 'zod';
+import { validWaterfallOrder } from './waterfall.js';
 
 // eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
 const safeText = z.string().regex(/^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u, 'Contains an unsupported control character.');
 const shortLabel = safeText.max(120);
 const mediumText = safeText.max(400);
+const stageLabel = shortLabel.trim().min(1);
+const stageValue = z.number().min(-1e12).max(1e12);
+const waterfallStagesSchema = z.array(z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('opening'), label: stageLabel, value: stageValue }),
+  z.strictObject({ kind: z.literal('change'), label: stageLabel, value: stageValue }),
+  z.strictObject({ kind: z.literal('subtotal'), label: stageLabel }),
+  z.strictObject({ kind: z.literal('total'), label: stageLabel }),
+])).max(12).refine(validWaterfallOrder,
+  'An opening amount goes first, and a total goes last. A subtotal or total must follow a numeric stage.');
 
 export const metricEntrySchema = z.strictObject({
   id: z.string().max(64).optional(),
@@ -79,6 +89,7 @@ export const visualDataSchema = z.strictObject({
   series: z.array(visualSeriesSchema).max(12).optional(),
   chartMode: z.enum(['grouped', 'stacked', 'donut', 'pie', 'heatmap', 'quadrant']).optional(),
   valueUnit: safeText.max(32).optional(),
+  waterfall: waterfallStagesSchema.optional(),
   points: z.array(scatterPointSchema).max(120).optional(),
   bins: z.array(z.strictObject({ label: shortLabel, count: z.number().int().min(0).max(1e9) })).max(32).optional(),
   boxes: z.array(boxPlotGroupSchema).max(12).optional(),

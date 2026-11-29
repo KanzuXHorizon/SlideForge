@@ -673,12 +673,14 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
     case 'chart_waterfall':
       return {
         ...common,
-        rows: [
-          { label: locale === 'vi-VN' ? 'Đầu kỳ' : 'Opening', value: 100 },
-          { label: locale === 'vi-VN' ? 'Bổ sung' : 'Intake', value: 45 },
-          { label: locale === 'vi-VN' ? 'Rút ra' : 'Exits', value: -25 },
-          { label: locale === 'vi-VN' ? 'Điều chỉnh' : 'Adjustment', value: 15 },
-        ],
+        visualData: { waterfall: [
+          { kind: 'opening', label: label('Opening', 'Đầu kỳ'), value: 100 },
+          { kind: 'change', label: label('Intake', 'Bổ sung'), value: 45 },
+          { kind: 'subtotal', label: label('Before exits', 'Trước khi rút') },
+          { kind: 'change', label: label('Exits', 'Rút ra'), value: -25 },
+          { kind: 'change', label: label('Adjustment', 'Điều chỉnh'), value: 15 },
+          { kind: 'total', label: label('Closing', 'Cuối kỳ') },
+        ] },
       };
     case 'chart_pie':
     case 'slicechart':
