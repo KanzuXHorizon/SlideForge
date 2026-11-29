@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { commandSchema, StudioError } from '@slideforge/contracts';
-import type { Command, Deck, HistoryState, SlideCommand } from '@slideforge/contracts';
+import type { AssetBlob, Command, Deck, HistoryState, SlideCommand } from '@slideforge/contracts';
 import { encodeNativeDeck } from '@slideforge/exporter';
-import { readNativeDeck } from '@slideforge/importer';
+import { readNativeBundle, readRawDeck } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { renderSvg } from '@slideforge/renderer';
+import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { compileSlide } from './compile.js';
 
@@ -72,7 +73,12 @@ export class Studio {
         throw new StudioError('invalid', 'The edit batch contains a history command.');
       }
       deck = editDeck(current, batch);
-      if (deck.slides.some((slide) => !planSlide(slide).canFit)) {
+      const changed = new Set(batch.filter((item) => item.operation !== 'updateNotes').map(({ slideId }) => slideId));
+      if (deck.slides.some((slide) => {
+        if (!changed.has(slide.id)) return false;
+        const plan = planSlide(slide);
+        return !plan.canFit || inspectTextGeometry(compileSlide(slide, plan)).length > 0;
+      })) {
         throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
       }
     }
@@ -104,25 +110,44 @@ export class Studio {
   }
 
   encodeNative(id: string) {
-    return encodeNativeDeck(this.get(id));
+    const deck = this.get(id);
+    return encodeNativeDeck(deck, (deck.assets ?? []).map((asset) => this.store.asset(asset)));
   }
 
   async importNative(bytes: Buffer) {
-    const deck = await readNativeDeck(bytes);
+    const { deck, assets } = await readNativeBundle(bytes);
     const fingerprint = 'native-' + createHash('sha256').update(bytes).digest('hex');
+    return this.commitImport(deck, assets, fingerprint);
+  }
+
+  async importRaw(bytes: Buffer) {
+    const { deck, assets, report } = await readRawDeck(bytes);
+    const fingerprint = 'raw-' + createHash('sha256').update(bytes).digest('hex');
+    return { deck: this.commitImport(deck, assets, fingerprint), report };
+  }
+
+  private commitImport(deck: Deck, assets: readonly AssetBlob[], fingerprint: string) {
     return this.store.transaction(() => {
       const existing = this.store.receipt(fingerprint);
       if (existing?.fingerprint === fingerprint) return existing.deck;
       if (this.store.get(deck.id) || existing) throw new StudioError('conflict', 'A deck with this identity already exists.');
+      this.store.saveAssets(assets);
       this.store.append(deck, fingerprint, fingerprint, { cursor: deck.revision, parent: null, redo: null });
       return deck;
     });
   }
 
   slideSvg(deckId: string, slideId: string) {
-    const slide = this.get(deckId).slides.find(({ id }) => id === slideId);
+    const deck = this.get(deckId);
+    const slide = deck.slides.find(({ id }) => id === slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
-    return renderSvg(compileSlide(slide));
+    const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
+    return renderSvg(compileSlide(slide), (sha256) => {
+      const descriptor = images.get(sha256);
+      if (!descriptor) return;
+      const { bytes } = this.store.asset(descriptor);
+      return { mime: descriptor.mime, base64: Buffer.from(bytes).toString('base64') };
+    });
   }
 
   close() {

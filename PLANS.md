@@ -4,7 +4,9 @@ The initial manual path now runs in a real browser with SQLite persistence and a
 
 Storage recovery now exercises version migration, revision guard, persistent undo/redo and restore, and validated snapshots to a new file. Next is safe native and RAW archive intake.
 
-Bounded ZIP intake and the native text/chart roundtrip have Windows evidence. Semantic RAW reconstruction and asset ingestion remain in G1.
+Bounded ZIP intake, native roundtrip, ordered RAW reconstruction and private thumbnail comparison have Windows evidence. Remaining import gaps are in `harness/reviews/raw-import.md`. Start measured type and geometry while closing those gaps.
+
+Smart text now uses local licensed Inter metrics, wrap/reflow, safe edge and text collision checks. Start the deterministic motion kernel and expand shared scene and layout fixtures.
 
 Do not stop at scaffold. Each gate consists of small vertical slices, with explicit requirement IDs from `spec/requirements.json`, assertions, actual executed commands, evidence, review and checkpoint. Read domain specs only as needed. Use `prompts/SLICE.md` and `prompts/REVIEW.md`. Update this living plan with actual progress, discovery, decisions and outcomes; preserve required scope. A gate is verified only when requirements assigned to it have fresh passing evidence, no unresolved mandatory blocker. Later integration rechecks earlier gates. Independent gates may advance while a real blocker remains, but do not mark blocked gates complete. No change to thresholds without explicit evidence/ADR; no quiet downgrade.
 

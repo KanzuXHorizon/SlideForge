@@ -6,14 +6,15 @@ import { execute, getHistory, svgUrl } from './client';
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
   busy: boolean;
-  save: (title: string, body: string, rows: Slide['rows']) => Promise<void>;
+  save: (title: string, body: string, rows: Slide['rows'], notes: string) => Promise<void>;
   onDirty: (dirty: boolean) => void;
 }) {
   const [title, setTitle] = useState(slide.title);
   const [body, setBody] = useState(slide.body);
+  const [notes, setNotes] = useState(slide.notes ?? '');
   const [nextKey, setNextKey] = useState(slide.rows.length);
   const [rows, setRows] = useState(() => slide.rows.map(({ label, value }, key) => ({ key, label, value: String(value) })));
-  const dirty = title !== slide.title || body !== slide.body ||
+  const dirty = title !== slide.title || body !== slide.body || notes !== (slide.notes ?? '') ||
     rows.length !== slide.rows.length || rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
 
   useEffect(() => {
@@ -26,7 +27,7 @@ function SlideInspector({ slide, busy, save, onDirty }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    await save(title, body, rows.map(({ label, value }) => ({ label, value: Number(value) })));
+    await save(title, body, rows.map(({ label, value }) => ({ label, value: Number(value) })), notes);
   }
 
   function update(key: number, cell: 'label' | 'value', value: string) {
@@ -53,6 +54,10 @@ function SlideInspector({ slide, busy, save, onDirty }: {
           setNextKey((current) => current + 1);
         }}>Add data row</button>
       </fieldset>
+      <details className="notes">
+        <summary>Speaker notes</summary>
+        <label><span className="sr-only">Private speaker notes</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+      </details>
       <button className="primary" disabled={!dirty}>Save slide</button>
     </fieldset>
   </form>;
@@ -124,7 +129,13 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
         <SlideInspector key={`${slide.id}:${deck.revision}`} slide={slide} busy={busy} onDirty={setDirty}
-          save={(title, body, rows) => submit([{ operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows }])} />
+          save={(title, body, rows, notes) => {
+            const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
+              { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
+            ];
+            if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
+            return submit(commands);
+          }} />
       </aside>
     </main>
   </>;

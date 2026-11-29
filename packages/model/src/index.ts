@@ -18,6 +18,9 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       case 'updateDataset':
         slide.rows = command.rows;
         break;
+      case 'updateNotes':
+        slide.notes = command.notes;
+        break;
     }
   }
   return draft;

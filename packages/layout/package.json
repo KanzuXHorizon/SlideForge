@@ -9,6 +9,7 @@
     }
   },
   "dependencies": {
+    "@slideforge/design-tokens": "workspace:*",
     "@slideforge/model": "workspace:*",
     "@slideforge/contracts": "workspace:*"
   }

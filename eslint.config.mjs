@@ -9,4 +9,8 @@ export default [
     files: ['**/*.mjs'],
     languageOptions: { globals: { Buffer: 'readonly', console: 'readonly', fetch: 'readonly', process: 'readonly', URL: 'readonly', AbortSignal: 'readonly', setTimeout: 'readonly' } },
   },
+  {
+    files: ['tests/e2e/*.spec.mjs'],
+    languageOptions: { globals: { document: 'readonly', Image: 'readonly' } },
+  },
 ];

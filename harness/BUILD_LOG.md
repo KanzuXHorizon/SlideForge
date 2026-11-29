@@ -17,3 +17,11 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - `pnpm build`, `pnpm test:import` (five tests), `pnpm lint`, `pnpm test:architecture` and `pnpm audit --prod` exited 0. The native CLI roundtrip and all three originals passed the checks described in `harness/reviews/native-archive.md`.
 - Next map ordered semantic content and source assets from RAW, with private thumbnail comparisons and native roundtrip. G1 stays open.
+## Private RAW reconstruction checkpoint
+
+- `pnpm test:import` exited 0 with eight tests. All 18 private slides imported in order with supported text, notes, data and images, and roundtripped natively. `pnpm test:raw-visual` exited 0 with 18 measured browser comparisons. See `harness/reviews/raw-import.md`.
+- The browser journey verified saved speaker notes and the audience response. Native export preserves validated asset bytes. Original geometry and full semantic component editing remain open.
+## Measured text checkpoint
+
+- `pnpm test` exited 0 with 15 tests including measured Inter layout and negative collisions. `pnpm test:e2e` exited 0 and exercised real font loading and glyph bounds at 1920×1080. `pnpm test:import` exited 0 with eight tests, and `pnpm test:raw-visual` exited 0 with refreshed private comparisons. See `harness/reviews/measured-layout.md`.
+- The WSL Linux x64 checkout at `6965943` passed frozen install and eight public integration tests. Full Linux browser and clean release remain open.

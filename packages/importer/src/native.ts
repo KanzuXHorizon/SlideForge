@@ -1,5 +1,7 @@
 import { TextDecoder } from 'node:util';
-import { deckSchema, nativeManifestSchema, nativeProvenanceSchema } from '@slideforge/contracts';
+import { ImageError, prepareImage } from '@slideforge/assets';
+import { assetArchivePath, deckSchema, nativeManifestSchema, nativeProvenanceSchema } from '@slideforge/contracts';
+import type { AssetBlob } from '@slideforge/contracts';
 import { ArchiveError, readArchive } from './archive.js';
 
 const nativePaths = ['manifest.json', 'deck.json', 'provenance.json'];
@@ -12,12 +14,12 @@ function json(bytes: Buffer): unknown {
   }
 }
 
-export async function readNativeDeck(input: Buffer) {
-  const { entries, files } = await readArchive(input, (path) => nativePaths.includes(path));
+export async function readNativeBundle(input: Buffer) {
+  const { entries, files } = await readArchive(input, (path) => nativePaths.includes(path) || path.startsWith('assets/'));
   const deck = files.get('deck.json');
   const provenance = files.get('provenance.json');
   const manifest = files.get('manifest.json');
-  if (entries.length !== 3 || !deck || !manifest || !provenance) {
+  if (!deck || !manifest || !provenance) {
     throw new ArchiveError('ZIP_INVALID', 'The native package must include a manifest, deck and provenance.');
   }
   const format = nativeManifestSchema.safeParse(json(manifest));
@@ -31,5 +33,31 @@ export async function readNativeDeck(input: Buffer) {
   }
   const document = deckSchema.safeParse(json(deck));
   if (!document.success) throw new ArchiveError('ZIP_UNSUPPORTED', 'Unsupported or invalid deck document.');
-  return document.data;
+  const assets: AssetBlob[] = [];
+  const expected = document.data.assets ?? [];
+  if (entries.length !== nativePaths.length + expected.length) {
+    throw new ArchiveError('ZIP_INTEGRITY', 'Unexpected assets or missing native assets.');
+  }
+  for (const descriptor of expected) {
+    const path = assetArchivePath(descriptor);
+    const bytes = files.get(path);
+    if (!bytes || hashes.get(path) !== descriptor.sha256) {
+      throw new ArchiveError('ZIP_INTEGRITY', 'A native asset failed its integrity check.');
+    }
+    try {
+      const verified = prepareImage(bytes, descriptor.provenance);
+      if (Object.entries(descriptor).some(([key, value]) => verified.descriptor[key as keyof typeof descriptor] !== value)) {
+        throw new ArchiveError('ZIP_INTEGRITY', 'Native asset metadata did not match validated image bytes.');
+      }
+      assets.push(verified);
+    } catch (error) {
+      if (!(error instanceof ImageError)) throw error;
+      throw new ArchiveError('ZIP_UNSUPPORTED', 'A native asset is not a supported image.');
+    }
+  }
+  return { deck: document.data, assets };
+}
+
+export async function readNativeDeck(input: Buffer) {
+  return (await readNativeBundle(input)).deck;
 }

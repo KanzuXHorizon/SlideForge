@@ -36,6 +36,8 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     await page.getByRole('button', { name: 'Add data row' }).click();
     await page.getByLabel('Category 2').fill('Huế');
     await page.getByLabel('Value 2').fill('-12');
+    await page.getByText('Speaker notes', { exact: true }).click();
+    await page.getByLabel('Private speaker notes').fill('Presenter-only reminder');
     await expect(page.getByRole('status')).toContainText('Unsaved');
     await page.getByRole('button', { name: 'Save slide' }).click();
     await expect(page.getByRole('status')).toContainText('Saved');
@@ -52,7 +54,33 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     await expect(page.getByRole('img', { name: 'Slide preview' })).toBeVisible();
     mkdirSync('artifacts/manual-slice', { recursive: true });
     await page.screenshot({ path: 'artifacts/manual-slice/editor.png' });
+    const previewPath = await page.getByRole('img', { name: 'Slide preview' }).getAttribute('src');
+    const render = await page.context().newPage();
+    try {
+      await render.goto(new URL(previewPath, page.url()).href);
+      const geometry = await render.evaluate(async () => {
+        const title = [...document.querySelectorAll('text')].find((node) => node.textContent === 'Kết quả thực địa');
+        await document.fonts.load('700 56px "SlideForge Inter"', title.textContent);
+        const { x, y, width, height } = title.getBBox();
+        return { x, y, width, height, loaded: [...document.fonts].some((face) => face.status === 'loaded') };
+      });
+      expect(geometry.loaded).toBe(true);
+      expect(geometry.x).toBeGreaterThanOrEqual(79);
+      expect(geometry.y).toBeGreaterThanOrEqual(79);
+      expect(geometry.width).toBeGreaterThan(250);
+      expect(geometry.height).toBeGreaterThan(30);
+      expect(geometry.x + geometry.width).toBeLessThanOrEqual(1841);
+      await render.setViewportSize({ width: 1920, height: 1080 });
+      await render.screenshot({ path: 'artifacts/manual-slice/canonical.png' });
+    } finally {
+      await render.close();
+    }
+    const audienceResponse = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/api/present/'));
     await page.getByRole('link', { name: 'Present' }).click();
+    const audienceData = await (await audienceResponse).json();
+    expect(audienceData).toHaveLength(1);
+    expect(typeof audienceData[0]).toBe('string');
+    expect(JSON.stringify(audienceData)).not.toContain('Presenter-only reminder');
     const slide = page.getByRole('img', { name: 'Slide 1' });
     await expect(slide).toBeVisible();
     expect(await slide.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
@@ -60,6 +88,8 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     await page.screenshot({ path: 'artifacts/manual-slice/presenter.png' });
     await page.keyboard.press('Escape');
     await expect(page.getByLabel('Slide title')).toHaveValue('Kết quả thực địa');
+    await page.getByText('Speaker notes', { exact: true }).click();
+    await expect(page.getByLabel('Private speaker notes')).toHaveValue('Presenter-only reminder');
   } finally {
     if (child.exitCode === null) {
       const stopped = once(child, 'exit');

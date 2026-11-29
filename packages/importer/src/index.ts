@@ -1,2 +1,3 @@
 export { ArchiveError, maxArchiveBytes, readArchive } from './archive.js';
-export { readNativeDeck } from './native.js';
+export { readNativeBundle, readNativeDeck } from './native.js';
+export { readRawDeck } from './raw.js';

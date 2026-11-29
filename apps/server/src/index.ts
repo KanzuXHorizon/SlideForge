@@ -63,7 +63,7 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   response.setHeader('Referrer-Policy', 'no-referrer');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; font-src data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
   if (request.headers.host !== host || (request.headers.origin && request.headers.origin !== origin)) {
     return json(response, 403, { error: 'Origin denied.' });
   }
@@ -108,7 +108,10 @@ async function route(request: IncomingMessage, response: ServerResponse) {
       return json(response, 200, slides.map(({ id }) => id));
     }
     const [, deckId, slideId] = slidePath.exec(path) ?? [];
-    if (deckId && slideId) return respond(response, 200, 'image/svg+xml; charset=utf-8', studio.slideSvg(deckId, slideId));
+    if (deckId && slideId) {
+      response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'");
+      return respond(response, 200, 'image/svg+xml; charset=utf-8', studio.slideSvg(deckId, slideId));
+    }
   }
   return json(response, 404, { error: 'Page not found.' });
 }

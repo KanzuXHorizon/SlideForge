@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { deckSchema } from '@slideforge/contracts';
-import type { Deck, DeckSummary } from '@slideforge/contracts';
+import type { AssetBlob, AssetDescriptor, Deck, DeckSummary } from '@slideforge/contracts';
 import { applicationId } from './snapshot.js';
 
 export { writeDatabaseSnapshot } from './snapshot.js';
@@ -35,7 +35,11 @@ export class DeckStore {
   private migrate() {
     const version = this.db.prepare('PRAGMA user_version').get()?.user_version;
     const id = this.db.prepare('PRAGMA application_id').get()?.application_id;
-    if (version === 1 && id === applicationId) return;
+    if (version === 2 && id === applicationId) return;
+    if (version === 1 && id === applicationId) {
+      this.addBlobTable();
+      return;
+    }
     if (version !== 0 || id !== 0) throw new Error('Unsupported database schema version.');
     const objects = this.db.prepare('SELECT name, type FROM sqlite_schema WHERE name NOT LIKE ? ORDER BY name').all('sqlite_%');
     const legacy = objects.length === 2 && objects.every(({ type }) => type === 'table') &&
@@ -63,6 +67,14 @@ export class DeckStore {
         FROM deck_revisions;
       PRAGMA user_version = 1;
       PRAGMA application_id = ${applicationId};
+    `);
+    this.addBlobTable();
+  }
+
+  private addBlobTable() {
+    this.db.exec(`
+      CREATE TABLE asset_blobs (sha256 TEXT PRIMARY KEY, body BLOB NOT NULL) STRICT;
+      PRAGMA user_version = 2;
     `);
   }
 
@@ -92,6 +104,17 @@ export class DeckStore {
     const row = this.db.prepare('SELECT cursor, parent, redo FROM deck_history WHERE id = ? AND revision = ?').get(id, revision);
     if (!row) throw new Error('Missing revision history.');
     return { cursor: Number(row.cursor), parent: row.parent === null ? null : Number(row.parent), redo: row.redo === null ? null : Number(row.redo) };
+  }
+
+  saveAssets(assets: readonly AssetBlob[]) {
+    const insert = this.db.prepare('INSERT INTO asset_blobs VALUES (?, ?) ON CONFLICT DO NOTHING');
+    for (const { descriptor, bytes } of assets) insert.run(descriptor.sha256, bytes);
+  }
+
+  asset(descriptor: AssetDescriptor): AssetBlob {
+    const row = this.db.prepare('SELECT body FROM asset_blobs WHERE sha256 = ?').get(descriptor.sha256);
+    if (!(row?.body instanceof Uint8Array)) throw new Error('An asset is missing from the local database.');
+    return { descriptor, bytes: row.body };
   }
 
   list(): DeckSummary[] {

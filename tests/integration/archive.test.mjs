@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
-import { readArchive, readNativeDeck } from '../../packages/importer/dist/index.js';
+import { readArchive, readNativeDeck, readRawDeck } from '../../packages/importer/dist/index.js';
 
 async function zip(files) {
   const writer = new ZipFile();
@@ -57,4 +57,31 @@ test('native checksums reject changes even when ZIP CRCs are valid', async () =>
     { name: 'provenance.json', data: JSON.stringify({ version: 1, generator: 'SlideForge' }) },
   ]);
   await assert.rejects(readNativeDeck(input), { code: 'ZIP_INTEGRITY' });
+});
+
+test('reference import uses explicit source order and extracts inert text and numeric values', async () => {
+  const raw = {
+    presentation: { name: 'Synthetic reference', slideRefs: { first: 1, second: 0 } },
+    slides: {
+      first: { template_id: 'title', slide_notes: 'private speaker note', states: [{ primary: { text: { blocks: [{ html: '<p>Summary &amp; outlook</p><script>undesired text</script>' }] } } }] },
+      second: {
+        template_id: 'chart_line',
+        states: [{
+          header: { text: { blocks: [{ html: 'Water temperature' }] } },
+          primary: { items: [{ childElement: { chartData: {
+            xAxis: { categories: ['Hà Nội', 'Huế'] },
+            series: [{ name: 'Measured', data: [{ y: -2.5 }, { y: 12 }] }],
+          } } }] },
+        }],
+      },
+    },
+  };
+  const pack = (value) => zip([{ name: 'data.json', data: JSON.stringify(value) }]);
+  const { deck, report } = await readRawDeck(await pack(raw));
+  assert.deepEqual(deck.slides.map(({ title }) => title), ['Water temperature', 'Summary & outlook']);
+  assert.deepEqual(deck.slides[0].reference.charts[0].series[0].values, [-2.5, 12]);
+  assert.equal(deck.slides[1].notes, 'private speaker note');
+  assert.equal(report.chartSeries, 1);
+  raw.presentation.slideRefs.first = 0;
+  await assert.rejects(readRawDeck(await pack(raw)), { code: 'ZIP_INVALID' });
 });

@@ -14,12 +14,17 @@ async function main(args: string[]) {
     } finally {
       studio.close();
     }
-  } else if (operation === 'import-native' && database && argument && output === undefined) {
+  } else if ((operation === 'import-native' || operation === 'import-raw') && database && argument && output === undefined) {
     const bytes = await readLocalArchive(argument, maxArchiveBytes);
     const studio = new Studio(database);
     try {
-      await studio.importNative(bytes);
-      console.log('Portable presentation imported.');
+      if (operation === 'import-native') {
+        await studio.importNative(bytes);
+        console.log('Portable presentation imported.');
+      } else {
+        const { report } = await studio.importRaw(bytes);
+        console.log(JSON.stringify(report, null, 2));
+      }
     } finally {
       studio.close();
     }
@@ -27,6 +32,7 @@ async function main(args: string[]) {
     console.error('Usage: pnpm local-data <backup|restore> <source.sqlite> <new-destination.sqlite>');
     console.error('       pnpm local-data export-native <source.sqlite> <deck-id> <new-file.slideforge>');
     console.error('       pnpm local-data import-native <database.sqlite> <file.slideforge>');
+    console.error('       pnpm local-data import-raw <database.sqlite> <local-reference.zip>');
     process.exitCode = 2;
   }
 }

@@ -1,0 +1,18 @@
+{
+  "name": "@slideforge/design-tokens",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "fontkit": "2.0.4"
+  },
+  "devDependencies": {
+    "@types/fontkit": "2.0.9"
+  }
+}

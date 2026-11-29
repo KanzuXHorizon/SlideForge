@@ -9,7 +9,9 @@
     }
   },
   "dependencies": {
+    "@slideforge/assets": "workspace:*",
     "@slideforge/contracts": "workspace:*",
+    "parse5": "8.1.1",
     "yauzl": "3.4.0"
   },
   "devDependencies": {

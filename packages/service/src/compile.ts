@@ -1,5 +1,5 @@
 import type { Slide } from '@slideforge/contracts';
-import { planSlide } from '@slideforge/layout';
+import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
 
 const ink = '#192c48';
@@ -33,21 +33,32 @@ function chart(slide: Slide, top: number): Mark[] {
       });
     }
     marks.push(
-      { kind: 'text', x: 112, y: textBaseline, text: label, fill: ink, size: 26, weight: 600 },
-      { kind: 'text', x: 1808, y: textBaseline, text: (Math.abs(value) < 0.001 && value !== 0 ? scientific : number).format(value), fill: ink, size: 26, align: 'end' },
+      { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: ink },
+      { kind: 'text', ...positionText((Math.abs(value) < 0.001 && value !== 0 ? scientific : number).format(value), 1808, textBaseline, 26, 400, 'end'), fill: ink },
     );
   });
   return marks;
 }
 
-export function compileSlide(slide: Slide): Scene {
-  const { title, body, chartTop } = planSlide(slide);
+export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide)): Scene {
+  const { title, body, chartTop } = plan;
   const marks: Mark[] = [];
   if (title.length || body.length || slide.rows.length) {
     marks.push({ kind: 'rect', x: 80, y: 80, width: 104, height: 8, radius: 4, fill: accent });
   }
-  for (const line of title) marks.push({ ...line, kind: 'text', x: 80, fill: ink, weight: 700 });
-  for (const line of body) marks.push({ ...line, kind: 'text', x: 80, fill: muted });
+  for (const line of title) marks.push({ ...line, kind: 'text', fill: ink });
+  for (const line of body) marks.push({ ...line, kind: 'text', fill: muted });
   marks.push(...chart(slide, chartTop));
+  const images = slide.reference?.images?.slice(0, 4) ?? [];
+  const artworkTop = slide.rows.length
+    ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)
+    : Math.max(320, chartTop);
+  const artworkHeight = Math.min(320, 976 - artworkTop);
+  if (images.length > 0 && artworkHeight >= 100) {
+    const width = Math.min(560, (1760 - (images.length - 1) * 24) / images.length);
+    images.forEach((assetSha256, index) => marks.push({
+      kind: 'image', assetSha256, x: 80 + index * (width + 24), y: artworkTop, width, height: artworkHeight,
+    }));
+  }
   return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background: '#f8fafc', marks };
 }
