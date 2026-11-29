@@ -1,0 +1,114 @@
+import { createRequire } from 'node:module';
+import JSZip from 'jszip';
+import { targetBounds } from '@slideforge/scene';
+import type { AssetBlob, Deck, Slide } from '@slideforge/contracts';
+import type { Mark } from '@slideforge/scene';
+import type { ExportSlide } from './export-types.js';
+
+const PptxGen = createRequire(import.meta.url)('pptxgenjs') as typeof import('pptxgenjs').default;
+type Writer = InstanceType<typeof PptxGen>;
+
+const inch = (logical: number) => logical / 144;
+const hex = (value: string) => value.replace(/^#/u, '').toUpperCase();
+
+function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark, resolve: (id: string) => AssetBlob | undefined) {
+  switch (mark.kind) {
+    case 'ellipse':
+      page.addShape(pptx.ShapeType.ellipse, {
+        x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height),
+        line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+      });
+      break;
+    case 'text': {
+      const { bounds } = mark;
+      if (!mark.text.trim()) return;
+      page.addText(mark.text, {
+        x: inch(bounds.x), y: inch(bounds.y - 4), w: inch(bounds.width + 16),
+        h: inch(Math.max(bounds.height + 12, mark.size * 1.2)), margin: 0,
+        fontFace: 'Inter', fontSize: mark.size / 2, bold: (mark.weight ?? 400) >= 600,
+        color: hex(mark.fill), align: 'left', valign: 'middle',
+      });
+      break;
+    }
+    case 'rect':
+      page.addShape(mark.radius ? pptx.ShapeType.roundRect : pptx.ShapeType.rect, {
+        x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height), rectRadius: inch(mark.radius ?? 0),
+        line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+      });
+      break;
+    case 'line':
+      page.addShape(pptx.ShapeType.line, {
+        x: inch(Math.min(mark.x1, mark.x2)), y: inch(Math.min(mark.y1, mark.y2)),
+        w: inch(Math.abs(mark.x2 - mark.x1)), h: inch(Math.abs(mark.y2 - mark.y1)),
+        flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0, line: { color: hex(mark.stroke), width: 1 },
+      });
+      break;
+    case 'image': {
+      const image = resolve(mark.assetSha256);
+      if (!image) throw new Error('PPTX image could not be resolved.');
+      const data = `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
+      const scale = Math.min(mark.width / image.descriptor.width, mark.height / image.descriptor.height);
+      const width = image.descriptor.width * scale;
+      const height = image.descriptor.height * scale;
+      page.addImage({ data, x: inch(mark.x + (mark.width - width) / 2), y: inch(mark.y + (mark.height - height) / 2), w: inch(width), h: inch(height) });
+      break;
+    }
+    case 'polygon': {
+      const xs = mark.points.map(([x]) => x);
+      const ys = mark.points.map(([, y]) => y);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      const width = Math.max(...xs) - x;
+      const height = Math.max(...ys) - y;
+      page.addShape(mark.points.length === 4 ? pptx.ShapeType.diamond : pptx.ShapeType.chevron, {
+        x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+      });
+      break;
+    }
+  }
+}
+
+function transitionXml(transition?: Slide['transition']) {
+  if (!transition || !['cut', 'fade', 'crossfade', 'push', 'wipe'].includes(transition.type)) return '';
+  const direction = { left: 'l', right: 'r', up: 'u', down: 'd' }[transition.direction ?? 'left'];
+  const speed = transition.durationMs < 350 ? 'fast' : transition.durationMs > 800 ? 'slow' : 'med';
+  const effect = transition.type === 'crossfade' ? 'fade' : transition.type;
+  const dir = effect === 'wipe' || effect === 'push' ? ` dir="${direction}"` : '';
+  return `<p:transition spd="${speed}" advClick="1"><p:${effect}${dir}/></p:transition>`;
+}
+
+export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined) {
+  const pptx = new PptxGen();
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.title = deck.title;
+  pptx.author = 'SlideForge';
+  for (const { slide, scene } of views) {
+    const page = pptx.addSlide();
+    page.background = { color: hex(scene.background) };
+    for (const mark of scene.marks) {
+      if (mark.targetId !== 'chart' || !slide.rows.length) addMark(pptx, page, mark, resolve);
+    }
+    const plot = targetBounds(scene).get('chart');
+    if (plot && slide.rows.length) {
+      page.addChart(pptx.ChartType.bar, [{ name: 'Values', labels: slide.rows.map(({ label }) => label), values: slide.rows.map(({ value }) => value) }], {
+        x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height), barDir: 'bar',
+        showLegend: false, showValue: true, dataLabelFormatCode: 'General', chartColors: ['9A431B'],
+        catAxisLabelPos: 'low', catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
+      });
+    }
+    if (includeNotes && slide.notes) page.addNotes(slide.notes);
+  }
+  const bytes = await pptx.write({ outputType: 'nodebuffer' });
+  if (!(bytes instanceof Uint8Array)) throw new Error('PPTX writer did not return binary output.');
+  if (!views.some(({ slide }) => transitionXml(slide.transition))) return Buffer.from(bytes);
+  const zip = await JSZip.loadAsync(bytes);
+  for (const [index, { slide }] of views.entries()) {
+    const transition = transitionXml(slide.transition);
+    if (!transition) continue;
+    const name = `ppt/slides/slide${index + 1}.xml`;
+    const xml = await zip.file(name)?.async('string');
+    if (!xml?.includes('</p:sld>')) throw new Error('PPTX slide XML could not be patched.');
+    zip.file(name, xml.replace('</p:sld>', transition + '</p:sld>'));
+  }
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+}

@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import type { Command, Deck, HistoryState, Slide } from '@slideforge/contracts';
+import type { Command, Deck, HistoryState, LocaleTag, Slide } from '@slideforge/contracts';
 import { execute, getHistory, svgUrl } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
 import { SlideNavigator } from './slide-navigator';
 import type { NavigationMode } from './slide-navigator';
+import { LocaleSwitcher, useLocale } from './locale';
+import { TranslationPanel } from './translation-panel';
+import { ExportPanel } from './export-panel';
+import { ShapePanel } from './shape-panel';
 
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
@@ -13,6 +17,7 @@ function SlideInspector({ slide, busy, save, onDirty }: {
   save: (title: string, body: string, rows: Slide['rows'], notes: string) => Promise<unknown>;
   onDirty: (dirty: boolean) => void;
 }) {
+  const { t } = useLocale();
   const [title, setTitle] = useState(slide.title);
   const [body, setBody] = useState(slide.body);
   const [notes, setNotes] = useState(slide.notes ?? '');
@@ -39,41 +44,45 @@ function SlideInspector({ slide, busy, save, onDirty }: {
   }
 
   return <form className="inspector" onSubmit={submit}>
-    <h2>Slide content</h2>
+    <h2>{t("Slide content")}</h2>
     <fieldset disabled={busy} className="inspector-fields">
-      <label>Slide title<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label>Slide body<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+      <label>{t("Slide title")}<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <label>{t("Slide body")}<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
       <fieldset className="chart-form">
-        <legend>Chart data</legend>
+        <legend>{t("Chart data")}</legend>
         <table>
-          <thead><tr><th scope="col">Category</th><th scope="col">Value</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">{t("Category")}</th><th scope="col">{t("Value")}</th><th scope="col"><span className="sr-only">{t("Actions")}</span></th></tr></thead>
           <tbody>{rows.map((row, index) => <tr key={row.key}>
-            <td><input required maxLength={24} aria-label={`Category ${index + 1}`} value={row.label} onChange={(event) => update(row.key, 'label', event.target.value)} /></td>
-            <td><input required type="number" min="-1000000000" max="1000000000" step="any" aria-label={`Value ${index + 1}`} value={row.value} onChange={(event) => update(row.key, 'value', event.target.value)} /></td>
-            <td><button type="button" className="remove" aria-label={`Remove data row ${index + 1}`} onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}>×</button></td>
+            <td><input required maxLength={24} aria-label={t('Category {row}', { row: index + 1 })} value={row.label} onChange={(event) => update(row.key, 'label', event.target.value)} /></td>
+            <td><input required type="number" min="-1000000000" max="1000000000" step="any" aria-label={t('Value {row}', { row: index + 1 })} value={row.value} onChange={(event) => update(row.key, 'value', event.target.value)} /></td>
+            <td><button type="button" className="remove" aria-label={t('Remove data row {row}', { row: index + 1 })} onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}>×</button></td>
           </tr>)}</tbody>
         </table>
         <button type="button" className="secondary" disabled={rows.length >= 6} onClick={() => {
           setRows((current) => [...current, { key: nextKey, label: '', value: '' }]);
           setNextKey((current) => current + 1);
-        }}>Add data row</button>
+        }}>{t("Add data row")}</button>
       </fieldset>
       <details className="notes">
-        <summary>Speaker notes</summary>
-        <label><span className="sr-only">Private speaker notes</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+        <summary>{t("Speaker notes")}</summary>
+        <label><span className="sr-only">{t("Private speaker notes")}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
       </details>
-      <button className="primary" disabled={!dirty}>Save slide</button>
+      <button className="primary" disabled={!dirty}>{t("Save slide")}</button>
     </fieldset>
   </form>;
 }
 
 export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) {
+  const { t } = useLocale();
   const [deck, setDeck] = useState(initial);
   const [selected, setSelected] = useState(initial.slides.find(({ trashed }) => !trashed)?.id);
   const [mode, setMode] = useState<NavigationMode>('rail');
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [templateDirty, setTemplateDirty] = useState(false);
+  const [translationDirty, setTranslationDirty] = useState(false);
+  const [shapeDirty, setShapeDirty] = useState(false);
+  const [previewLocale, setPreviewLocale] = useState<LocaleTag>();
   const [error, setError] = useState('');
   const [history, setHistory] = useState<HistoryState>();
   const [historyError, setHistoryError] = useState('');
@@ -96,6 +105,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   if (!slide) return <p role="alert">This presentation has no slides.</p>;
   const slideId = slide.id;
   const frameQuery = frameTime === undefined ? '' : `&t=${frameTime}`;
+  const localeQuery = previewLocale === undefined ? '' : `&locale=${previewLocale}`;
 
   async function submit(commands: Extract<Command, { operation: 'batch_commands' }>['commands']) {
     if (busy) return false;
@@ -114,30 +124,31 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     }
   }
 
-  const hasDraft = dirty || templateDirty;
+  const hasDraft = dirty || templateDirty || translationDirty || shapeDirty;
   const historyUnavailable = busy || hasDraft || history?.revision !== revision;
   return <>
     <header className="topbar editor-bar">
       {brand}
       <h1>{deck.title}</h1>
-      <span className="save-state" role="status" aria-label="Save status">{busy ? 'Saving…' : hasDraft || error ? 'Unsaved' : 'Saved'}</span>
-      <div className="history-controls" role="group" aria-label="Edit history">
-        <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>Undo</button>
-        <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>Redo</button>
+      <span className="save-state" role="status" aria-label={t("Save status")}>{t(busy ? 'Saving…' : hasDraft || error ? 'Unsaved' : 'Saved')}</span>
+      <div className="history-controls" role="group" aria-label={t("Edit history")}>
+        <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>{t("Undo")}</button>
+        <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>{t("Redo")}</button>
       </div>
-      <a className="primary" href={`/present/${deck.id}?slide=${slideId}`}>Present</a>
-      <a className="secondary" href={`/rehearse/${deck.id}?slide=${slideId}&rev=${revision}`}>Presenter view</a>
+      <a className="primary" href={`/present/${deck.id}?slide=${slideId}${localeQuery}`}>{t("Present")}</a>
+      <a className="secondary" href={`/rehearse/${deck.id}?slide=${slideId}&rev=${revision}`}>{t("Presenter view")}</a>
+      <LocaleSwitcher />
     </header>
     <main className={`editor editor-${mode}`}>
       <SlideNavigator deck={deck} active={activeSlides} selected={slideId} mode={mode} setMode={setMode} disabled={busy || hasDraft}
         select={(value) => { setSelected(value); setFrameTime(undefined); }} submit={submit} />
-      <section className="canvas" aria-label="Canvas" hidden={mode === 'grid'}>
-        <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${frameQuery}`} alt="Slide preview" />
+      <section className="canvas" aria-label={t("Canvas")} hidden={mode === 'grid'}>
+        <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${localeQuery}${frameQuery}`} alt={t("Slide preview")} />
       </section>
       <aside className="inspector-panel">
         {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
-        <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty} onDirty={setDirty}
+        <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
           save={(title, body, rows, notes) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
@@ -145,10 +156,16 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
             return submit(commands);
           }} />
-        <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty} onDirty={setTemplateDirty}
+        <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty || translationDirty || shapeDirty} onDirty={setTemplateDirty}
           save={(template, items) => submit([{ operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items }])} />
         <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
           save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
+        <TranslationPanel key={`translation:${slideId}:${deck.revision}`} deckId={deck.id} slide={slide}
+          disabled={busy || dirty || templateDirty || shapeDirty} preview={previewLocale} setPreview={setPreviewLocale} onDirty={setTranslationDirty}
+          save={(locale, translation) => submit([{ operation: 'reviewTranslation', slideId, locale, translation }])} />
+        <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} />
+        <ShapePanel key={'shape:' + slideId} slide={slide} revision={revision} disabled={busy || dirty || templateDirty || translationDirty}
+          editing={shapeDirty} onDirty={setShapeDirty} submit={submit} />
       </aside>
     </main>
   </>;

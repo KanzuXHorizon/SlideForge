@@ -45,7 +45,7 @@ function validateEntry(entry: Entry) {
   return directory;
 }
 
-async function consume(zip: ZipFile, entry: Entry, keep: boolean) {
+async function consume(zip: ZipFile, entry: Entry, keep: boolean, office: boolean) {
   const hash = createHash('sha256');
   const chunks: Buffer[] = [];
   const signature = Buffer.alloc(4);
@@ -66,13 +66,14 @@ async function consume(zip: ZipFile, entry: Entry, keep: boolean) {
   if (crc !== entry.crc32 || length !== entry.uncompressedSize) {
     throw new ArchiveError('ZIP_INTEGRITY', 'An archive member failed its integrity check.');
   }
-  if (length >= 4 && [0x504b0304, 0x504b0506, 0x504b0708].includes(signature.readUInt32BE())) {
+  const workbook = office && /^ppt\/embeddings\/[A-Za-z0-9_.-]+\.xlsx$/iu.test(entry.fileName);
+  if (!workbook && length >= 4 && [0x504b0304, 0x504b0506, 0x504b0708].includes(signature.readUInt32BE())) {
     throw new ArchiveError('ZIP_UNSUPPORTED', 'Nested ZIP packages are unsupported.');
   }
   return { sha256: hash.digest('hex'), content: keep ? Buffer.concat(chunks, length) : undefined };
 }
 
-export async function readArchive(input: Buffer, select: (path: string) => boolean = () => false) {
+export async function readArchive(input: Buffer, select: (path: string) => boolean = () => false, kind?: 'office') {
   if (input.byteLength > limits.compressed) throw new ArchiveError('ZIP_LIMIT', 'The archive exceeds the compressed size limit.');
   let zip: ZipFile | undefined;
   try {
@@ -100,7 +101,7 @@ export async function readArchive(input: Buffer, select: (path: string) => boole
       if (total > limits.expanded) throw new ArchiveError('ZIP_LIMIT', 'The expanded archive exceeds its size limit.');
       if (directory) continue;
       const path = entry.fileName;
-      const { sha256, content } = await consume(zip, entry, select(path));
+      const { sha256, content } = await consume(zip, entry, select(path), kind === 'office');
       entries.push({ path, sha256, byteLength: entry.uncompressedSize });
       if (content) files.set(path, content);
     }

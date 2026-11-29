@@ -7,6 +7,7 @@ export { targetBounds } from './geometry.js';
 export type Mark = (
   | ({ kind: 'rect'; fill: string; radius?: number; barBase?: number } & Rect)
   | ({ kind: 'image'; assetSha256: string } & Rect)
+  | ({ kind: 'ellipse'; fill: string } & Rect)
   | { kind: 'polygon'; points: Array<readonly [number, number]>; fill: string }
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string }
   | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; fill: string; size: number; weight?: number; align?: 'start' | 'middle' | 'end' }

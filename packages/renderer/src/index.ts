@@ -12,6 +12,8 @@ type ImageResolver = (sha256: string) => { mime: string; base64: string } | unde
 
 function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined): string {
   switch (mark.kind) {
+    case 'ellipse':
+      return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escape(mark.fill)}"/>`;
     case 'rect': {
       const width = mark.barBase === undefined ? mark.width : mark.width * (motion?.progress ?? 1);
       const x = mark.barBase !== undefined && mark.x < mark.barBase ? mark.barBase - width : mark.x;

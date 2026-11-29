@@ -4,6 +4,8 @@ export { easingSchema, motionTimelineSchema, transitionSchema } from './motion.j
 export type { Easing, MotionTimeline, MotionTrack, MotionProperty, Transition } from './motion.js';
 export { presentationActionSchema, presentationRequestSchema } from './presentation.js';
 export type { AudienceSnapshot, PresentationAction, PresenterSnapshot, Screen } from './presentation.js';
+export { exportRequestSchema } from './export.js';
+export type { ExportFidelity, ExportRequest, LocalExport } from './export.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -21,6 +23,8 @@ export function assetArchivePath(asset: AssetDescriptor) {
   return `assets/${asset.sha256}.${assetExtensions[asset.mime]}`;
 }
 const requestId = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+export const localeTagSchema = z.enum(['en-US', 'vi-VN']);
+export type LocaleTag = z.infer<typeof localeTagSchema>;
 // eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
 const displayText = z.string().regex(/^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u, 'Contains an unsupported control character.');
 const deckTitle = displayText.trim().min(1).max(100);
@@ -52,6 +56,18 @@ const referenceTheme = z.strictObject({
   bodyFont: displayText.max(150).optional(),
 });
 const notes = displayText.max(65000);
+const localizedTextSchema = z.strictObject({
+  title: slideTitle, body: slideBody, sourceHash: sha256,
+  status: z.enum(['draft', 'approved']), provenance: z.literal('manual'),
+});
+export type LocalizedText = z.infer<typeof localizedTextSchema>;
+export type TranslationStatus = {
+  sourceLocale: LocaleTag;
+  locale: LocaleTag;
+  sourceHash: string;
+  translation: LocalizedText | null;
+  state: 'missing' | 'draft' | 'approved' | 'stale';
+};
 
 export const templateChoiceSchema = z.discriminatedUnion('id', [
   z.strictObject({ id: z.enum(['standard', 'cover', 'cards', 'icon-grid', 'process', 'dashboard']) }),
@@ -64,6 +80,30 @@ const smartItems = z.array(z.strictObject({
 export type TemplateChoice = z.infer<typeof templateChoiceSchema>;
 export type TemplateListing = { id: TemplateChoice['id']; label: string; maxItems: number };
 export type SmartItem = z.infer<typeof smartItems>[number];
+const rectGeometry = z.strictObject({
+  x: z.number().min(-1920).max(3840), y: z.number().min(-1080).max(2160),
+  width: z.number().positive().max(3840), height: z.number().positive().max(2160),
+});
+const objectShape = z.strictObject({
+  id: entityId, geometry: rectGeometry,
+  shape: z.enum(['rectangle', 'rounded', 'ellipse']),
+  fill: z.string().regex(/^#[a-fA-F0-9]{6}$/u),
+});
+export type EditableShape = z.infer<typeof objectShape>;
+
+export const generationRequestSchema = z.strictObject({
+  requestId, title: deckTitle, subtitle: slideBody.default(''), locale: localeTagSchema.default('en-US'),
+  slides: z.array(z.strictObject({
+    title: deckTitle, body: slideBody.default(''), intent: z.enum(['auto', 'process', 'comparison']).default('auto'),
+    rows: rows.default([]), notes: notes.optional(),
+    items: z.array(z.strictObject({ title: deckTitle, body: displayText.max(240).default('') })).max(8).default([]),
+  })).min(1).max(19),
+});
+export type GenerationRequest = z.infer<typeof generationRequestSchema>;
+export type GenerationTrace = Array<{ slide: number; attempts: string[]; renderSha256?: string }>;
+export type GenerationResult =
+  | { status: 'created'; deck: Deck; trace: GenerationTrace }
+  | { status: 'quality-failed'; trace: GenerationTrace; issue?: string };
 
 const slideSchema = z.strictObject({
   id: entityId,
@@ -76,8 +116,10 @@ const slideSchema = z.strictObject({
   transition: transitionSchema.optional(),
   template: templateChoiceSchema.optional(),
   items: smartItems.optional(),
+  shapes: z.array(objectShape).max(100).optional(),
   hidden: z.boolean().optional(),
   trashed: z.boolean().optional(),
+  translations: z.partialRecord(localeTagSchema, localizedTextSchema).optional(),
 });
 
 export const deckSchema = z.strictObject({
@@ -88,6 +130,7 @@ export const deckSchema = z.strictObject({
   slides: z.array(slideSchema).min(1).max(200),
   referenceTheme: referenceTheme.optional(),
   assets: z.array(assetDescriptorSchema).max(300).optional(),
+  sourceLocale: localeTagSchema.optional(),
 }).superRefine(({ slides, assets }, ctx) => {
   if (new Set(slides.map(({ id }) => id)).size !== slides.length) {
     ctx.addIssue({ code: 'custom', path: ['slides'], message: 'Slide identities must be unique.' });
@@ -121,12 +164,20 @@ const slideCommand = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('setTransition'), slideId: entityId, transition: transitionSchema }),
   z.strictObject({ operation: z.literal('switchTemplate'), slideId: entityId, template: templateChoiceSchema }),
   z.strictObject({ operation: z.literal('updateSmartItems'), slideId: entityId, items: smartItems }),
+  z.strictObject({ operation: z.literal('insertElement'), slideId: entityId, element: objectShape }),
+  z.strictObject({ operation: z.literal('updateTransform'), slideId: entityId, elementId: entityId, geometry: rectGeometry }),
+  z.strictObject({ operation: z.literal('updateStyle'), slideId: entityId, elementId: entityId, fill: z.string().regex(/^#[a-fA-F0-9]{6}$/u) }),
+  z.strictObject({ operation: z.literal('removeElement'), slideId: entityId, elementId: entityId }),
+  z.strictObject({
+    operation: z.literal('reviewTranslation'), slideId: entityId, locale: localeTagSchema,
+    translation: localizedTextSchema,
+  }),
 ]);
 
 const revisionGuard = { deckId: entityId, expectedRevision: z.number().int().positive(), requestId };
 const historyCommand = z.strictObject({ operation: z.enum(['undo', 'redo']) });
 
-export const createDeckCommandSchema = z.strictObject({ operation: z.literal('createDeck'), title: deckTitle, requestId });
+export const createDeckCommandSchema = z.strictObject({ operation: z.literal('createDeck'), title: deckTitle, requestId, locale: localeTagSchema.optional() });
 export const batchCommandSchema = z.strictObject({
   operation: z.literal('batch_commands'),
   ...revisionGuard,

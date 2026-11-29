@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@slideforge/i18n": "workspace:*",
     "@slideforge/contracts": "workspace:*",
     "react": "19.2.3",
     "react-dom": "19.2.3"

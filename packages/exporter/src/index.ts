@@ -3,6 +3,8 @@ import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
 import { assetArchivePath, deckSchema } from '@slideforge/contracts';
 import type { AssetBlob, Deck, NativeManifest } from '@slideforge/contracts';
+export { exportScenes } from './structured.js';
+export type { ExportSlide } from './export-types.js';
 
 export async function encodeNativeDeck(input: Deck, blobs: readonly AssetBlob[]) {
   const deck = deckSchema.parse(input);

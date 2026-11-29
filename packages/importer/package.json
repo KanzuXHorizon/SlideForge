@@ -12,6 +12,7 @@
     "@slideforge/assets": "workspace:*",
     "@slideforge/contracts": "workspace:*",
     "parse5": "8.1.1",
+    "saxes": "6.0.0",
     "yauzl": "3.4.0"
   },
   "devDependencies": {

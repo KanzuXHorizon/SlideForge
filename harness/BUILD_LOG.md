@@ -33,3 +33,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - `pnpm test:visual`, `pnpm test:e2e`, `pnpm test:presenter` and `pnpm test:mcp` executed actual browsers, HTTP and stdio traffic. Results include the six-template gallery, 200-slide stress journey, two-window privacy/reconnect and three protocol/host tests. `pnpm lint`, `pnpm test:architecture` and `pnpm audit --prod` exited 0.
 - Older WSL checkout Chromium passed after resolving local browser libraries. See `harness/reviews/editor-presenter-mcp.md` for scope, measurements, asset hashes, and remaining mandatory work.
+## Localization, offline generation and export interoperability checkpoint
+
+- `pnpm test:i18n`, `pnpm eval`, `pnpm test:export`, `pnpm test:a11y`, and the targeted Office import test ran on Windows. Export evidence includes the browser’s offline file and Office 16.0 opening the PPTX and finding one native chart. The rendered sample disclosed a chart label rounding issue and the writer now specifies the visible label precision.
+- `pnpm bench` ran 30 measurements after five warmups. See `harness/reviews/localization-agent-exports.md` for scoped performance and gaps.
+- Replaced PptxGenJS's vulnerable transitive image-size with tested 2.2.0 override. `pnpm audit --prod` exited 0. Acceptance coverage remains pending until complete journeys are verified.

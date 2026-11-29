@@ -1,0 +1,14 @@
+{
+  "name": "@slideforge/i18n",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@slideforge/contracts": "workspace:*"
+  }
+}

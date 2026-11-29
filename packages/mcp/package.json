@@ -9,6 +9,7 @@
     }
   },
   "dependencies": {
+    "@slideforge/agent": "workspace:*",
     "@slideforge/contracts": "workspace:*",
     "@slideforge/service": "workspace:*",
     "@modelcontextprotocol/server": "2.4.0",

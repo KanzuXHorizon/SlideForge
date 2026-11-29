@@ -9,13 +9,13 @@
     "G3": "pending",
     "G4": "in_progress",
     "G5": "in_progress",
-    "G6": "pending",
-    "G7": "pending",
-    "G8": "pending",
+    "G6": "in_progress",
+    "G7": "in_progress",
+    "G8": "in_progress",
     "G9": "pending"
   },
   "lastVerifiedCommit": "6965943",
-  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md", "harness/reviews/raw-import.md", "harness/reviews/measured-layout.md", "harness/reviews/motion-slice.md", "harness/reviews/editor-presenter-mcp.md"],
+  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md", "harness/reviews/raw-import.md", "harness/reviews/measured-layout.md", "harness/reviews/motion-slice.md", "harness/reviews/editor-presenter-mcp.md", "harness/reviews/localization-agent-exports.md"],
   "blockers": [],
-  "nextAction": "Implement bilingual editor and content translation, offline agent generation and static/native exports. Expand missing catalog, motion and command parity."
+  "nextAction": "Run fresh verification and demo, then expand data visualization, assets, motion coverage, and action parity. The final audit remains pending."
 }

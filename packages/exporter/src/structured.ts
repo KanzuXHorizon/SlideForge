@@ -1,0 +1,38 @@
+import type { AssetBlob, Deck, ExportFidelity, ExportRequest, LocalExport } from '@slideforge/contracts';
+import type { ExportSlide } from './export-types.js';
+import { encodePptx } from './pptx.js';
+import { bundleSlides, htmlSlides, printSlides } from './rendered.js';
+
+const mime = {
+  svg: 'image/svg+xml', png: 'image/png', pdf: 'application/pdf', html: 'text/html; charset=utf-8',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+
+export async function exportScenes(deck: Deck, views: ExportSlide[], options: ExportRequest, resolve: (hash: string) => AssetBlob | undefined): Promise<LocalExport> {
+  const { format } = options;
+  const notesIncluded = format === 'pptx' && options.includeNotes;
+  const diagnostics: string[] = [];
+  const animated = views.some(({ slide }) => slide.motion?.tracks.length);
+  const transitions = views.some(({ slide }) => slide.transition?.type !== undefined && slide.transition.type !== 'cut');
+  if (format === 'pptx') {
+    diagnostics.push('PPTX_VIEWER_UNVERIFIED', 'PPTX_FONTS_NOT_EMBEDDED', 'PPTX_NATIVE_CHART_STYLE_MAY_DIFFER');
+    if (animated) diagnostics.push('PPTX_TRACKS_STATIC');
+    if (transitions) diagnostics.push('PPTX_TRANSITION_SPEED_APPROXIMATED');
+    if (views.some(({ slide }) => slide.transition?.type === 'zoom' || slide.transition?.type === 'morph')) diagnostics.push('PPTX_ADVANCED_TRANSITION_OMITTED');
+  } else if (format === 'html') {
+    if (animated) diagnostics.push('HTML_CLICK_STAGE_SNAPSHOTS');
+    if (transitions) diagnostics.push('HTML_TRANSITIONS_OMITTED');
+  } else if (animated || transitions) diagnostics.push('STATIC_SCENE');
+  if (options.includeNotes && !notesIncluded) diagnostics.push('NOTES_OMITTED');
+  const fidelity: ExportFidelity = {
+    format, revision: deck.revision, locale: options.locale ?? deck.sourceLocale ?? 'en-US',
+    slides: views.map(({ slide, frames }) => ({ id: slide.id, frames: Math.max(frames.length, 1) })),
+    notesIncluded, diagnostics,
+  };
+  const single = (bytes: Uint8Array): LocalExport => ({ bytes, extension: format, mimeType: mime[format], fidelity });
+  if (format === 'pptx') return single(await encodePptx(deck, views, notesIncluded, resolve));
+  if (format === 'html') return single(htmlSlides(deck, views, fidelity));
+  const files = format === 'svg' ? views.map(({ svg }) => Buffer.from(svg)) : await printSlides(views, format);
+  if (files.length === 1) return single(files[0]!);
+  return { bytes: await bundleSlides(files, format, fidelity), extension: 'zip', mimeType: 'application/zip', fidelity };
+}

@@ -57,11 +57,15 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
 
     const { structuredContent } = await call('render_slide', { deckId: initial.id, slideId });
     assert.ok(structuredContent.uri.endsWith('/revisions/2/frames/static'));
-    assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 1);
+    assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 2);
     const resource = await client.readResource({ uri: structuredContent.uri });
     assert.equal(resource.contents[0].mimeType, 'image/svg+xml');
     assert.match(resource.contents[0].text, /Hồ sơ nghiên cứu/);
     assert.match(resource.contents[0].text, />-3</);
+    const exported = await call('export_deck', { deckId: initial.id, expectedRevision: 2, format: 'svg' });
+    assert.equal(exported.isError, undefined);
+    const output = await client.readResource({ uri: exported.structuredContent.artifact.uri });
+    assert.match(Buffer.from(output.contents[0].blob, 'base64').toString('utf8'), /Hồ sơ nghiên cứu/);
     const prompts = await client.listPrompts();
     assert.ok(prompts.prompts.some(({ name }) => name === 'review-slide'));
     assert.match((await client.getPrompt({ name: 'review-slide', arguments: { deckId: initial.id, slideId } })).messages[0].content.text, /legibility/);

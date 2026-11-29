@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Slide, SmartItem, TemplateChoice, TemplateListing } from '@slideforge/contracts';
 import { listTemplates } from './client';
+import { useLocale } from './locale';
 
 export function TemplatePanel({ slide, disabled, onDirty, save }: {
   slide: Slide;
@@ -9,6 +10,7 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   onDirty: (dirty: boolean) => void;
   save: (template: TemplateChoice, items: SmartItem[]) => Promise<unknown>;
 }) {
+  const { t } = useLocale();
   const initial: TemplateChoice = slide.template ?? { id: 'standard' };
   const [config, setConfig] = useState<TemplateChoice>(initial);
   const [items, setItems] = useState(slide.items ?? []);
@@ -46,25 +48,25 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   }
 
   return <details className="motion-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Template and content groups</summary>
+    <summary>{t("Template and content groups")}</summary>
     {loadError && <p role="alert">Could not load the template catalog.</p>}
-    {!options && open && !loadError && <p>Loading templates…</p>}
+    {!options && open && !loadError && <p>{t("Loading templates…")}</p>}
     {options && <form onSubmit={submit}>
       <fieldset disabled={disabled} className="motion-fields">
-        <label>Slide template<select value={config.id} onChange={(event) => {
+        <label>{t("Slide template")}<select value={config.id} onChange={(event) => {
           const next = options.find(({ id }) => id === event.target.value);
           if (next) setConfig(next.id === 'list' ? { id: 'list', columns: 1, marker: 'bullet' } : { id: next.id });
         }}>
           {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select></label>
         {config.id === 'list' && <>
-          <label>Columns<input type="number" required min={1} max={3} value={config.columns}
+          <label>{t("Columns")}<input type="number" required min={1} max={3} value={config.columns}
             onChange={(event) => setConfig({ ...config, columns: Number(event.target.value) })} /></label>
-          <label>List marker<select value={config.marker} onChange={(event) => {
+          <label>{t("List marker")}<select value={config.marker} onChange={(event) => {
             const value = event.target.value;
             if (value === 'bullet' || value === 'number' || value === 'check') setConfig({ ...config, marker: value });
           }}>
-            <option value="bullet">Bullet</option><option value="number">Number</option><option value="check">Check</option>
+            <option value="bullet">{t("Bullet")}</option><option value="number">{t("Number")}</option><option value="check">{t("Check")}</option>
           </select></label>
         </>}
         {overLimit && <p className="problem">This template supports up to {current?.maxItems} groups. Remove groups or choose a different template.</p>}
@@ -79,12 +81,12 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
             if (icon === 'circle' || icon === 'check' || icon === 'diamond') {
               setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, icon } : entry));
             }
-          }}><option value="circle">Circle</option><option value="check">Check</option><option value="diamond">Diamond</option></select></label>}
+          }}><option value="circle">Circle</option><option value="check">{t("Check")}</option><option value="diamond">Diamond</option></select></label>}
           <button type="button" className="secondary" onClick={() => setItems((previous) => previous.filter(({ id }) => id !== item.id))}>Remove group {index + 1}</button>
         </fieldset>)}
         {current && current.maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= current.maxItems}
-          onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>Add group</button>}
-        <button className="secondary" disabled={!dirty || !current || overLimit}>Apply template</button>
+          onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>{t("Add group")}</button>}
+        <button className="secondary" disabled={!dirty || !current || overLimit}>{t("Apply template")}</button>
       </fieldset>
     </form>}
   </details>;

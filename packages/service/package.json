@@ -9,6 +9,7 @@
     }
   },
   "dependencies": {
+    "@slideforge/i18n": "workspace:*",
     "@slideforge/templates": "workspace:*",
     "@slideforge/motion": "workspace:*",
     "@slideforge/importer": "workspace:*",

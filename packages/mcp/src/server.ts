@@ -1,6 +1,7 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { batchCommandSchema, createDeckCommandSchema, motionTimelineSchema } from '@slideforge/contracts';
+import { batchCommandSchema, createDeckCommandSchema, exportRequestSchema, generationRequestSchema, motionTimelineSchema } from '@slideforge/contracts';
+import { generateOffline } from '@slideforge/agent';
 import { StudioError } from '@slideforge/service';
 import type { Studio } from '@slideforge/service';
 
@@ -29,13 +30,13 @@ export function createMcpServer(studio: Studio) {
   const available: string[] = [];
   function tool<S extends z.ZodObject>(
     name: string, description: string, inputSchema: S, annotations: typeof read | typeof change,
-    run: (input: z.output<S>) => ToolResult,
+    run: (input: z.output<S>) => ToolResult | Promise<ToolResult>,
   ) {
     available.push(name);
     const protocolSchema: z.ZodObject = inputSchema;
-    server.registerTool(name, { description, inputSchema: protocolSchema, annotations }, (input) => {
+    server.registerTool(name, { description, inputSchema: protocolSchema, annotations }, async (input) => {
       try {
-        return run(inputSchema.parse(input));
+        return await run(inputSchema.parse(input));
       } catch (error) {
         const known = error instanceof StudioError;
         const message = known ? error.message : 'Local operation failed.';
@@ -64,6 +65,9 @@ export function createMcpServer(studio: Studio) {
     const { motion, transition } = slide(input);
     return result('Slide motion.', { motion: motion ?? null, transition: transition ?? null });
   });
+  tool('get_translation_status', 'Read the draft, approval or stale state of a slide translation.',
+    z.strictObject({ deckId: z.uuid(), slideId: z.uuid() }), read, ({ deckId, slideId }) =>
+      result('Translation status.', { translation: studio.translation(deckId, slideId) }));
   tool('create_deck', 'Create a local presentation with a blank slide.', createDeckCommandSchema.omit({ operation: true }), change, (input) =>
     result('Presentation created.', { deck: studio.execute({ operation: 'createDeck', ...input }) }));
   tool('batch_commands', 'Apply supported typed edits atomically against a known revision.', batchCommandSchema.omit({ operation: true }),
@@ -73,6 +77,12 @@ export function createMcpServer(studio: Studio) {
     result('Timeline updated.', { deck: studio.execute({
       operation: 'batch_commands', ...guard, commands: [{ operation: 'updateMotion', slideId, motion: timeline }],
     }) }));
+  tool('generate_deck', 'Build a reviewed local deck from an explicit outline using the deterministic offline planner.', generationRequestSchema, change, (input) => {
+    const output = generateOffline(studio, input);
+    return output.status === 'created'
+      ? result('Deck created from the outline.', output)
+      : { ...result('The outline exceeded the supported layout.', output), isError: true };
+  });
   tool('render_slide', 'Return a resource URI for a canonical SVG frame.', frameInput, read, (input) => {
     const current = deck(input);
     if (!current.slides.some(({ id }) => id === input.slideId)) throw new StudioError('missing', 'Slide not found.');
@@ -80,6 +90,11 @@ export function createMcpServer(studio: Studio) {
     const uri = `slideforge://decks/${input.deckId}/slides/${input.slideId}/revisions/${current.revision}/frames/${index}`;
     return result('Slide frame available as an SVG resource.', { uri, revision: current.revision, mimeType: 'image/svg+xml' });
   });
+  tool('export_deck', 'Export a presentation snapshot with a local fidelity report and resource handle.',
+    exportRequestSchema, { ...change, idempotentHint: false }, async (input) =>
+      result('Export is available as a local artifact.', { artifact: studio.artifacts.add(await studio.exportDeck(input)) }));
+  tool('get_artifact', 'Read export artifact metadata.', z.strictObject({ artifactId: z.uuid() }), read, ({ artifactId }) =>
+    result('Export artifact.', { artifact: studio.artifacts.info(artifactId) }));
   tool('list_capabilities', 'Describe the currently implemented surfaces.', z.strictObject({}), read, () =>
     result('Installed SlideForge capabilities.', { tools: available.slice(), transports: ['stdio', 'streamable-http'], nativeFormat: 'slideforge' }));
 
@@ -92,6 +107,14 @@ export function createMcpServer(studio: Studio) {
       if (!parsed.success || (time && !time.success)) throw new Error('Invalid slide resource.');
       const content = studio.revisionSvg(deck(parsed.data), parsed.data.slideId, time ? { timeMs: time.data, reduced: false } : undefined);
       return { contents: [{ uri: uri.href, mimeType: 'image/svg+xml', text: content }] };
+    });
+  server.registerResource('export-artifact',
+    new ResourceTemplate('slideforge://artifacts/{id}', { list: undefined }),
+    { description: 'Bounded local output from an explicit export request.' },
+    (uri, match) => {
+      const id = z.uuid().parse(match.id);
+      const artifact = studio.artifacts.get(id);
+      return { contents: [{ uri: uri.href, mimeType: artifact.mimeType, blob: Buffer.from(artifact.bytes).toString('base64') }] };
     });
   server.registerPrompt('review-slide', {
     description: 'Review a rendered SlideForge slide against academic design criteria.',

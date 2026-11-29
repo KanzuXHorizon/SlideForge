@@ -18,10 +18,12 @@ export function duplicateSlide(deck: Deck, source: Slide, id: string) {
   const duplicate = structuredClone(source);
   duplicate.id = id;
   const remap = new Map<string, string>();
-  for (const item of duplicate.items ?? []) {
-    const next = createHash('sha256').update(id + ':item:' + item.id).digest('hex');
+  const elements = [...(duplicate.items ?? []).map((item) => ({ kind: 'item', item })),
+    ...(duplicate.shapes ?? []).map((item) => ({ kind: 'shape', item }))];
+  for (const { item, kind } of elements) {
+    const next = createHash('sha256').update(id + ':' + kind + ':' + item.id).digest('hex');
     const remapped = [next.slice(0, 8), next.slice(8, 12), '5' + next.slice(13, 16), '8' + next.slice(17, 20), next.slice(20, 32)].join('-');
-    remap.set('item:' + item.id, 'item:' + remapped);
+    remap.set(kind + ':' + item.id, kind + ':' + remapped);
     item.id = remapped;
   }
   for (const track of duplicate.motion?.tracks ?? []) track.targetId = remap.get(track.targetId) ?? track.targetId;

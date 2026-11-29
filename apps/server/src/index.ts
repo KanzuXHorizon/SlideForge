@@ -4,7 +4,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Studio, StudioError } from '@slideforge/service';
+import { ArchiveError, localeTagSchema, maxArchiveBytes, Studio, StudioError } from '@slideforge/service';
+import { generateOffline } from '@slideforge/agent';
 
 const dbPath = process.env.SLIDEFORGE_DB ?? join(
   process.env.LOCALAPPDATA ?? process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'),
@@ -30,22 +31,26 @@ function json(response: ServerResponse, status: number, data: unknown) {
   respond(response, status, 'application/json; charset=utf-8', JSON.stringify(data));
 }
 
-async function parseRequest(request: IncomingMessage): Promise<unknown> {
-  if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
-    throw new StudioError('invalid', 'Use application/json.');
-  }
-  const limit = 48 * 1024;
-  if (Number(request.headers['content-length']) > limit) throw new StudioError('invalid', 'Command exceeds 48 KiB.');
+async function readBody(request: IncomingMessage, limit: number) {
+  if (Number(request.headers['content-length']) > limit) throw new StudioError('invalid', 'Request exceeds the allowed size.');
   const buffers: Buffer[] = [];
   let bytes = 0;
   for await (const part of request.iterator({ destroyOnReturn: false })) {
     if (!Buffer.isBuffer(part)) throw new StudioError('invalid', 'Invalid request encoding.');
     bytes += part.length;
-    if (bytes > limit) { request.resume(); throw new StudioError('invalid', 'Command exceeds 48 KiB.'); }
+    if (bytes > limit) { request.resume(); throw new StudioError('invalid', 'Request exceeds the allowed size.'); }
     buffers.push(part);
   }
+  return Buffer.concat(buffers, bytes);
+}
+
+async function parseRequest(request: IncomingMessage): Promise<unknown> {
+  if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new StudioError('invalid', 'Use application/json.');
+  }
+  const body = await readBody(request, 48 * 1024);
   try {
-    return JSON.parse(Buffer.concat(buffers).toString('utf8'));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body));
   } catch {
     throw new StudioError('invalid', 'Malformed JSON.');
   }
@@ -55,6 +60,7 @@ const uuid = '[0-9a-f-]{36}';
 const deckPath = new RegExp(`^/api/decks/(${uuid})$`, 'i');
 const historyPath = new RegExp(`^/api/decks/(${uuid})/history$`, 'i');
 const slidePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/svg$`, 'i');
+const translationPath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/translation$`, 'i');
 const presentationPath = new RegExp(`^/api/present/(${uuid})$`, 'i');
 const sessionPath = new RegExp(`^/api/presentation-sessions/(${uuid})(?:/(end|action))?$`, 'i');
 const sessionPreviewPath = new RegExp(`^/api/presentation-sessions/(${uuid})/slides/(${uuid})/svg$`, 'i');
@@ -111,6 +117,26 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     return json(response, 200, studio.execute(await parseRequest(request)));
   }
+  if (method === 'POST' && path === '/api/generate') {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    return json(response, 200, generateOffline(studio, await parseRequest(request)));
+  }
+  if (method === 'POST' && path === '/api/export') {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    const output = await studio.exportDeck(await parseRequest(request));
+    return json(response, 200, {
+      extension: output.extension, mimeType: output.mimeType, fidelity: output.fidelity,
+      base64: Buffer.from(output.bytes).toString('base64'),
+    });
+  }
+  const importKind = /^\/api\/import\/(native|raw|pptx)$/u.exec(path)?.[1];
+  if (method === 'POST' && importKind) {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    if (request.headers['content-type'] !== 'application/octet-stream') return json(response, 400, { error: 'Use a binary presentation file.' });
+    const bytes = await readBody(request, maxArchiveBytes);
+    if (importKind === 'native') return json(response, 200, { deck: await studio.importNative(bytes), report: null });
+    return json(response, 200, importKind === 'pptx' ? await studio.importPptx(bytes) : await studio.importRaw(bytes));
+  }
   const [, sessionId, sessionCommand] = sessionPath.exec(path) ?? [];
   if (method === 'POST' && (path === '/api/presentation-sessions' || sessionId)) {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
@@ -137,6 +163,8 @@ async function route(request: IncomingMessage, response: ServerResponse) {
       return json(response, 200, slides.filter(({ hidden, trashed }) => !hidden && !trashed).map(({ id }) => id));
     }
     const [, deckId, slideId] = slidePath.exec(path) ?? [];
+    const [, translationDeck, translationSlide] = translationPath.exec(path) ?? [];
+    if (translationDeck && translationSlide) return json(response, 200, studio.translation(translationDeck, translationSlide));
     if (deckId && slideId) {
       const params = new URLSearchParams(request.url?.split('?')[1]);
       const t = params.get('t');
@@ -144,7 +172,10 @@ async function route(request: IncomingMessage, response: ServerResponse) {
         throw new StudioError('invalid', 'Frame time must be an integer from 0 to 120000 ms.');
       }
       const frame = t === null ? undefined : { timeMs: Number(t), reduced: params.get('reduced') === '1' };
-      return svg(response, studio.slideSvg(deckId, slideId, frame));
+      const language = params.get('locale');
+      const locale = language === null ? undefined : localeTagSchema.safeParse(language);
+      if (locale && !locale.success) throw new StudioError('invalid', 'Unsupported content language.');
+      return svg(response, studio.slideSvg(deckId, slideId, frame, locale?.data));
     }
   }
   return json(response, 404, { error: 'Page not found.' });
@@ -152,7 +183,9 @@ async function route(request: IncomingMessage, response: ServerResponse) {
 
 const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, (request, response) => {
   route(request, response).catch((error: unknown) => {
-    if (error instanceof StudioError) {
+    if (error instanceof ArchiveError) {
+      json(response, 400, { error: error.message, code: error.code });
+    } else if (error instanceof StudioError) {
       const status = { invalid: 400, missing: 404, conflict: 409 }[error.code];
       json(response, status, { error: error.message, code: error.code });
     } else {

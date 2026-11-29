@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { MotionTimeline, MotionTrack, Slide } from '@slideforge/contracts';
+import { useLocale } from './locale';
 
 const effects = {
   fade: { property: 'opacity', from: 0, to: 1, label: 'Fade in' },
@@ -16,6 +17,7 @@ export function MotionPanel({ slide, disabled, time, seek, save }: {
   seek: (time: number | undefined) => void;
   save: (motion: MotionTimeline) => Promise<unknown>;
 }) {
+  const { t } = useLocale();
   const [target, setTarget] = useState('title');
   const [effect, setEffect] = useState<keyof typeof effects>('fade');
   const [duration, setDuration] = useState('400');
@@ -43,36 +45,36 @@ export function MotionPanel({ slide, disabled, time, seek, save }: {
   }
 
   return <details className="motion-details">
-    <summary>Motion preview</summary>
+    <summary>{t("Motion preview")}</summary>
     {tracks.length > 0 && <>
       <label>Preview time
         <input type="range" min={0} max={end} step={1} value={time ?? end}
           onChange={(event) => seek(Number(event.target.value))} />
       </label>
       <output>{time === undefined ? 'Static view' : `${time} ms`}</output>
-      <button className="secondary" type="button" disabled={time === undefined} onClick={() => seek(undefined)}>Static view</button>
+      <button className="secondary" type="button" disabled={time === undefined} onClick={() => seek(undefined)}>{t("Static view")}</button>
       <ul className="motion-tracks">
         {tracks.map((track) => <li key={track.id}>
           <span>{names[track.targetId] ?? track.targetId} · {track.property} · {track.durationMs} ms</span>
           <button type="button" disabled={disabled || tracks.some(({ dependsOn }) => dependsOn === track.id)} className="secondary"
-            onClick={() => { void save({ stages, tracks: tracks.filter(({ id }) => id !== track.id) }); }}>Remove effect</button>
+            onClick={() => { void save({ stages, tracks: tracks.filter(({ id }) => id !== track.id) }); }}>{t("Remove effect")}</button>
         </li>)}
       </ul>
     </>}
     <form onSubmit={add}>
       <fieldset disabled={disabled || !selected} className="motion-fields">
-        <label>Animation target<select value={selected ?? ''} onChange={(event) => setTarget(event.target.value)}>
+        <label>{t("Animation target")}<select value={selected ?? ''} onChange={(event) => setTarget(event.target.value)}>
           {targets.map((key) => <option key={key} value={key}>{names[key]}</option>)}
         </select></label>
-        <label>Animation effect<select value={effect} onChange={(event) => {
+        <label>{t("Animation effect")}<select value={effect} onChange={(event) => {
           const next = event.target.value;
           if (next === 'fade' || next === 'move' || next === 'reveal') setEffect(next);
         }}>
           {Object.entries(effects).map(([id, entry]) => <option key={id} value={id}>{entry.label}</option>)}
         </select></label>
-        <label>Duration (ms)<input type="number" min={0} max={10_000} required value={duration}
+        <label>{t("Duration (ms)")}<input type="number" min={0} max={10_000} required value={duration}
           onChange={(event) => setDuration(event.target.value)} /></label>
-        <button className="secondary" disabled={duplicate}>Add animation</button>
+        <button className="secondary" disabled={duplicate}>{t("Add animation")}</button>
       </fieldset>
     </form>
   </details>;

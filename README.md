@@ -14,6 +14,10 @@ Use `pnpm local-data export-native <database> <deck-id> <new-file.slideforge>` t
 
 `pnpm local-data import-raw <database> <local-reference.zip>` imports supported RAW text, notes, chart values and images locally. Open the imported presentation from the library. The command reports which parts it can reconstruct.
 
+The Studio can import a local `.pptx` file, edit supported shapes and chart data, and export editable PPTX, PDF, PNG, SVG and standalone HTML snapshots. Download the fidelity report alongside the export to see its scope. After building, run `pnpm demo` to generate synthetic local samples.
+
+`pnpm verify` runs the registered verification commands and writes a commit-bound report to `artifacts/verification/EVAL_REPORT.json`. `pnpm release:verify` also requires a clean checkout. Open mandatory acceptance coverage makes either command exit nonzero.
+
 ## Local MCP
 
 After building, configure a trusted host to start `node` with the absolute path to `apps/mcp-server/dist/index.js` and set `SLIDEFORGE_DB` to the Studio database if you use a custom path. The stdio server speaks MCP on stdout. To opt into local Streamable HTTP, configure `SLIDEFORGE_MCP_TOKEN` in your local environment and run `pnpm mcp:http`. The endpoint listens on loopback only and requires that bearer token.

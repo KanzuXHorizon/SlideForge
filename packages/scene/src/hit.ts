@@ -26,6 +26,11 @@ function polygonContains(points: Array<readonly [number, number]>, point: Point)
 
 function hits(mark: Mark, point: Point, lineTolerance: number) {
   if (mark.kind === 'polygon') return polygonContains(mark.points, point);
+  if (mark.kind === 'ellipse') {
+    const dx = 2 * (point.x - mark.x) / mark.width - 1;
+    const dy = 2 * (point.y - mark.y) / mark.height - 1;
+    return dx * dx + dy * dy <= 1;
+  }
   if (mark.kind !== 'line') return contains(markBounds(mark), point);
   const vx = mark.x2 - mark.x1;
   const vy = mark.y2 - mark.y1;

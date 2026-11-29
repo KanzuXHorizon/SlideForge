@@ -10,6 +10,7 @@
     "src"
   ],
   "references": [
+    { "path": "../i18n" },
     { "path": "../templates" },
     { "path": "../motion" },
     { "path": "../importer" },

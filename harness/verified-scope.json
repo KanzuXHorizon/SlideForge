@@ -1,0 +1,12 @@
+{
+  "ENG-02": [
+    "Workspace manifests and TypeScript imports respect repository boundaries.",
+    "Actual Studio and MCP integrations route through the shared service and single canonical renderer."
+  ],
+  "ENG-03": [
+    "Starter registries, domain links and supplied fixture SHA-256 values passed local preflight."
+  ],
+  "MOD-02": [
+    "Atomic stale and duplicate edit behavior, SQLite restart, undo/redo, migration and validated no-overwrite backup recovery all use actual local databases."
+  ]
+}

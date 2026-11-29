@@ -7,10 +7,10 @@ export default [
   ...ts.configs.recommended,
   {
     files: ['**/*.mjs'],
-    languageOptions: { globals: { Buffer: 'readonly', console: 'readonly', fetch: 'readonly', process: 'readonly', URL: 'readonly', AbortSignal: 'readonly', setTimeout: 'readonly', structuredClone: 'readonly' } },
+    languageOptions: { globals: { Buffer: 'readonly', console: 'readonly', fetch: 'readonly', process: 'readonly', URL: 'readonly', AbortSignal: 'readonly', setTimeout: 'readonly', structuredClone: 'readonly', performance: 'readonly' } },
   },
   {
-    files: ['tests/e2e/*.spec.mjs'],
+    files: ['tests/e2e/*.spec.mjs', 'tests/performance/bench.mjs'],
     languageOptions: { globals: { document: 'readonly', Image: 'readonly', performance: 'readonly' } },
   },
 ];

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AudienceSnapshot, PresentationAction, PresenterSnapshot } from '@slideforge/contracts';
 import { audienceSession, closePresenter, deckUrl, getDeck, presenterSession, sendPresenterAction, startSession } from './client';
+import { useLocale } from './locale';
 
 type WithoutSequence<T> = T extends { expectedSeq: number } ? Omit<T, 'expectedSeq'> : never;
 type Action = WithoutSequence<PresentationAction>;
@@ -15,6 +16,7 @@ function message(error: unknown) {
 }
 
 export function PresenterView({ deckId }: { deckId: string }) {
+  const { t } = useLocale();
   const [snapshot, setSnapshot] = useState<PresenterSnapshot>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -92,52 +94,55 @@ export function PresenterView({ deckId }: { deckId: string }) {
   }
 
   if (!snapshot) return <main className="library">
-    <a href={deckUrl(deckId)}>Back to editor</a>
-    {error ? <p role="alert">{error}</p> : <p role="status">Opening presenter view…</p>}
+    <a href={deckUrl(deckId)}>{t("Back to editor")}</a>
+    {error ? <p role="alert">{error}</p> : <p role="status">{t("Opening presenter view…")}</p>}
   </main>;
   const next = snapshot.slides[snapshot.index + 1];
   const preview = (slide: string) => `/api/presentation-sessions/${snapshot.sessionId}/slides/${slide}/svg?seq=${snapshot.seq}`;
   return <div className="presenter-desk">
     <header className="topbar">
-      <h1>Presenter view</h1>
-      <a className="primary" href={`/audience/${snapshot.audienceToken}`} target="_blank" rel="noreferrer">Open audience window</a>
-      <button className="secondary" type="button" disabled={pending} onClick={() => { void stop(); }}>End presentation</button>
+      <h1>{t("Presenter view")}</h1>
+      <a className="primary" href={`/audience/${snapshot.audienceToken}`} target="_blank" rel="noreferrer">{t("Open audience window")}</a>
+      <button className="secondary" type="button" disabled={pending} onClick={() => { void stop(); }}>{t("End presentation")}</button>
     </header>
     <main className="presenter-workspace">
-      <section className="presenter-previews" aria-label="Slide previews">
-        <figure className="presenter-current"><img src={preview(snapshot.slideId)} alt="Current slide preview" /><figcaption>Current slide</figcaption></figure>
-        {next && <figure><img src={preview(next.id)} alt="Next slide preview" /><figcaption>Next slide</figcaption></figure>}
+      <section className="presenter-previews" aria-label={t("Slide previews")}>
+        <figure className="presenter-current"><img src={preview(snapshot.slideId)} alt={t("Current slide preview")} /><figcaption>{t("Current slide")}</figcaption></figure>
+        {next && <figure><img src={preview(next.id)} alt={t("Next slide preview")} /><figcaption>{t("Next slide")}</figcaption></figure>}
       </section>
-      <section className="presenter-controls" aria-label="Presentation controls">
+      <section className="presenter-controls" aria-label={t("Presentation controls")}>
         {error && <p className="problem" role="alert">{error}</p>}
-        <p role="status" aria-label="Presentation position">Slide {snapshot.index + 1} of {snapshot.count} · Build {snapshot.stage} of {snapshot.stageCount}</p>
+        <p role="status" aria-label={t("Presentation position")}>{t('Slide {slide} of {count} · Build {step} of {steps}', {
+          slide: snapshot.index + 1, count: snapshot.count, step: snapshot.stage, steps: snapshot.stageCount,
+        })}</p>
         <div className="present-command-row">
-          <button className="secondary" disabled={pending || (snapshot.index === 0 && snapshot.stage === 0)} onClick={() => { void send({ action: 'previous' }); }}>Previous</button>
+          <button className="secondary" disabled={pending || (snapshot.index === 0 && snapshot.stage === 0)} onClick={() => { void send({ action: 'previous' }); }}>{t("Previous")}</button>
           <button className="primary" disabled={pending || (snapshot.index + 1 === snapshot.count && snapshot.stage === snapshot.stageCount)}
-            onClick={() => { void send({ action: 'next' }); }}>Next</button>
+            onClick={() => { void send({ action: 'next' }); }}>{t("Next")}</button>
         </div>
-        <label>Jump to slide<select value={snapshot.slideId} disabled={pending} onChange={(event) => { void send({ action: 'jump', slideId: event.target.value }); }}>
-          {snapshot.slides.map(({ id, title }, index) => <option key={id} value={id}>{index + 1}. {title || 'Blank slide'}</option>)}
+        <label>{t("Jump to slide")}<select value={snapshot.slideId} disabled={pending} onChange={(event) => { void send({ action: 'jump', slideId: event.target.value }); }}>
+          {snapshot.slides.map(({ id, title }, index) => <option key={id} value={id}>{index + 1}. {title || t('Blank slide')}</option>)}
         </select></label>
-        <div className="present-command-row" role="group" aria-label="Audience screen">
-          <button type="button" className="secondary" disabled={pending} aria-pressed={snapshot.screen === 'slide'} onClick={() => { void send({ action: 'screen', screen: 'slide' }); }}>Slide</button>
-          <button type="button" className="secondary" disabled={pending} aria-pressed={snapshot.screen === 'black'} onClick={() => { void send({ action: 'screen', screen: 'black' }); }}>Black</button>
-          <button type="button" className="secondary" disabled={pending} aria-pressed={snapshot.screen === 'white'} onClick={() => { void send({ action: 'screen', screen: 'white' }); }}>White</button>
+        <div className="present-command-row" role="group" aria-label={t("Audience screen")}>
+          <button type="button" className="secondary" disabled={pending} aria-pressed={snapshot.screen === 'slide'} onClick={() => { void send({ action: 'screen', screen: 'slide' }); }}>{t("Slide")}</button>
+          <button type="button" className="secondary" disabled={pending} aria-pressed={snapshot.screen === 'black'} onClick={() => { void send({ action: 'screen', screen: 'black' }); }}>{t("Black")}</button>
+          <button type="button" className="secondary" disabled={pending} aria-pressed={snapshot.screen === 'white'} onClick={() => { void send({ action: 'screen', screen: 'white' }); }}>{t("White")}</button>
         </div>
-        <h2>Timer</h2>
-        <output aria-label="Elapsed time">{timerText(snapshot.timerMs)}</output>
+        <h2>{t("Timer")}</h2>
+        <output aria-label={t("Elapsed time")}>{timerText(snapshot.timerMs)}</output>
         <div className="present-command-row">
-          <button type="button" className="secondary" disabled={pending} onClick={() => { void send({ action: snapshot.paused ? 'resume' : 'pause' }); }}>{snapshot.paused ? 'Resume timer' : 'Pause timer'}</button>
-          <button type="button" className="secondary" disabled={pending} onClick={() => { void send({ action: 'resetTimer' }); }}>Reset timer</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => { void send({ action: snapshot.paused ? 'resume' : 'pause' }); }}>{t(snapshot.paused ? 'Resume timer' : 'Pause timer')}</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => { void send({ action: 'resetTimer' }); }}>{t("Reset timer")}</button>
         </div>
-        <h2>Speaker notes</h2>
-        <p className="speaker-notes">{snapshot.notes || 'No notes for this slide.'}</p>
+        <h2>{t("Speaker notes")}</h2>
+        <p className="speaker-notes">{snapshot.notes || t('No notes for this slide.')}</p>
       </section>
     </main>
   </div>;
 }
 
 export function AudienceView({ token }: { token: string }) {
+  const { t } = useLocale();
   const [frame, setFrame] = useState<AudienceSnapshot>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -160,7 +165,7 @@ export function AudienceView({ token }: { token: string }) {
   }, [token]);
   return <main className="presenter">
     {frame ? <img src={`/api/audience/${token}/svg?seq=${frame.seq}`}
-      alt={frame.screen === 'slide' ? `Slide ${frame.index + 1}` : `${frame.screen === 'black' ? 'Black' : 'White'} screen`} />
-      : <p role="status">{error || 'Connecting to presentation…'}</p>}
+      alt={frame.screen === 'slide' ? t('Slide {number}', { number: frame.index + 1 }) : t(frame.screen === 'black' ? 'Black screen' : 'White screen')} />
+      : <p role="status">{error || t('Connecting to presentation…')}</p>}
   </main>;
 }

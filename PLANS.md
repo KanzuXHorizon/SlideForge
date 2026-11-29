@@ -12,6 +12,8 @@ The motion kernel now evaluates explicit frame times and renders persisted effec
 
 Windows has partial real evidence for first-wave templates, 200-slide navigation, revision-pinned two-window presentation and official SDK MCP transports. See `harness/reviews/editor-presenter-mcp.md`. Next extend VI/EN editing, the deterministic agent and additional exports while retaining unclosed gates.
 
+The Windows bilingual, outline generation and export/import journeys now run. See `harness/reviews/localization-agent-exports.md`. The verifier runs real commands and retains pending requirement IDs. Catalog, motion, the autonomy audit and clean release remain open.
+
 Do not stop at scaffold. Each gate consists of small vertical slices, with explicit requirement IDs from `spec/requirements.json`, assertions, actual executed commands, evidence, review and checkpoint. Read domain specs only as needed. Use `prompts/SLICE.md` and `prompts/REVIEW.md`. Update this living plan with actual progress, discovery, decisions and outcomes; preserve required scope. A gate is verified only when requirements assigned to it have fresh passing evidence, no unresolved mandatory blocker. Later integration rechecks earlier gates. Independent gates may advance while a real blocker remains, but do not mark blocked gates complete. No change to thresholds without explicit evidence/ADR; no quiet downgrade.
 
 | Gate | Sequence and deliverables | Exit verification |

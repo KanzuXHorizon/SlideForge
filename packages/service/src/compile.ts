@@ -1,4 +1,5 @@
-import type { Slide } from '@slideforge/contracts';
+import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { formatValue } from '@slideforge/i18n';
 import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
 import { compileGroups } from './groups.js';
@@ -7,7 +8,7 @@ const ink = '#192c48';
 const muted = '#456078';
 const accent = '#9a431b';
 
-function chart(slide: Slide, top: number): Mark[] {
+function chart(slide: Slide, top: number, locale: LocaleTag): Mark[] {
   if (!slide.rows.length) return [];
   const values = slide.rows.map(({ value }) => value);
   const min = Math.min(0, ...values);
@@ -20,8 +21,6 @@ function chart(slide: Slide, top: number): Mark[] {
     { kind: 'rect', x: 80, y: top, width: 1760, height: bottom - top + 20, radius: 18, fill: '#edf2f8' },
     { kind: 'line', x1: baseline, y1: top + 32, x2: baseline, y2: bottom, stroke: '#637489' },
   ];
-  const number = new Intl.NumberFormat('en', { maximumSignificantDigits: 5 });
-  const scientific = new Intl.NumberFormat('en', { notation: 'scientific', maximumSignificantDigits: 5 });
   slide.rows.forEach(({ label, value }, index) => {
     const y = top + 40 + index * height;
     const end = scale(value);
@@ -35,23 +34,29 @@ function chart(slide: Slide, top: number): Mark[] {
     }
     marks.push(
       { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: ink },
-      { kind: 'text', ...positionText((Math.abs(value) < 0.001 && value !== 0 ? scientific : number).format(value), 1808, textBaseline, 26, 400, 'end'), fill: ink },
+      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), fill: ink },
     );
   });
   return marks.map((mark) => ({ ...mark, targetId: 'chart' }));
 }
 
-export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide)): Scene {
+export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide), locale: LocaleTag = 'en-US'): Scene {
   const { title, body, chartTop, tone, groups } = plan;
   const cover = tone === 'navy';
   const marks: Mark[] = [];
+  for (const { id, geometry, fill, shape } of slide.shapes ?? []) {
+    const targetId = 'shape:' + id;
+    marks.push(shape === 'ellipse'
+      ? { kind: 'ellipse', ...geometry, fill, targetId }
+      : { kind: 'rect', ...geometry, radius: shape === 'rounded' ? 18 : 0, fill, targetId });
+  }
   if (title.length || body.length || slide.rows.length) {
     marks.push({ kind: 'rect', x: 80, y: cover ? 276 : 80, width: cover ? 148 : 104, height: 8, radius: 4, fill: cover ? '#e79b6b' : accent });
   }
   for (const line of title) marks.push({ ...line, kind: 'text', fill: cover ? '#ffffff' : ink, targetId: 'title' });
   for (const line of body) marks.push({ ...line, kind: 'text', fill: cover ? '#d9e4f1' : muted, targetId: 'body' });
   marks.push(...compileGroups(groups));
-  marks.push(...chart(slide, chartTop));
+  marks.push(...chart(slide, chartTop, locale));
   const images = slide.reference?.images?.slice(0, 4) ?? [];
   const artworkTop = slide.rows.length
     ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)

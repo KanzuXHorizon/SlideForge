@@ -1,13 +1,13 @@
 import { StudioError } from '@slideforge/contracts';
-import type { Deck, Slide, SlideCommand } from '@slideforge/contracts';
+import type { Deck, LocaleTag, Slide, SlideCommand } from '@slideforge/contracts';
 import { addSlide, duplicateSlide, reorderSlides } from './slides.js';
 
 export function blankSlide(id: string): Slide {
   return { id, title: '', body: '', rows: [] };
 }
 
-export function newDeck(id: string, slideId: string, title: string): Deck {
-  return { version: 1, id, revision: 1, title, slides: [blankSlide(slideId)] };
+export function newDeck(id: string, slideId: string, title: string, locale?: LocaleTag): Deck {
+  return { version: 1, id, revision: 1, title, slides: [blankSlide(slideId)], ...(locale ? { sourceLocale: locale } : {}) };
 }
 
 export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Deck {
@@ -63,6 +63,38 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
         break;
       case 'updateSmartItems':
         slide.items = command.items;
+        break;
+      case 'insertElement':
+        if ((slide.shapes?.length ?? 0) >= 100 || slide.shapes?.some(({ id }) => id === command.element.id)) {
+          throw new StudioError('conflict', 'The shape identity is in use or the slide is full.');
+        }
+        slide.shapes = [...(slide.shapes ?? []), command.element];
+        break;
+      case 'updateTransform': {
+        const shape = slide.shapes?.find(({ id }) => id === command.elementId);
+        if (!shape) throw new StudioError('missing', 'Shape not found.');
+        shape.geometry = command.geometry;
+        break;
+      }
+      case 'updateStyle': {
+        const shape = slide.shapes?.find(({ id }) => id === command.elementId);
+        if (!shape) throw new StudioError('missing', 'Shape not found.');
+        shape.fill = command.fill;
+        break;
+      }
+      case 'removeElement': {
+        if (!slide.shapes?.some(({ id }) => id === command.elementId)) throw new StudioError('missing', 'Shape not found.');
+        const tracks = slide.motion?.tracks;
+        const removed = tracks?.filter(({ targetId }) => targetId === 'shape:' + command.elementId) ?? [];
+        if (tracks?.some(({ dependsOn }) => removed.some(({ id }) => id === dependsOn))) {
+          throw new StudioError('conflict', 'Remove dependent motion tracks before deleting this shape.');
+        }
+        slide.shapes = slide.shapes.filter(({ id }) => id !== command.elementId);
+        if (slide.motion) slide.motion.tracks = slide.motion.tracks.filter(({ targetId }) => targetId !== 'shape:' + command.elementId);
+        break;
+      }
+      case 'reviewTranslation':
+        slide.translations = { ...slide.translations, [command.locale]: command.translation };
         break;
     }
   }

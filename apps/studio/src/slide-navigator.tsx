@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import type { Deck, Slide, SlideCommand } from '@slideforge/contracts';
 import { svgUrl } from './client';
+import { useLocale } from './locale';
 
 export type NavigationMode = 'rail' | 'outline' | 'grid';
-const displayModes: Array<{ id: NavigationMode; label: string }> = [
+const displayModes: Array<{ id: NavigationMode; label: 'Rail' | 'Outline' | 'Grid' }> = [
   { id: 'rail', label: 'Rail' }, { id: 'outline', label: 'Outline' }, { id: 'grid', label: 'Grid' },
 ];
 
@@ -18,6 +19,7 @@ export function SlideNavigator({ deck, active, selected, disabled, mode, setMode
   select: (id: string) => void;
   submit: (commands: SlideCommand[]) => Promise<boolean>;
 }) {
+  const { t } = useLocale();
   const viewport = useRef<HTMLDivElement>(null);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 600 });
   const [scrollTop, setScrollTop] = useState(0);
@@ -129,48 +131,48 @@ export function SlideNavigator({ deck, active, selected, disabled, mode, setMode
     reveal(index);
   }
 
-  return <nav className="rail" aria-label="Slides">
+  return <nav className="rail" aria-label={t("Slides")}>
     <div className="nav-options">
-      <div className="nav-modes" role="group" aria-label="Slide navigation view">
-        {displayModes.map(({ id, label }) => <button key={id} className="nav-mode" type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>)}
+      <div className="nav-modes" role="group" aria-label={t("Slide navigation view")}>
+        {displayModes.map(({ id, label }) => <button key={id} className="nav-mode" type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>{t(label)}</button>)}
       </div>
-      <button className="secondary nav-add" type="button" disabled={disabled || deck.slides.length >= 200} onClick={() => { void insert(false); }}>New slide</button>
-      <label className="sr-only" htmlFor="slide-search">Search slides</label>
-      <input id="slide-search" placeholder="Search slides" value={query} onChange={(event) => {
+      <button className="secondary nav-add" type="button" disabled={disabled || deck.slides.length >= 200} onClick={() => { void insert(false); }}>{t("New slide")}</button>
+      <label className="sr-only" htmlFor="slide-search">{t("Search slides")}</label>
+      <input id="slide-search" placeholder={t("Search slides")} value={query} onChange={(event) => {
         setQuery(event.target.value);
         if (viewport.current) viewport.current.scrollTop = 0;
       }} />
       <form className="jump-form" onSubmit={jumpTo}>
-        <label className="sr-only" htmlFor="jump-number">Slide number</label>
-        <input id="jump-number" placeholder="Slide #" min={1} max={active.length} required type="number" value={jump} onChange={(event) => setJump(event.target.value)} />
-        <button className="secondary" disabled={disabled}>Go</button>
+        <label className="sr-only" htmlFor="jump-number">{t("Slide number")}</label>
+        <input id="jump-number" placeholder={t("Slide #")} min={1} max={active.length} required type="number" value={jump} onChange={(event) => setJump(event.target.value)} />
+        <button className="secondary" disabled={disabled}>{t("Go")}</button>
       </form>
       <details className="slide-actions">
-        <summary>Slide actions</summary>
-        {selection.size > 0 && <p>{checked.length} selected</p>}
-        <button type="button" disabled={disabled || deck.slides.length >= 200} onClick={() => { void insert(true); }}>Duplicate slide</button>
-        <button type="button" disabled={disabled || selectedIndex < 1} onClick={() => move(-1)}>Move earlier</button>
-        <button type="button" disabled={disabled || selectedIndex >= active.length - 1} onClick={() => move(1)}>Move later</button>
+        <summary>{t("Slide actions")}</summary>
+        {selection.size > 0 && <p>{t('{count} selected', { count: checked.length })}</p>}
+        <button type="button" disabled={disabled || deck.slides.length >= 200} onClick={() => { void insert(true); }}>{t("Duplicate slide")}</button>
+        <button type="button" disabled={disabled || selectedIndex < 1} onClick={() => move(-1)}>{t("Move earlier")}</button>
+        <button type="button" disabled={disabled || selectedIndex >= active.length - 1} onClick={() => move(1)}>{t("Move later")}</button>
         <button type="button" disabled={disabled || checked.length > 40} onClick={() => {
           void submit(checked.map(({ id }) => ({ operation: 'setSlideHidden', slideId: id, hidden: !checked.every((slide) => slide.hidden) })));
-        }}>{checked.length && checked.every((slide) => slide.hidden) ? 'Show in presentation' : 'Hide in presentation'}</button>
+        }}>{t(checked.length && checked.every((slide) => slide.hidden) ? 'Show in presentation' : 'Hide in presentation')}</button>
         <button type="button" disabled={disabled || checked.length >= active.length || checked.length > 40} onClick={() => {
           void submit(checked.map(({ id }) => ({ operation: 'trashSlide', slideId: id }))).then((saved) => {
             if (saved) setSelection(new Set());
           });
-        }}>Move to trash</button>
-        <button type="button" onClick={() => setShowTrash((value) => !value)} aria-expanded={showTrash}>Slide trash</button>
+        }}>{t("Move to trash")}</button>
+        <button type="button" onClick={() => setShowTrash((value) => !value)} aria-expanded={showTrash}>{t("Slide trash")}</button>
         {showTrash && <ul>
           {deck.slides.filter(({ trashed }) => trashed).map((slide) => <li key={slide.id}>
-            <span>{slide.title || 'Blank slide'}</span> <button type="button" disabled={disabled}
-              onClick={() => { void submit([{ operation: 'restoreSlide', slideId: slide.id }]); }}>Restore slide</button>
+            <span>{slide.title || t('Blank slide')}</span> <button type="button" disabled={disabled}
+              onClick={() => { void submit([{ operation: 'restoreSlide', slideId: slide.id }]); }}>{t("Restore slide")}</button>
           </li>)}
-          {!deck.slides.some(({ trashed }) => trashed) && <li>Trash is empty.</li>}
+          {!deck.slides.some(({ trashed }) => trashed) && <li>{t("Trash is empty.")}</li>}
         </ul>}
       </details>
     </div>
     <div className="slide-viewport" ref={viewport} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>
-      {found.length === 0 && <p className="muted">No matching slides.</p>}
+      {found.length === 0 && <p className="muted">{t("No matching slides.")}</p>}
       <div className="slide-rows" style={{
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowHeight,
         paddingTop: start * rowHeight, paddingBottom: (rows - end) * rowHeight,
@@ -180,7 +182,7 @@ export function SlideNavigator({ deck, active, selected, disabled, mode, setMode
           aria-current={slide.id === selected ? 'true' : undefined} data-selected={selection.has(slide.id) || undefined}
           onClick={(event) => click(event, slide.id)}>
           {mode !== 'outline' && <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}`} alt="" loading="lazy" />}
-          <span>{number}. {slide.title || 'Blank slide'}{slide.hidden && ' (hidden)'}</span>
+          <span>{number}. {slide.title || t('Blank slide')}{slide.hidden && ` (${t('hidden')})`}</span>
         </button>)}
       </div>
     </div>

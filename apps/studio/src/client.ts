@@ -1,4 +1,5 @@
-import type { AudienceSnapshot, Command, Deck, DeckSummary, HistoryState, PresentationAction, PresenterSnapshot, TemplateListing } from '@slideforge/contracts';
+import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, PresentationAction, PresenterSnapshot, TemplateListing, TranslationStatus } from '@slideforge/contracts';
+import type { ExportRequest, LocalExport } from '@slideforge/contracts';
 
 export function deckUrl(id: string) { return `/deck/${id}`; }
 export function svgUrl(deck: string, slide: string) { return `/api/decks/${deck}/slides/${slide}/svg`; }
@@ -19,7 +20,14 @@ export function listDecks() { return request<DeckSummary[]>('/api/decks'); }
 export function listTemplates() { return request<TemplateListing[]>('/api/templates'); }
 export function getDeck(id: string) { return request<Deck>(`/api/decks/${id}`); }
 export function getHistory(id: string) { return request<HistoryState>(`/api/decks/${id}/history`); }
+export function getTranslation(deck: string, slide: string) {
+  return request<TranslationStatus>(`/api/decks/${deck}/slides/${slide}/translation`);
+}
 export function getPresentation(id: string) { return request<string[]>(`/api/present/${id}`); }
+export function generateOutline(outline: GenerationRequest) { return request<GenerationResult>('/api/generate', outline); }
+export function requestExport(options: ExportRequest) {
+  return request<Omit<LocalExport, 'bytes'> & { base64: string }>('/api/export', options);
+}
 
 export function startSession(input: { deckId: string; expectedRevision: number; slideId?: string }) {
   return request<PresenterSnapshot>('/api/presentation-sessions', input);

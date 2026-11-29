@@ -14,7 +14,7 @@ async function main(args: string[]) {
     } finally {
       studio.close();
     }
-  } else if ((operation === 'import-native' || operation === 'import-raw') && database && argument && output === undefined) {
+  } else if ((operation === 'import-native' || operation === 'import-raw' || operation === 'import-pptx') && database && argument && output === undefined) {
     const bytes = await readLocalArchive(argument, maxArchiveBytes);
     const studio = new Studio(database);
     try {
@@ -22,7 +22,7 @@ async function main(args: string[]) {
         await studio.importNative(bytes);
         console.log('Portable presentation imported.');
       } else {
-        const { report } = await studio.importRaw(bytes);
+        const { report } = operation === 'import-pptx' ? await studio.importPptx(bytes) : await studio.importRaw(bytes);
         console.log(JSON.stringify(report, null, 2));
       }
     } finally {
@@ -33,6 +33,7 @@ async function main(args: string[]) {
     console.error('       pnpm local-data export-native <source.sqlite> <deck-id> <new-file.slideforge>');
     console.error('       pnpm local-data import-native <database.sqlite> <file.slideforge>');
     console.error('       pnpm local-data import-raw <database.sqlite> <local-reference.zip>');
+    console.error('       pnpm local-data import-pptx <database.sqlite> <local-presentation.pptx>');
     process.exitCode = 2;
   }
 }

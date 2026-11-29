@@ -10,6 +10,7 @@
     "src"
   ],
   "references": [
+    { "path": "../scene" },
     {
       "path": "../contracts"
     }
