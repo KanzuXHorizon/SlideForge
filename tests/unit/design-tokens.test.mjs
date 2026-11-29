@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  embeddedTypography,
+  fontStackCss,
+  measureText,
   resolveSlideTheme,
   slideThemeList,
   typographyRoles,
   uiTokens,
   wcagContrastRatio,
+  wrapMeasuredText,
 } from '../../packages/design-tokens/dist/index.js';
 
 test('six distinct slide theme families satisfy WCAG AA contrast and compositional differentiation', () => {
@@ -21,6 +25,8 @@ test('six distinct slide theme families satisfy WCAG AA contrast and composition
   assert.deepEqual(slideThemeList.map((t) => t.id), expectedIds);
   assert.equal(new Set(slideThemeList.map((t) => t.headerStyle)).size, 6);
   assert.ok(new Set(slideThemeList.map((t) => t.radius)).size >= 5);
+  assert.ok(new Set(slideThemeList.map((t) => t.displayFont)).size >= 2);
+  assert.ok(new Set(slideThemeList.map((t) => t.plotStyle)).size === 2);
 
   for (const theme of slideThemeList) {
     assert.ok(wcagContrastRatio(theme.ink, theme.background) >= 4.5, `${theme.id} ink/bg`);
@@ -29,10 +35,37 @@ test('six distinct slide theme families satisfy WCAG AA contrast and composition
     assert.ok(wcagContrastRatio(theme.muted, theme.surface) >= 4.5, `${theme.id} muted/surface`);
     assert.ok(wcagContrastRatio(theme.onAccent, theme.accent) >= 4.5, `${theme.id} onAccent/accent`);
     assert.ok(wcagContrastRatio(theme.coverInk, theme.coverBg) >= 7.0, `${theme.id} coverInk/coverBg`);
+    assert.ok(wcagContrastRatio(theme.warning, theme.background) >= 4.5, `${theme.id} warning/bg`);
+    assert.ok(wcagContrastRatio(theme.info, theme.background) >= 4.5, `${theme.id} info/bg`);
     assert.equal(theme.series.length, 6);
+    assert.equal(theme.sequentialPalette.length, 5);
+    assert.equal(theme.divergingPalette.length, 5);
   }
   assert.equal(resolveSlideTheme({ id: 'academic-paper' }).id, 'academic-professional');
   assert.equal(resolveSlideTheme({ id: 'dark-professional' }).isDark, true);
+  assert.equal(resolveSlideTheme({ id: 'editorial-premium' }).displayFont, 'serif');
+  assert.equal(resolveSlideTheme({ id: 'editorial-premium' }).plotStyle, 'open');
+  assert.equal(resolveSlideTheme({ id: 'modern-technology' }).plotStyle, 'framed');
+});
+
+test('multi-font measurement supports Vietnamese diacritics across sans, serif, and mono', () => {
+  const sample = 'Tổng quan kiến trúc trình chiếu tiếng Việt 123';
+  const sans = measureText(sample, 32, 700, 'sans');
+  const serif = measureText(sample, 32, 700, 'serif');
+  const mono = measureText(sample, 32, 700, 'mono');
+
+  assert.equal(sans.missing, false);
+  assert.equal(serif.missing, false);
+  assert.equal(mono.missing, false);
+  assert.notEqual(Math.round(sans.width), Math.round(serif.width));
+  assert.ok(mono.width > sans.width * 0.9);
+  assert.ok(wrapMeasuredText(sample, 420, 32, 700, 'serif').length >= 2);
+
+  const serifCss = embeddedTypography(new Set([700]), new Set(['serif']));
+  assert.match(serifCss, /SlideForge Lora/);
+  assert.doesNotMatch(serifCss, /SlideForge Inter/);
+  assert.match(fontStackCss('serif'), /SlideForge Lora/);
+  assert.match(fontStackCss('mono'), /SlideForge Mono/);
 });
 
 test('UI light/dark tokens remain separate and meet WCAG AA contrast, and all 14 typography roles exist', () => {
@@ -47,4 +80,5 @@ test('UI light/dark tokens remain separate and meet WCAG AA contrast, and all 14
     assert.ok(typographyRoles[r], `Missing typography role ${r}`);
     assert.ok(typographyRoles[r].size >= typographyRoles[r].minSize);
   }
+  assert.equal(typographyRoles.code.family, 'mono');
 });

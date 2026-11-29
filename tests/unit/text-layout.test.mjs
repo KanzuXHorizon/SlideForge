@@ -5,6 +5,7 @@ import { planSlide } from '../../packages/layout/dist/index.js';
 import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
 import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDesign } from '../../packages/quality/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
+import { renderSvg } from '../../packages/renderer/dist/index.js';
 
 test('font metrics distinguish wide glyphs and Vietnamese combining marks', () => {
   assert.ok(measureText('WWWW', 56, 700).width > measureText('iiii', 56, 700).width);
@@ -428,4 +429,30 @@ test('title covers retain all supporting text and fit artwork beside the headlin
   const balanced = planSlide({ ...slide, title: 'Hệ thống trình bày song ngữ chuẩn mực' }).title;
   assert.equal(balanced.length, 2);
   assert.ok(Math.min(...balanced.map(({ bounds }) => bounds.width)) >= 0.45 * Math.max(...balanced.map(({ bounds }) => bounds.width)));
+});
+
+test('themes differentiate typography, header chrome, and SVG font embedding cleanly across EN and VI', () => {
+  const slide = {
+    title: 'Đánh giá kiến trúc đa chủ đề trong nghiên cứu',
+    body: 'So sánh phông chữ có chân và không chân cùng khối mã nguồn.',
+    template: { id: 'code' },
+    rows: [],
+    visualData: { codeBlock: { language: 'ts', code: 'const metric = 42;\nreturn metric;', highlightLines: [1] } },
+  };
+  const themes = ['academic-professional', 'editorial-premium', 'modern-technology', 'scientific-research', 'minimal-swiss', 'dark-professional'];
+  const headerSignatures = new Set();
+  for (const id of themes) {
+    const scene = compileSlide(slide, undefined, 'vi-VN', { id });
+    assert.deepEqual(inspectSceneQuality(scene), [], `${id} quality`);
+    const svg = renderSvg(scene);
+    assert.match(svg, /SlideForge Mono/, `${id} embeds mono font for code block`);
+    if (id === 'editorial-premium' || id === 'academic-professional') {
+      assert.match(svg, /SlideForge Lora/, `${id} embeds serif display font`);
+    } else {
+      assert.doesNotMatch(svg, /SlideForge Lora/, `${id} omits unused serif font`);
+    }
+    const headerRects = scene.marks.filter((m) => m.kind === 'rect' && !m.targetId).map((m) => `${m.x},${m.y},${m.width},${m.height},${m.radius}`);
+    headerSignatures.add(headerRects.join('|'));
+  }
+  assert.equal(headerSignatures.size, 6, 'all six themes emit distinct header chrome geometry');
 });

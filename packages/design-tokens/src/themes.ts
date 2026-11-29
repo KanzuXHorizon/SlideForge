@@ -1,3 +1,5 @@
+import type { FontFamily } from './index.js';
+
 export type SlideThemeId =
   | 'academic-professional'
   | 'editorial-premium'
@@ -21,6 +23,10 @@ export type SlideThemeSpec = {
   name: string;
   description: string;
   isDark: boolean;
+  displayFont: FontFamily;
+  bodyFont: FontFamily;
+  monoFont: FontFamily;
+  plotStyle: 'open' | 'framed';
   background: string;
   surface: string;
   surfaceAlt: string;
@@ -33,6 +39,8 @@ export type SlideThemeSpec = {
   onAccent: string;
   positive: string;
   negative: string;
+  warning: string;
+  info: string;
   coverBg: string;
   coverInk: string;
   coverMuted: string;
@@ -41,6 +49,8 @@ export type SlideThemeSpec = {
   surfaceStyle: SlideSurfaceStyle;
   radius: number;
   series: readonly [string, string, string, string, string, string];
+  sequentialPalette: readonly [string, string, string, string, string];
+  divergingPalette: readonly [string, string, string, string, string];
 };
 
 export const uiTokens = {
@@ -74,8 +84,12 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
   'academic-professional': {
     id: 'academic-professional',
     name: 'Academic Professional',
-    description: 'Structured scholarly paper canvas with measured navy ink and terracotta accent.',
+    description: 'Scholarly serif headings on warm paper with structured navy ink and terracotta accent.',
     isDark: false,
+    displayFont: 'serif',
+    bodyFont: 'sans',
+    monoFont: 'mono',
+    plotStyle: 'framed',
     background: '#F8F9FA',
     surface: '#EEF2F6',
     surfaceAlt: '#E2E8F0',
@@ -88,6 +102,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     onAccent: '#FFFFFF',
     positive: '#166534',
     negative: '#A83C08',
+    warning: '#92400E',
+    info: '#155B98',
     coverBg: '#192C48',
     coverInk: '#FFFFFF',
     coverMuted: '#D9E4F1',
@@ -96,12 +112,18 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     surfaceStyle: 'bordered',
     radius: 12,
     series: ['#A83C08', '#155B98', '#166534', '#6D28D9', '#0F766E', '#9F1239'],
+    sequentialPalette: ['#E2E8F0', '#93C5FD', '#3B82F6', '#155B98', '#0B2545'],
+    divergingPalette: ['#A83C08', '#F29F67', '#E2E8F0', '#60A5FA', '#155B98'],
   },
   'editorial-premium': {
     id: 'editorial-premium',
     name: 'Editorial Premium',
-    description: 'Warm ivory editorial spread with hairline rules and unboxed whitespace.',
+    description: 'Warm ivory editorial spread with expressive serif display, hairline rules, and open unboxed plots.',
     isDark: false,
+    displayFont: 'serif',
+    bodyFont: 'sans',
+    monoFont: 'mono',
+    plotStyle: 'open',
     background: '#FAF7F2',
     surface: '#F2ECE1',
     surfaceAlt: '#E8DFD0',
@@ -114,6 +136,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     onAccent: '#FFFFFF',
     positive: '#3F6212',
     negative: '#9A3412',
+    warning: '#854D0E',
+    info: '#1E3A5F',
     coverBg: '#292524',
     coverInk: '#FAF7F2',
     coverMuted: '#D6D3D1',
@@ -122,12 +146,18 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     surfaceStyle: 'open',
     radius: 6,
     series: ['#9A3412', '#1E3A5F', '#3F6212', '#7C2D12', '#475569', '#831843'],
+    sequentialPalette: ['#E8DFD0', '#FDBA74', '#EA580C', '#9A3412', '#431407'],
+    divergingPalette: ['#9A3412', '#FDBA74', '#E8DFD0', '#93C5FD', '#1E3A5F'],
   },
   'modern-technology': {
     id: 'modern-technology',
     name: 'Modern Technology',
-    description: 'Crisp high-contrast slate surfaces with cobalt pill headers and soft rounded geometry.',
+    description: 'Crisp high-contrast slate surfaces with cobalt pill headers, soft rounded geometry, and technical mono accents.',
     isDark: false,
+    displayFont: 'sans',
+    bodyFont: 'sans',
+    monoFont: 'mono',
+    plotStyle: 'framed',
     background: '#F8FAFC',
     surface: '#EFF6FF',
     surfaceAlt: '#DBEAFE',
@@ -140,6 +170,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     onAccent: '#FFFFFF',
     positive: '#0F766E',
     negative: '#BE123C',
+    warning: '#92400E',
+    info: '#0369A1',
     coverBg: '#0F172A',
     coverInk: '#F8FAFC',
     coverMuted: '#CBD5E1',
@@ -148,12 +180,18 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     surfaceStyle: 'elevated',
     radius: 16,
     series: ['#1D4ED8', '#0369A1', '#0F766E', '#6D28D9', '#B45309', '#BE123C'],
+    sequentialPalette: ['#DBEAFE', '#93C5FD', '#3B82F6', '#1D4ED8', '#1E3A8A'],
+    divergingPalette: ['#BE123C', '#FDA4AF', '#E2E8F0', '#7DD3FC', '#1D4ED8'],
   },
   'scientific-research': {
     id: 'scientific-research',
     name: 'Scientific Research',
-    description: 'Clinical white precision grid with teal anchors and publication-grade data density.',
+    description: 'Clinical white open canvas with teal rules and publication-grade tabular data density.',
     isDark: false,
+    displayFont: 'sans',
+    bodyFont: 'sans',
+    monoFont: 'mono',
+    plotStyle: 'open',
     background: '#FFFFFF',
     surface: '#F1F5F9',
     surfaceAlt: '#E2E8F0',
@@ -166,6 +204,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     onAccent: '#FFFFFF',
     positive: '#0F766E',
     negative: '#BE123C',
+    warning: '#92400E',
+    info: '#1D4ED8',
     coverBg: '#134E4A',
     coverInk: '#FFFFFF',
     coverMuted: '#CCFBF1',
@@ -174,12 +214,18 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     surfaceStyle: 'open',
     radius: 4,
     series: ['#0F766E', '#1D4ED8', '#B45309', '#6D28D9', '#334155', '#BE123C'],
+    sequentialPalette: ['#CCFBF1', '#5EEAD4', '#14B8A6', '#0F766E', '#134E4A'],
+    divergingPalette: ['#BE123C', '#FDA4AF', '#F1F5F9', '#5EEAD4', '#0F766E'],
   },
   'minimal-swiss': {
     id: 'minimal-swiss',
     name: 'Minimal Swiss',
-    description: 'Zero-radius modernist grid with stark ink borders, uppercase index tags, and vermilion accent.',
+    description: 'Zero-radius modernist grid with stark ink borders, mono index tags, and vermilion accent.',
     isDark: false,
+    displayFont: 'sans',
+    bodyFont: 'sans',
+    monoFont: 'mono',
+    plotStyle: 'open',
     background: '#F5F5F4',
     surface: '#E7E5E4',
     surfaceAlt: '#D6D3D1',
@@ -192,6 +238,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     onAccent: '#FFFFFF',
     positive: '#166534',
     negative: '#B91C1C',
+    warning: '#92400E',
+    info: '#1D4ED8',
     coverBg: '#0A0A0A',
     coverInk: '#F5F5F4',
     coverMuted: '#D6D3D1',
@@ -200,12 +248,18 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     surfaceStyle: 'swiss-sharp',
     radius: 0,
     series: ['#B91C1C', '#171717', '#1D4ED8', '#525252', '#0F766E', '#A16207'],
+    sequentialPalette: ['#E7E5E4', '#A8A29E', '#57534E', '#292524', '#0A0A0A'],
+    divergingPalette: ['#B91C1C', '#FCA5A5', '#E7E5E4', '#93C5FD', '#1D4ED8'],
   },
   'dark-professional': {
     id: 'dark-professional',
     name: 'Dark Professional',
-    description: 'Obsidian presentation stage with luminous amber/cyan data series for projection halls.',
+    description: 'Obsidian projection stage with luminous amber/cyan data series for projection halls.',
     isDark: true,
+    displayFont: 'sans',
+    bodyFont: 'sans',
+    monoFont: 'mono',
+    plotStyle: 'framed',
     background: '#0B1220',
     surface: '#141F33',
     surfaceAlt: '#1E293B',
@@ -218,6 +272,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     onAccent: '#0B1220',
     positive: '#34D399',
     negative: '#FB7185',
+    warning: '#FBBF24',
+    info: '#60A5FA',
     coverBg: '#060B14',
     coverInk: '#F8FAFC',
     coverMuted: '#CBD5E1',
@@ -226,6 +282,8 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     surfaceStyle: 'elevated',
     radius: 14,
     series: ['#38BDF8', '#F59E0B', '#34D399', '#A78BFA', '#FB7185', '#FBBF24'],
+    sequentialPalette: ['#1E293B', '#0284C7', '#0EA5E9', '#38BDF8', '#BAE6FD'],
+    divergingPalette: ['#FB7185', '#FDA4AF', '#334155', '#38BDF8', '#7DD3FC'],
   },
 };
 

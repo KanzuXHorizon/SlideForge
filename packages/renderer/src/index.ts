@@ -1,6 +1,6 @@
 import { targetBounds } from '@slideforge/scene';
 import type { Mark, Rect, Scene } from '@slideforge/scene';
-import { embeddedTypography } from '@slideforge/design-tokens';
+import { embeddedTypography, fontStackCss, type FontFamily } from '@slideforge/design-tokens';
 import { matrixFor } from '@slideforge/motion';
 import type { TargetValues } from '@slideforge/motion';
 
@@ -10,10 +10,11 @@ function escape(value: string): string {
 
 type ImageResolver = (sha256: string) => { mime: string; base64: string } | undefined;
 
-function styleAttrs(mark: { stroke?: string; strokeWidth?: number; opacity?: number }) {
+function styleAttrs(mark: { stroke?: string; strokeWidth?: number; strokeDasharray?: string; opacity?: number }) {
   const stroke = mark.stroke ? ` stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"` : '';
+  const dash = mark.strokeDasharray ? ` stroke-dasharray="${escape(mark.strokeDasharray)}"` : '';
   const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
-  return stroke + opacity;
+  return stroke + dash + opacity;
 }
 
 function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined, index: number): string {
@@ -29,13 +30,20 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
       return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${mark.radius ?? 0}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
     }
     case 'line': {
-      const stroke = motion?.strokeProgress === undefined ? '' : ` pathLength="1" stroke-dasharray="${motion.strokeProgress} 1"`;
+      const stroke = motion?.strokeProgress !== undefined
+        ? ` pathLength="1" stroke-dasharray="${motion.strokeProgress} 1"`
+        : mark.strokeDasharray
+          ? ` stroke-dasharray="${escape(mark.strokeDasharray)}"`
+          : '';
       const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
       return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}" stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"${stroke}${opacity}/>`;
     }
     case 'text': {
       const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
-      return `<text x="${mark.x}" y="${mark.y}" font-size="${mark.size}" font-weight="${mark.weight ?? 400}" text-anchor="${mark.align ?? 'start'}" fill="${escape(mark.fill)}"${opacity}>${escape(mark.text)}</text>`;
+      const family = mark.fontFamily && mark.fontFamily !== 'sans' ? ` font-family="${escape(fontStackCss(mark.fontFamily))}"` : '';
+      const tracking = mark.letterSpacing ? ` letter-spacing="${mark.letterSpacing}em"` : '';
+      const tabular = mark.tabularNums ? ` font-variant-numeric="tabular-nums"` : '';
+      return `<text x="${mark.x}" y="${mark.y}" font-size="${mark.size}" font-weight="${mark.weight ?? 400}" text-anchor="${mark.align ?? 'start'}" fill="${escape(mark.fill)}"${family}${tracking}${tabular}${opacity}>${escape(mark.text)}</text>`;
     }
     case 'polygon':
       return `<polygon points="${mark.points.map((point) => point.join(',')).join(' ')}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
@@ -69,8 +77,10 @@ function transformed(content: string, bounds: Rect, motion: TargetValues, index:
 
 export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => undefined, frame?: ReadonlyMap<string, TargetValues>): string {
   const { width, height, background, title, marks } = scene;
-  const weights = new Set(marks.flatMap((mark) => mark.kind === 'text' ? [mark.weight ?? 400] : []));
-  const fonts = weights.size ? `<style>${embeddedTypography(weights)}</style>` : '';
+  const textMarks = marks.filter((mark): mark is Extract<Mark, { kind: 'text' }> => mark.kind === 'text');
+  const weights = new Set(textMarks.map((mark) => mark.weight ?? 400));
+  const families = new Set<FontFamily>(textMarks.map((mark) => mark.fontFamily ?? 'sans'));
+  const fonts = weights.size ? `<style>${embeddedTypography(weights, families)}</style>` : '';
   const targets = frame?.size ? targetBounds(scene) : undefined;
   const content = marks.map((mark, index) => {
     const motion = mark.targetId ? frame?.get(mark.targetId) : undefined;

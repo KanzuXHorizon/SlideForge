@@ -279,8 +279,7 @@ export class Studio {
   }
 
   inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme']) {
-    const plan = planSlide(slide);
-    const scene = compileSlide(slide, plan, locale, deckTheme);
+    const scene = compileSlide(slide, undefined, locale, deckTheme);
     return validateSlideQuality(slide, scene);
   }
 

@@ -1,4 +1,4 @@
-import type { FontWeight } from './index.js';
+import type { FontFamily, FontWeight } from './index.js';
 
 export type TypographyRole =
   | 'display'
@@ -22,6 +22,7 @@ export type TypographyToken = {
   weight: FontWeight;
   trackingEm: number;
   minSize: number;
+  family?: FontFamily;
   uppercase?: boolean;
   tabular?: boolean;
 };
@@ -39,6 +40,6 @@ export const typographyRoles: Record<TypographyRole, TypographyToken> = {
   citation: { size: 20, lineHeight: 28, weight: 400, trackingEm: 0, minSize: 18 },
   footer: { size: 20, lineHeight: 26, weight: 600, trackingEm: 0.02, minSize: 18 },
   label: { size: 22, lineHeight: 28, weight: 600, trackingEm: 0, minSize: 20, tabular: true },
-  code: { size: 22, lineHeight: 34, weight: 400, trackingEm: 0, minSize: 20, tabular: true },
-  math: { size: 42, lineHeight: 54, weight: 700, trackingEm: 0, minSize: 32 },
+  code: { size: 22, lineHeight: 34, weight: 400, trackingEm: 0, minSize: 20, family: 'mono', tabular: true },
+  math: { size: 42, lineHeight: 54, weight: 700, trackingEm: 0, minSize: 32, family: 'serif' },
 };

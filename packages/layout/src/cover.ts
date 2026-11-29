@@ -1,4 +1,5 @@
 import type { Slide } from '@slideforge/contracts';
+import type { FontFamily } from '@slideforge/design-tokens';
 import { layoutText, type Line } from './text.js';
 
 function translate(lines: Line[], offset: number): Line[] {
@@ -9,18 +10,18 @@ function bottom(lines: Line[]): number {
   return Math.max(0, ...lines.map(({ bounds }) => bounds.y + bounds.height));
 }
 
-function titleLines(value: string, x: number, width: number, size: number, lineHeight: number): Line[] {
-  const original = layoutText(value, x, 0, width, size, lineHeight, 700);
+function titleLines(value: string, x: number, width: number, size: number, lineHeight: number, family: FontFamily = 'sans'): Line[] {
+  const original = layoutText(value, x, 0, width, size, lineHeight, 700, family);
   if (original.length !== 2 || /[\r\n]/u.test(value)) return original;
   const shortLineRatio = ([left, right]: Line[]) =>
     Math.min(left!.bounds.width, right!.bounds.width) / Math.max(left!.bounds.width, right!.bounds.width);
   if (shortLineRatio(original) >= 0.55) return original;
-  const candidates = [0.85, 0.75, 0.65].map((fraction) => layoutText(value, x, 0, width * fraction, size, lineHeight, 700));
+  const candidates = [0.85, 0.75, 0.65].map((fraction) => layoutText(value, x, 0, width * fraction, size, lineHeight, 700, family));
   return candidates.reduce((best, candidate) =>
     candidate.length === 2 && shortLineRatio(candidate) > shortLineRatio(best) ? candidate : best, original);
 }
 
-export function planTitleCover(slide: Slide) {
+export function planTitleCover(slide: Slide, displayFont: FontFamily = 'sans') {
   const images = slide.reference?.images?.slice(0, 4) ?? [];
   const items = slide.items ?? [];
   const x = 120;
@@ -28,7 +29,7 @@ export function planTitleCover(slide: Slide) {
   const detailWidth = images.length ? textWidth : 1680;
   const titleSize = images.length ? 68 : 76;
   const titleLineHeight = images.length ? 82 : 90;
-  const first = slide.title ? titleLines(slide.title, x, textWidth, titleSize, titleLineHeight) : [];
+  const first = slide.title ? titleLines(slide.title, x, textWidth, titleSize, titleLineHeight, displayFont) : [];
   const second = slide.body
     ? layoutText(slide.body, x, first.length ? (first.at(-1)?.y ?? 0) + 58 : 0, textWidth, 34, 46, 400)
     : [];

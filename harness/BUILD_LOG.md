@@ -112,3 +112,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Added typed `opening`, `change`, `subtotal`, and `total` waterfall stages across contracts, visuals, Studio authoring, PPTX export, and EN/VI localization.
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:text-layout` (18/18), `pnpm test:mcp` (4/4), `pnpm test:export` (2/2 + 3/3), `pnpm test:e2e` (8/8), and `node scripts/polish-audit.mjs --tag waterfall-subtotals` (168/168) all exited 0.
 - Inspected 1920×1080 EN/VI waterfall PNG renders; see `harness/reviews/design-overhaul-waterfall-subtotals.md`. Next upgrade multi-font typography and 6-theme differentiation.
+
+## Multi-font typography and 6-theme checkpoint
+
+- Added OFL-1.1 `@fontsource/lora` and `@fontsource/jetbrains-mono` with verified Vietnamese subsets, multi-font `fontkit` measurement, per-scene `@font-face` embedding, distinct 6-theme header chrome, and theme typography/plot tokens.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:visual` (20/20 + 6/6 + 3/3), `pnpm test:export` (2/2 + 3/3), `pnpm audit --prod` (0), and `node scripts/polish-audit.mjs --tag theme-typography` (168/168) all exited 0.
+- Inspected 1920×1080 EN/VI PNG renders; see `harness/reviews/design-overhaul-themes.md`. Next upgrade open vs framed chart grammar and complete VI localization in visuals.

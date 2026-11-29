@@ -52,7 +52,7 @@ function compileGaugeOrCountdown(
   }
   const cd = slide.visualData?.countdown ?? { targetLabel: kind === 'countdown' ? 'Deadline' : 'Session Timer', remaining: '05:00', timezone: 'UTC', frozen: true };
   marks.push(makeText(cd.targetLabel, slot.x + slot.width / 2, slot.y + 112, 30, { align: 'middle', weight: 700, fill: fg, backgroundFill: bg, targetId: 'widget' }));
-  marks.push(makeText(cd.remaining, slot.x + slot.width / 2, slot.y + slot.height * 0.56, 84, { align: 'middle', weight: 700, fill: fg, backgroundFill: bg, targetId: 'widget' }));
+  marks.push(makeText(cd.remaining, slot.x + slot.width / 2, slot.y + slot.height * 0.56, 84, { align: 'middle', weight: 700, fontFamily: 'mono', tabularNums: true, fill: fg, backgroundFill: bg, targetId: 'widget' }));
   marks.push(makeText(`${cd.timezone} · ${cd.frozen ? 'Static export snapshot' : 'Live'}`, slot.x + slot.width / 2, slot.y + slot.height - 48, 22, { align: 'middle', fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
   return marks;
 }
@@ -107,7 +107,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
     const eq = slide.visualData?.equation ?? { latex: 'y = \\beta_0 + \\beta_1 x + \\epsilon', caption: 'Linear regression model' };
     const marks: Mark[] = [surfaceBox(slot, theme, 'equation')];
     marks.push({ kind: 'rect', x: slot.x + 48, y: slot.y + 48, width: slot.width - 96, height: 180, radius, fill: theme.background, stroke: theme.border, strokeWidth: 2, targetId: 'equation' });
-    marks.push(makeText(formatMathDisplay(eq.latex), slot.x + slot.width / 2, slot.y + 154, 42, { align: 'middle', weight: 700, maxWidth: slot.width - 144, fill: theme.ink, backgroundFill: theme.background, targetId: 'equation' }));
+    marks.push(makeText(formatMathDisplay(eq.latex), slot.x + slot.width / 2, slot.y + 154, 42, { align: 'middle', weight: 700, fontFamily: 'serif', maxWidth: slot.width - 144, fill: theme.ink, backgroundFill: theme.background, targetId: 'equation' }));
     if (eq.caption) {
       marks.push(makeText(eq.caption, slot.x + 48, slot.y + 276, 26, { weight: 600, fill: theme.muted, maxWidth: slot.width - 96, backgroundFill: bg, targetId: 'equation' }));
     }
@@ -121,13 +121,13 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
     const lines = cb.code.split(/\r?\n/u).slice(0, 10);
     const codeBg = '#0F172A';
     const marks: Mark[] = [panelBox(slot, codeBg, radius, 'code', theme.border)];
-    marks.push(makeText(cb.language.toUpperCase(), slot.x + slot.width - 32, slot.y + 42, 20, { align: 'end', weight: 700, fill: '#94A3B8', backgroundFill: codeBg, targetId: 'code' }));
+    marks.push(makeText(cb.language.toUpperCase(), slot.x + slot.width - 32, slot.y + 42, 20, { align: 'end', weight: 700, fontFamily: 'mono', fill: '#94A3B8', backgroundFill: codeBg, targetId: 'code' }));
     lines.forEach((line, idx) => {
       const ly = slot.y + 72 + idx * 42;
       const hl = cb.highlightLines?.includes(idx + 1);
       if (hl) marks.push({ kind: 'rect', x: slot.x + 20, y: ly - 26, width: slot.width - 40, height: 38, radius: 6, fill: '#1E293B', targetId: 'code' });
-      marks.push(makeText(String(idx + 1).padStart(2, ' '), slot.x + 36, ly, 22, { fill: '#94A3B8', backgroundFill: hl ? '#1E293B' : codeBg, targetId: 'code' }));
-      marks.push(makeText(line, slot.x + 92, ly, 22, { fill: '#F8FAFC', maxWidth: slot.width - 132, backgroundFill: hl ? '#1E293B' : codeBg, targetId: 'code' }));
+      marks.push(makeText(String(idx + 1).padStart(2, ' '), slot.x + 36, ly, 22, { fontFamily: 'mono', tabularNums: true, fill: '#94A3B8', backgroundFill: hl ? '#1E293B' : codeBg, targetId: 'code' }));
+      marks.push(makeText(line, slot.x + 92, ly, 22, { fontFamily: 'mono', fill: '#F8FAFC', maxWidth: slot.width - 132, backgroundFill: hl ? '#1E293B' : codeBg, targetId: 'code' }));
     });
     return marks;
   }
@@ -195,7 +195,7 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec
     const quoteBg = theme.coverBg;
     const marks: Mark[] = [panelBox(slot, quoteBg, radius, 'quote', theme.border)];
     marks.push(makeText('“' + (slide.body || slide.title || 'Verified study quote.') + '”', slot.x + 56, slot.y + 112, 34, {
-      weight: 600, fill: theme.coverInk, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
+      weight: 600, fontFamily: theme.displayFont, fill: theme.coverInk, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
     }));
     marks.push(makeText('— ' + (slide.visualData?.sourceLabel ?? 'Attributed Source'), slot.x + 56, slot.y + slot.height - 56, 24, {
       fill: theme.coverMuted, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',

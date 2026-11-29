@@ -1,16 +1,17 @@
 import type { Slide } from '@slideforge/contracts';
+import type { FontFamily } from '@slideforge/design-tokens';
 import { describeTemplate } from '@slideforge/templates';
 import { layoutText } from './text.js';
 import { planGroups, usesGroupLayout } from './groups.js';
 import { planTitleCover } from './cover.js';
 export { positionText } from './text.js';
 
-export function planSlide(slide: Slide) {
+export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
   const template = slide.template ?? { id: 'standard' };
   const meta = describeTemplate(template.id);
   const { tone, archetype } = meta;
   if (template.id === 'title' || template.id === 'cover') {
-    const plan = planTitleCover(slide);
+    const plan = planTitleCover(slide, displayFont);
     return {
       ...plan, tone, layoutMode: 'default' as const, groups: [], chartTop: plan.detailTop,
       contentSlot: { x: plan.headerX, y: plan.detailTop, width: plan.headerWidth, height: Math.max(0, 992 - plan.detailTop) },
@@ -28,7 +29,7 @@ export function planSlide(slide: Slide) {
   const textX = splitMode === 'split-right' ? 1260 : 80;
   const textMaxW = splitMode === 'default' ? 1760 : 580;
 
-  const title = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700) : [];
+  const title = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
   const bodyTop = (title.at(-1)?.y ?? titleY - titleLineHeight) + (splitMode === 'default' ? 64 : 56);
   const body = slide.body
     ? layoutText(slide.body, textX, bodyTop, textMaxW, cover ? 34 : splitMode === 'default' ? 31 : 28, splitMode === 'default' ? 46 : 42, 400)

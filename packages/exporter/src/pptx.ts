@@ -34,10 +34,11 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
     case 'text': {
       const { bounds } = mark;
       if (!mark.text.trim()) return;
+      const fontFace = mark.fontFamily === 'serif' ? 'Lora' : mark.fontFamily === 'mono' ? 'JetBrains Mono' : 'Inter';
       page.addText(mark.text, {
         x: inch(bounds.x), y: inch(bounds.y - 4), w: inch(bounds.width + 16),
         h: inch(Math.max(bounds.height + 12, mark.size * 1.2)), margin: 0,
-        fontFace: 'Inter', fontSize: mark.size / 2, bold: (mark.weight ?? 400) >= 600,
+        fontFace, fontSize: mark.size / 2, bold: (mark.weight ?? 400) >= 600,
         color: hex(mark.fill), align: 'left', valign: 'middle',
       });
       break;

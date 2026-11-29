@@ -1,5 +1,5 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
-import { measureText, resolveSlideTheme, wcagContrastRatio, type FontWeight, type SlideThemeSpec } from '@slideforge/design-tokens';
+import { measureText, resolveSlideTheme, wcagContrastRatio, type FontFamily, type FontWeight, type SlideThemeSpec } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 
 export type { SlideThemeSpec };
@@ -55,13 +55,19 @@ export function formatMeasure(locale: LocaleTag, value: number, unit = ''): stri
   return suffix ? `${number} ${suffix}` : number;
 }
 
-export function truncateToWidth(text: string, maxWidth: number, size: number, weight: FontWeight = 400): string {
+export function truncateToWidth(
+  text: string,
+  maxWidth: number,
+  size: number,
+  weight: FontWeight = 400,
+  family: FontFamily = 'sans',
+): string {
   const normalized = text.normalize('NFC').trim();
-  if (!normalized || measureText(normalized, size, weight).width <= maxWidth) return normalized;
+  if (!normalized || measureText(normalized, size, weight, family).width <= maxWidth) return normalized;
   const chars = [...normalized];
   let out = '';
   for (const ch of chars) {
-    if (measureText(out + ch + '…', size, weight).width > maxWidth) break;
+    if (measureText(out + ch + '…', size, weight, family).width > maxWidth) break;
     out += ch;
   }
   return (out.trimEnd() || chars[0] || '') + '…';
@@ -74,6 +80,9 @@ export function makeText(
   size: number,
   options: {
     weight?: FontWeight;
+    fontFamily?: FontFamily;
+    letterSpacing?: number;
+    tabularNums?: boolean;
     fill?: string;
     backgroundFill?: string;
     align?: 'start' | 'middle' | 'end';
@@ -84,10 +93,11 @@ export function makeText(
   } = {},
 ): Extract<Mark, { kind: 'text' }> {
   const weight = options.weight ?? 400;
+  const fontFamily = options.fontFamily ?? 'sans';
   const align = options.align ?? 'start';
   const normalized = text.normalize('NFC');
-  const content = options.maxWidth ? truncateToWidth(normalized, options.maxWidth, size, weight) : normalized;
-  const measured = measureText(content || ' ', size, weight);
+  const content = options.maxWidth ? truncateToWidth(normalized, options.maxWidth, size, weight, fontFamily) : normalized;
+  const measured = measureText(content || ' ', size, weight, fontFamily);
   const left = align === 'end'
     ? x - measured.advance + measured.left
     : align === 'middle'
@@ -102,6 +112,9 @@ export function makeText(
     ...(content !== normalized.trim() && options.maxWidth ? { truncated: true } : {}),
     size,
     weight,
+    ...(fontFamily !== 'sans' ? { fontFamily } : {}),
+    ...(options.letterSpacing ? { letterSpacing: options.letterSpacing } : {}),
+    ...(options.tabularNums ? { tabularNums: true } : {}),
     align,
     fill: options.fill ?? PALETTE.ink,
     backgroundFill: options.backgroundFill ?? PALETTE.paper,
@@ -131,9 +144,10 @@ export function wrapTextLines(
   const lines: string[] = [];
   let line = '';
   const weight = options.weight ?? 400;
+  const fontFamily = options.fontFamily ?? 'sans';
   for (const word of words) {
     const candidate = line ? `${line} ${word}` : word;
-    if (measureText(candidate, size, weight).width <= maxWidth) {
+    if (measureText(candidate, size, weight, fontFamily).width <= maxWidth) {
       line = candidate;
     } else {
       if (line) lines.push(line);
