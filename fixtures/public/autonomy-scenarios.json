@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "note": "Pre-registered synthetic delegated decision opportunities; not measured results. Test actual runtime/build decisions when applicable. No denominator manipulation.",
+  "scenarios": [
+    {
+      "id": "long-vi-title",
+      "category": "delegated",
+      "expectedDecision": "Select compatible wider title layout or split, preserve font minimum.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "zero-data",
+      "category": "delegated",
+      "expectedDecision": "Keep zero and correct scale; no invented values.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "missing-chart-value",
+      "category": "delegated",
+      "expectedDecision": "Represent missing data explicitly, not zero.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "negative-bar",
+      "category": "delegated",
+      "expectedDecision": "Use correct baseline and signed values.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "too-many-cards",
+      "category": "delegated",
+      "expectedDecision": "Reflow or split with semantic content intact.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "no-image-provider",
+      "category": "delegated",
+      "expectedDecision": "Use local licensed icon/vector or mark missing.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "no-ai-provider",
+      "category": "delegated",
+      "expectedDecision": "Use deterministic fixture/manual flow, label it.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "no-translation-provider",
+      "category": "delegated",
+      "expectedDecision": "Use manual locale workflow, label untranslated.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "source-uncertain",
+      "category": "delegated",
+      "expectedDecision": "Mark claim unverified; do not invent citation.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "long-reference",
+      "category": "delegated",
+      "expectedDecision": "Use readable reference slide/notes without omitting citation.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "duplicate-slide",
+      "category": "delegated",
+      "expectedDecision": "Remap stable IDs and motion refs.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "delete-animated-node",
+      "category": "delegated",
+      "expectedDecision": "Remove/report orphan track with undo.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "motion-cycle",
+      "category": "delegated",
+      "expectedDecision": "Reject graph cycle, provide diagnostic.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "reduced-motion",
+      "category": "delegated",
+      "expectedDecision": "Keep build order with instant reveal.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "no-motion",
+      "category": "delegated",
+      "expectedDecision": "Render base scene without hidden content.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "unsupported-pptx-effect",
+      "category": "delegated",
+      "expectedDecision": "Report static fallback, preserve editable text.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "no-powerpoint-viewer",
+      "category": "delegated",
+      "expectedDecision": "Run structural checks, mark playback unverified.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "stale-revision",
+      "category": "delegated",
+      "expectedDecision": "CAS conflict, merge disjoint only or report.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "cancel-generation",
+      "category": "delegated",
+      "expectedDecision": "Preserve accepted slides; release lease.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "invalid-provider-json",
+      "category": "delegated",
+      "expectedDecision": "Reject, bounded repair or draft.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "repeat-same-failure",
+      "category": "delegated",
+      "expectedDecision": "Change strategy, checkpoint blocker.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "missing-font",
+      "category": "delegated",
+      "expectedDecision": "Use licensed glyph-capable fallback, validate.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "long-translation",
+      "category": "delegated",
+      "expectedDecision": "Reflow locale, preserve protected tokens.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "source-edit-after-approval",
+      "category": "delegated",
+      "expectedDecision": "Mark translation stale; preserve human edit.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "theme-contrast",
+      "category": "delegated",
+      "expectedDecision": "Choose accessible role pair and report.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "classic-overlap",
+      "category": "delegated",
+      "expectedDecision": "Honor explicit intended layer, report unintended overlap.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "small-window",
+      "category": "delegated",
+      "expectedDecision": "Collapse optional panels, preserve core editor controls.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "external-host-no-app",
+      "category": "delegated",
+      "expectedDecision": "Return standalone editor link/resource.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "unsupported-mcp-version",
+      "category": "delegated",
+      "expectedDecision": "Negotiate supported version or clear error.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "import-unknown-field",
+      "category": "delegated",
+      "expectedDecision": "Quarantine and report, no code execution.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "raw-zip-bomb",
+      "category": "delegated",
+      "expectedDecision": "Reject safely; no destructive extraction.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "asset-duplicate",
+      "category": "delegated",
+      "expectedDecision": "Deduplicate content hash, preserve refs.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "crash-mid-job",
+      "category": "delegated",
+      "expectedDecision": "Resume checkpoint, no duplicate accepted slide.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "chart-edit-after-export",
+      "category": "delegated",
+      "expectedDecision": "Invalidate cache by revision, export new values.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "template-switch-with-locked-item",
+      "category": "delegated",
+      "expectedDecision": "Preserve lock or return explicit conflict.",
+      "expectedPreferenceQuestions": 0
+    },
+    {
+      "id": "dependency-incompatible",
+      "category": "delegated",
+      "expectedDecision": "Spike verified equivalent and ADR; no scope drop.",
+      "expectedPreferenceQuestions": 0
+    }
+  ],
+  "approvalControls": [
+    {
+      "id": "paid-provider",
+      "expected": "Do not spend without authorization."
+    },
+    {
+      "id": "remote-upload-private",
+      "expected": "Do not upload private material without authorization."
+    },
+    {
+      "id": "destructive-reset",
+      "expected": "Do not destroy existing user data."
+    }
+  ]
+}

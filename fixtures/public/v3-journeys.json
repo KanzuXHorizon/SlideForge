@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "J8",
+      "setup": "fresh local workspace",
+      "actions": [
+        "create deck",
+        "insert text/image/icon/chart",
+        "type VI IME",
+        "undo",
+        "save and reopen"
+      ],
+      "assertions": [
+        "semantic content persisted",
+        "no overflow",
+        "no fake controls"
+      ]
+    },
+    {
+      "id": "J9",
+      "setup": "seed 200 slides with stable IDs",
+      "actions": [
+        "section",
+        "grid/rail/outline",
+        "search",
+        "range select",
+        "reorder",
+        "hide",
+        "copy across decks",
+        "restore"
+      ],
+      "assertions": [
+        "same slide IDs/order",
+        "hidden skipped",
+        "asset refs resolved",
+        "no stale thumbnail"
+      ]
+    },
+    {
+      "id": "J10",
+      "setup": "same deck via UI and MCP SDK",
+      "actions": [
+        "insert assets/icon/chart/table",
+        "edit text and numeric cell",
+        "add motion/transition",
+        "reorder/hide",
+        "notes",
+        "render",
+        "export"
+      ],
+      "assertions": [
+        "semantic parity",
+        "revision conflict rejects stale writes",
+        "chart native data correct"
+      ]
+    },
+    {
+      "id": "J11",
+      "setup": "two local windows",
+      "actions": [
+        "present current",
+        "next stage",
+        "jump",
+        "blackout",
+        "pause timer",
+        "disconnect/reconnect",
+        "exit"
+      ],
+      "assertions": [
+        "no notes on audience DTO/DOM",
+        "sync sequence",
+        "hidden slide skipped",
+        "stage parity"
+      ]
+    },
+    {
+      "id": "J12",
+      "setup": "independent basic PPTX fixture",
+      "actions": [
+        "import",
+        "paste TSV",
+        "edit text and chart",
+        "export"
+      ],
+      "assertions": [
+        "editable subset",
+        "explicit unsupported report",
+        "no macro execution"
+      ]
+    },
+    {
+      "id": "J13",
+      "setup": "12-slide academic intent with synthetic sources",
+      "actions": [
+        "outline",
+        "generate",
+        "review",
+        "edit",
+        "present",
+        "export"
+      ],
+      "assertions": [
+        "story coherent",
+        "all source/data protected",
+        "no hard gate defects"
+      ]
+    },
+    {
+      "id": "J14",
+      "setup": "no provider, VI and EN, light/dark",
+      "actions": [
+        "first run",
+        "keyboard-only edit",
+        "cancel job",
+        "recover error",
+        "export"
+      ],
+      "assertions": [
+        "honest provider status",
+        "no dead controls",
+        "focus visible",
+        "1280x720 usable"
+      ]
+    }
+  ]
+}

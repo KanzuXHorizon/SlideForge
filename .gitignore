@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+artifacts/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+fixtures/private/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+app-data/
+*.log
+.DS_Store

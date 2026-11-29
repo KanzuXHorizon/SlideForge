@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "status": "not_started",
+  "currentGate": "G0",
+  "gates": {
+    "G0": "pending",
+    "G1": "pending",
+    "G2": "pending",
+    "G3": "pending",
+    "G4": "pending",
+    "G5": "pending",
+    "G6": "pending",
+    "G7": "pending",
+    "G8": "pending",
+    "G9": "pending"
+  },
+  "lastVerifiedCommit": null,
+  "evidence": [],
+  "blockers": [],
+  "nextAction": "Run node scripts/preflight.mjs; inspect environment/git and implement first G0 vertical slice."
+}

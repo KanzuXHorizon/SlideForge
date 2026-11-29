@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "sourceLocale",
+    "targetLocale",
+    "sourceHash",
+    "source",
+    "target",
+    "status",
+    "protectedTokens"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sourceLocale": {
+      "type": "string",
+      "minLength": 2
+    },
+    "targetLocale": {
+      "type": "string",
+      "minLength": 2
+    },
+    "sourceHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "missing",
+        "draft",
+        "stale",
+        "approved"
+      ]
+    },
+    "protectedTokens": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "provenance": {
+      "enum": [
+        "manual",
+        "fixture",
+        "provider",
+        "imported"
+      ]
+    }
+  }
+}

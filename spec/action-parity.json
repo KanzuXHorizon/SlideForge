@@ -1,0 +1,508 @@
+{
+  "schemaVersion": 1,
+  "operations": [
+    {
+      "operation": "createDeck",
+      "mcpTool": "create_deck",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "renameDeck",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "duplicateDeck",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "moveDeck",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "trashDeck",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "restoreDeck",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateDeckTags",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "createSection",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "renameSection",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "reorderSections",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "removeSection",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "addSlide",
+      "mcpTool": "create_slide",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "duplicateSlide",
+      "mcpTool": "duplicate_slide",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "reorderSlides",
+      "mcpTool": "reorder_slides",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "trashSlide",
+      "mcpTool": "trash_slide",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "restoreSlide",
+      "mcpTool": "restore_slide",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "setSlideHidden",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "copySlidesAcrossDecks",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "cross-deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "setSlideLayout",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "switchTemplate",
+      "mcpTool": "switch_template",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "convertToClassic",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateSlide",
+      "mcpTool": "update_slide",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "insertElement",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "removeElement",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "duplicateElement",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateText",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateStyle",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateTransform",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "groupElements",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "ungroupElements",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "reorderLayers",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "alignElements",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "distributeElements",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateSmartItems",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "setElementLock",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateImageCrop",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "replaceAsset",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "importAsset",
+      "mcpTool": "import_asset",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "createDataset",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateDataset",
+      "mcpTool": "update_dataset",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "linkStatistic",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateChartStyle",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateTable",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateDiagram",
+      "mcpTool": "update_diagram",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "applyTheme",
+      "mcpTool": "apply_theme",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "createTheme",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateTheme",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateMotion",
+      "mcpTool": "update_motion",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "setTransition",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "addMotionTrack",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateKeyframes",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "removeMotionTrack",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "updateNotes",
+      "mcpTool": "update_notes",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "upsertSource",
+      "mcpTool": "upsert_source",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "requestTranslation",
+      "mcpTool": "request_translation",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "reviewTranslation",
+      "mcpTool": "review_translation",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "restoreRevision",
+      "mcpTool": "restore_revision",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "undo",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "redo",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "importDeck",
+      "mcpTool": "import_deck",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "exportDeck",
+      "mcpTool": "export_deck",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck-job",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "createBackup",
+      "mcpTool": "create_backup",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck-job",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "generateDeck",
+      "mcpTool": "generate_deck",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "workspace",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "repairSlide",
+      "mcpTool": "repair_slide",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "cancelJob",
+      "mcpTool": "cancel_job",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "job",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "openPresentation",
+      "mcpTool": "open_presentation",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck-job",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "controlPresenter",
+      "mcpTool": "control_presenter",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "session",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    }
+  ],
+  "queryTools": [
+    "get_context",
+    "list_decks",
+    "get_deck",
+    "get_slide",
+    "list_templates",
+    "get_template",
+    "get_template_examples",
+    "list_themes",
+    "list_assets",
+    "search_icons",
+    "preview_commands",
+    "render_slide",
+    "validate_slide",
+    "validate_deck",
+    "get_job",
+    "get_artifact",
+    "get_revision_history",
+    "get_translation_status",
+    "get_motion",
+    "get_sources",
+    "list_capabilities",
+    "list_session_state"
+  ],
+  "transientUiOnly": [
+    "zoom",
+    "pan",
+    "focus",
+    "selection",
+    "panelResize",
+    "fullscreenGesture",
+    "laserPointer"
+  ],
+  "notes": "Scope-specific envelopes needed; workspace/cross-deck/session commands use appropriate CAS/idempotency and ACL. Deck envelope only for deck-local writes, no dummy IDs. Payloads must be strict per operation before execution."
+}

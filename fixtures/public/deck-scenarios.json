@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "seminar-vi",
+      "slides": 6,
+      "locale": "vi-VN",
+      "roles": [
+        "cover",
+        "problem",
+        "research-method",
+        "chart-kpi",
+        "strategies",
+        "references"
+      ],
+      "syntheticData": true
+    },
+    {
+      "id": "software-project",
+      "slides": 12,
+      "locale": "en-US",
+      "roles": [
+        "cover",
+        "agenda",
+        "problem",
+        "architecture",
+        "flowchart",
+        "code",
+        "dashboard",
+        "timeline",
+        "gantt",
+        "team",
+        "risk",
+        "conclusion"
+      ]
+    },
+    {
+      "id": "thesis-defense",
+      "slides": 20,
+      "locale": "vi-VN",
+      "roles": [
+        "cover",
+        "agenda",
+        "method",
+        "data",
+        "visuals",
+        "limitations",
+        "conclusion",
+        "references"
+      ],
+      "requiresMotion": true
+    },
+    {
+      "id": "stress-gallery",
+      "slides": 30,
+      "locale": "en-US",
+      "requiresAllCatalogFixturesSeparately": true
+    }
+  ]
+}

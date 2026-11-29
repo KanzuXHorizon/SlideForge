@@ -1,0 +1,4 @@
+# Executable starter harness
+`node scripts/preflight.mjs` checks kit integrity, original fixture hashes and registry shape. `node scripts/check-evidence.mjs [report]` checks release ledger structure, HEAD and evidence hashes; fails until actual implementation has produced complete evidence. Both are real scripts, neither executes future app tests. G0/G8 implement actual pnpm commands and secure evidence generation. Never manually fabricate a report to pass structural verification.
+
+V3: `node scripts/audit-kit.mjs` verifies static slot bounds, non-overlap, contrast pairs and operation/tool/requirement mapping. Not real UI/render tests. `check-evidence.mjs` requires tracked clean checkout, exact registry command and designated nonempty evidence artifact; actual runner and independent review remain mandatory.

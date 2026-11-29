@@ -1,0 +1,564 @@
+{
+  "schemaVersion": 1,
+  "units": {
+    "time": "ms",
+    "position": "logical-px",
+    "angle": "degrees"
+  },
+  "defaultDurationMs": 400,
+  "maxTracksPerSlide": 200,
+  "maxKeyframesPerTrack": 64,
+  "maxRepeat": 5,
+  "presets": [
+    {
+      "id": "appear",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "fade-in",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "slide-in-left",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "slide-in-right",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "slide-in-up",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "slide-in-down",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "rise",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "float",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "zoom-in",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "wipe-in",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "masked-reveal",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "draw-stroke",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "text-build",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "group-stagger",
+      "kind": "entrance",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "highlight",
+      "kind": "emphasis",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "pulse",
+      "kind": "emphasis",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "gentle-scale",
+      "kind": "emphasis",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "underline-draw",
+      "kind": "emphasis",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "color-emphasis",
+      "kind": "emphasis",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "count-up",
+      "kind": "emphasis",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "disappear",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "fade-out",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "slide-out-left",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "slide-out-right",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "slide-out-up",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "slide-out-down",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "shrink",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "wipe-out",
+      "kind": "exit",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "translate",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "relative-translate",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "rotate",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "scale",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "combined-transform",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "motion-path",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "orient-to-path",
+      "kind": "movement",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "line-draw",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "bar-grow",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "pie-reveal",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "scatter-reveal",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "kpi-count-up",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "timeline-stage",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "diagram-node-reveal",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "connector-draw",
+      "kind": "chart",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "cut",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "fade",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "crossfade",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "push",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "wipe",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "native-subset-verify"
+    },
+    {
+      "id": "zoom",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    },
+    {
+      "id": "shared-element-morph",
+      "kind": "transition",
+      "requiredWeb": true,
+      "requiredFrameTests": [
+        "start",
+        "mid",
+        "end"
+      ],
+      "pptxPolicy": "explicit-static-final-or-verified-native"
+    }
+  ]
+}

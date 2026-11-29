@@ -1,0 +1,564 @@
+{
+  "schemaVersion": 1,
+  "source": "Observed Beautiful.ai MCP registry; reference labels only, not vendor implementation",
+  "referenceCount": 73,
+  "referenceEntries": [
+    {
+      "referenceId": "big-numbers",
+      "capability": "KPI grid",
+      "acceptance": "1–6 values, units, delta, negative and zero",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "title",
+      "capability": "cover",
+      "acceptance": "text-only, split image, full-bleed overlay, presenter",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "agenda",
+      "capability": "agenda",
+      "acceptance": "ordered items, times, sections, reflow",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "text",
+      "capability": "rich text",
+      "acceptance": "paragraphs, nested bullets, emphasis, wraps",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "textlist",
+      "capability": "bullet list",
+      "acceptance": "1–8 items, 1–3 columns, number/check styles",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "textBoxGrid",
+      "capability": "cards",
+      "acceptance": "1–8 cards, equal/auto-height, add/remove reflow",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "textgrid_vertical_icons",
+      "capability": "icon grid",
+      "acceptance": "1–6 items, icon labels and descriptions",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "textgrid_carousel",
+      "capability": "media carousel",
+      "acceptance": "2–8 items, interactive stages and static poster",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "textgrid_photos",
+      "capability": "image+text grid",
+      "acceptance": "1–6 captioned images, cover/contain/crop",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "image",
+      "capability": "hero image",
+      "acceptance": "full-bleed/contained, caption, contrast overlay",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "collage",
+      "capability": "collage",
+      "acceptance": "2–9 images, responsive mosaic",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "headline2",
+      "capability": "statement",
+      "acceptance": "headline, optional quote/photo, varied align",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "section",
+      "capability": "divider",
+      "acceptance": "short heading and section number",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "wordCloud",
+      "capability": "word cloud",
+      "acceptance": "weighted data, deterministic collision-free placement",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "product_laptop",
+      "capability": "device mockup",
+      "acceptance": "original device frame, real screenshot and callouts",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "vennDiagram",
+      "capability": "Venn",
+      "acceptance": "2–4 sets, explicit overlap labels; not misleading area",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "xygraph",
+      "capability": "scatter/quadrant",
+      "acceptance": "axes/labels, negative values, scatter and 2x2 matrix",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "swot_diagram",
+      "capability": "SWOT",
+      "acceptance": "4 editable quadrants, hierarchy and reflow",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "thermometer",
+      "capability": "progress",
+      "acceptance": "range 0–100, validate value and label",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "countdown",
+      "capability": "countdown",
+      "acceptance": "time zone, freeze/restart, static export snapshot",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "timer",
+      "capability": "timer",
+      "acceptance": "pause/start/reset, static export snapshot",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "arrow_bars",
+      "capability": "ranked bars",
+      "acceptance": "proportional lengths, labels, values",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "radial_bar_chart",
+      "capability": "polar chart",
+      "acceptance": "categories, legend, scale, data-driven angles",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "pyramid",
+      "capability": "hierarchy",
+      "acceptance": "levels, labels, optional meaningful values",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "funnel",
+      "capability": "funnel",
+      "acceptance": "stages, values, monotonic or explicit warning",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "target",
+      "capability": "concentric rings",
+      "acceptance": "labels/levels, collision handling",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "visual_percentage",
+      "capability": "pictogram",
+      "acceptance": "filled vs empty count, exact number + rounding policy",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "dashboard",
+      "capability": "dashboard",
+      "acceptance": "12x12 grid, heterogeneous cells, add/reflow, chart+KPI",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "chart_line",
+      "capability": "line",
+      "acceptance": "multi-series, missing data, dates, axis/legend",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "chart_column",
+      "capability": "column",
+      "acceptance": "grouped/stacked, zero baseline, negative bars",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "chart_bar",
+      "capability": "horizontal bar",
+      "acceptance": "grouped/stacked, long labels, negative bars",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "chart_waterfall",
+      "capability": "waterfall",
+      "acceptance": "positive/negative change, subtotal and total",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "chart_area",
+      "capability": "area",
+      "acceptance": "stacked/normal, time series, missing values",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "chart_pie",
+      "capability": "pie/donut",
+      "acceptance": "whole distribution, values, percentages, zero/negative validation",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "gantt_chart",
+      "capability": "Gantt",
+      "acceptance": "start/end, duration, milestone, lanes, date zones",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "compare_circles",
+      "capability": "proportional circles",
+      "acceptance": "area proportional to value, exact labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "compare_radial_bars",
+      "capability": "radial comparison",
+      "acceptance": "comparable scales, missing value",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "compare_vertical_bars",
+      "capability": "vertical comparison",
+      "acceptance": "common baseline/scale, labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "compare_horizontal_bars",
+      "capability": "horizontal comparison",
+      "acceptance": "common scale, long labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "compare_vertical_pictograph",
+      "capability": "icon comparison",
+      "acceptance": "proportional fill, legend and exact values",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "slicechart",
+      "capability": "segmented ring",
+      "acceptance": "meaningful fractions, legend and exact values",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "step_chevrons",
+      "capability": "chevrons",
+      "acceptance": "2–10 steps, compact rows, optional icons",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "step_boxes",
+      "capability": "process cards",
+      "acceptance": "2–10 steps, connectors and numbers",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "step_circular",
+      "capability": "circular steps",
+      "acceptance": "2–8 steps, ordered direction, labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "hub_and_spoke",
+      "capability": "hub/spoke",
+      "acceptance": "central node + 2–8 branches, connector routing",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "flow_chart",
+      "capability": "flowchart",
+      "acceptance": "DAG/cycles, decision nodes, labels, edges, ELK",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "timeline",
+      "capability": "timeline",
+      "acceptance": "chronological sorting, same-date events, vertical/horizontal",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "cycle_diagram",
+      "capability": "cycle",
+      "acceptance": "2–8 nodes, closed directed path",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "connection_diagram",
+      "capability": "many-to-one",
+      "acceptance": "sources/target, direction, labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "roi_calculator",
+      "capability": "calculator",
+      "acceptance": "typed formula, units, no eval, division by zero guard",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "journey",
+      "capability": "journey map",
+      "acceptance": "stages, touchpoints, emotions/evidence, responsive",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "contactus",
+      "capability": "contact",
+      "acceptance": "text/link, optional photo; no private demo data",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "long_bio",
+      "capability": "profile",
+      "acceptance": "text+image, multi paragraph and wrap",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "logogrid",
+      "capability": "logo grid",
+      "acceptance": "user-approved/licensed local logos, dedupe, caption",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "team",
+      "capability": "team",
+      "acceptance": "names/roles/portraits with alt text",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "orgchart",
+      "capability": "hierarchy graph",
+      "acceptance": "tree, expand, no collisions, cycle validation",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "video",
+      "capability": "video",
+      "acceptance": "local playback/poster, supported MIME, static warning",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "table-v2",
+      "capability": "table",
+      "acceptance": "headers, numeric columns, align, pagination/split, heatmap variant",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "slidePlaceholder",
+      "capability": "draft status",
+      "acceptance": "actual lifecycle, replace/retry/cancel; no blank final slide",
+      "role": "lifecycle",
+      "required": true
+    },
+    {
+      "referenceId": "stackDiagram",
+      "capability": "comparison pillars",
+      "acceptance": "2–4 options, consistent rows, highlight one",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "user_testimonial",
+      "capability": "quote",
+      "acceptance": "quote, attributed source, optional portrait",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "calendar-month",
+      "capability": "monthly calendar",
+      "acceptance": "real month days, locale, timezone, events",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "calendar-week",
+      "capability": "weekly calendar",
+      "acceptance": "day labels, time ranges, events and collisions",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "kanban",
+      "capability": "kanban",
+      "acceptance": "editable status lanes/cards, reflow and reorder",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "horizontal-task-list",
+      "capability": "tasks",
+      "acceptance": "grouped status/tasks, checkbox/percent",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "authoring",
+      "capability": "classic editor",
+      "acceptance": "editable freeform objects, z-order, drag/resize/rotate",
+      "role": "classic",
+      "required": true
+    },
+    {
+      "referenceId": "web-view",
+      "capability": "web reference",
+      "acceptance": "explicit allowlist/consent, sandbox or link/poster offline",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "action-number",
+      "capability": "single metric",
+      "acceptance": "huge number, unit, context, source",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "world_map",
+      "capability": "geographic map",
+      "acceptance": "licensed geometry, ISO region mapping, legend/no fake geodata",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "horizontal-funnel",
+      "capability": "horizontal funnel",
+      "acceptance": "stage-based widths, labels, direction",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "sequence",
+      "capability": "sequence",
+      "acceptance": "ordered nodes/shapes and labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "gears",
+      "capability": "interlocking concepts",
+      "acceptance": "original gear metaphor, meaningful labels",
+      "role": "visual",
+      "required": true
+    },
+    {
+      "referenceId": "puzzle",
+      "capability": "complementary parts",
+      "acceptance": "original puzzle paths, labels and proportions",
+      "role": "visual",
+      "required": true
+    }
+  ],
+  "extensions": [
+    {
+      "id": "math",
+      "acceptance": "Editable equation semantics, readable KaTeX/SVG; fallback report"
+    },
+    {
+      "id": "code",
+      "acceptance": "Syntax-highlighted code, line numbers, editable text, safe no execution"
+    },
+    {
+      "id": "research-method",
+      "acceptance": "Research question/method/sample/results/limitation/source"
+    },
+    {
+      "id": "citation-list",
+      "acceptance": "Bibliography and protected citation IDs"
+    },
+    {
+      "id": "architecture",
+      "acceptance": "Node ports, connectors, system/data flow"
+    },
+    {
+      "id": "heatmap",
+      "acceptance": "Numeric legend, missing data, accessible marks"
+    },
+    {
+      "id": "radar",
+      "acceptance": "Labeled axes and data"
+    },
+    {
+      "id": "boxplot",
+      "acceptance": "Quartiles and whisker semantics"
+    },
+    {
+      "id": "histogram",
+      "acceptance": "Bins and counts, documented calculation"
+    },
+    {
+      "id": "bilingual",
+      "acceptance": "Locale variants and readable dual labels"
+    },
+    {
+      "id": "academic-poster",
+      "acceptance": "Optional alternate aspect with proper reflow"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "sourceLocale": "en-US",
+  "targetLocale": "vi-VN",
+  "segments": [
+    {
+      "id": "seg-1",
+      "source": "CPU utilization: 42% [R1]",
+      "expectedFixtureTranslation": "Mức sử dụng CPU: 42% [R1]",
+      "protected": [
+        "CPU",
+        "42%",
+        "[R1]"
+      ]
+    },
+    {
+      "id": "seg-2",
+      "source": "Use `git status` before editing.",
+      "expectedFixtureTranslation": "Dùng `git status` trước khi chỉnh sửa.",
+      "protected": [
+        "`git status`"
+      ]
+    }
+  ],
+  "notice": "Synthetic translation fixtures, not live neural translation."
+}

@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "mandatoryLocalCount": 49,
+  "requirements": [
+    {
+      "id": "ENG-01",
+      "gate": "G0",
+      "title": "Repository/real tooling",
+      "mandatory": true,
+      "command": "pnpm build && pnpm lint && pnpm typecheck && pnpm test",
+      "acceptance": "Clean install lockfile; TS strict; real vertical slice; CI Linux/Windows.",
+      "evidencePath": "artifacts/evidence/ENG-01.json"
+    },
+    {
+      "id": "ENG-02",
+      "gate": "G0",
+      "title": "Architecture boundaries",
+      "mandatory": true,
+      "command": "pnpm test:architecture",
+      "acceptance": "Dependency graph, no cycles/deep imports, single scene/revision path.",
+      "evidencePath": "artifacts/evidence/ENG-02.json"
+    },
+    {
+      "id": "ENG-03",
+      "gate": "G0",
+      "title": "Spec preflight",
+      "mandatory": true,
+      "command": "node scripts/preflight.mjs",
+      "acceptance": "Exact starter fixture hashes, spec links, required registries, skills.",
+      "evidencePath": "artifacts/evidence/ENG-03.json"
+    },
+    {
+      "id": "MOD-01",
+      "gate": "G1",
+      "title": "Native model/migrations",
+      "mandatory": true,
+      "command": "pnpm test:import",
+      "acceptance": "Versioned schema, stable IDs, roundtrip, old schema migrations.",
+      "evidencePath": "artifacts/evidence/MOD-01.json"
+    },
+    {
+      "id": "MOD-02",
+      "gate": "G1",
+      "title": "Storage and conflict",
+      "mandatory": true,
+      "command": "pnpm test:storage",
+      "acceptance": "CAS/idempotency, undo/redo, restart, backup restore, no overwrite.",
+      "evidencePath": "artifacts/evidence/MOD-02.json"
+    },
+    {
+      "id": "IMP-01",
+      "gate": "G1",
+      "title": "All three private RAW fixtures",
+      "mandatory": true,
+      "command": "pnpm test:import",
+      "acceptance": "18 slide records in source order, notes/theme/data/assets recover where supported, unknown report, thumbnail comparison, no private logs.",
+      "evidencePath": "artifacts/evidence/IMP-01.json"
+    },
+    {
+      "id": "IMP-02",
+      "gate": "G1",
+      "title": "Safe import/assets",
+      "mandatory": true,
+      "command": "pnpm test:import",
+      "acceptance": "ZIP path traversal, bombs, duplicate paths, SVG sanitization, asset hash/license.",
+      "evidencePath": "artifacts/evidence/IMP-02.json"
+    },
+    {
+      "id": "LAY-01",
+      "gate": "G2",
+      "title": "Pure smart layout",
+      "mandatory": true,
+      "command": "pnpm test:visual",
+      "acceptance": "First wave, reflow, font metrics, locked overrides, stable scene, no unintended overflow/overlap.",
+      "evidencePath": "artifacts/evidence/LAY-01.json"
+    },
+    {
+      "id": "LAY-02",
+      "gate": "G2",
+      "title": "Renderer/scene/hit testing",
+      "mandatory": true,
+      "command": "pnpm test:visual",
+      "acceptance": "Actual PNG/SVG, deterministic geometry, transformed hit tests, glyphs, crop, cache keys.",
+      "evidencePath": "artifacts/evidence/LAY-02.json"
+    },
+    {
+      "id": "MOT-01",
+      "gate": "G2",
+      "title": "Motion evaluator",
+      "mandatory": true,
+      "command": "pnpm test:motion",
+      "acceptance": "Exact deterministic keyframe, easing, path, transform, repeat and endpoints.",
+      "evidencePath": "artifacts/evidence/MOT-01.json"
+    },
+    {
+      "id": "MOT-02",
+      "gate": "G3",
+      "title": "Stage and track graph",
+      "mandatory": true,
+      "command": "pnpm test:motion",
+      "acceptance": "Graph validation, click/with/after/auto, conflict/remap, persistence/undo.",
+      "evidencePath": "artifacts/evidence/MOT-02.json"
+    },
+    {
+      "id": "MOT-03",
+      "gate": "G3",
+      "title": "Full motion preset library",
+      "mandatory": true,
+      "command": "pnpm test:motion",
+      "acceptance": "Every listed preset start/mid/end screenshot, chart truth, contact sheet review.",
+      "evidencePath": "artifacts/evidence/MOT-03.json"
+    },
+    {
+      "id": "VIS-01",
+      "gate": "G3",
+      "title": "All reference catalog entries",
+      "mandatory": true,
+      "command": "pnpm test:visual",
+      "acceptance": "73 entries mapped and tested incl lifecycle/classic; actual meaningful variants, no renamed duplicates.",
+      "evidencePath": "artifacts/evidence/VIS-01.json"
+    },
+    {
+      "id": "VIS-02",
+      "gate": "G3",
+      "title": "Charts and data integrity",
+      "mandatory": true,
+      "command": "pnpm test:visual",
+      "acceptance": "Numeric semantics, negative/missing, axes, labels, editable datasets, charts/visualizers.",
+      "evidencePath": "artifacts/evidence/VIS-02.json"
+    },
+    {
+      "id": "VIS-03",
+      "gate": "G3",
+      "title": "Diagrams/media/academic extras",
+      "mandatory": true,
+      "command": "pnpm test:visual",
+      "acceptance": "Graph connectors, table, photo/icon, maps, equations/code/citations, timeline, synthetic fixtures.",
+      "evidencePath": "artifacts/evidence/VIS-03.json"
+    },
+    {
+      "id": "UI-01",
+      "gate": "G4",
+      "title": "Workspace and persistent authoring",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Course folder, library, search/trash, create/edit/reorder/reopen, revision recovery.",
+      "evidencePath": "artifacts/evidence/UI-01.json"
+    },
+    {
+      "id": "UI-02",
+      "gate": "G4",
+      "title": "Smart/classic editor",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Smart reflow, direct select/drag/resize/rotate/group/align/layers/snap/zoom/IME/undo, inspect actual UI.",
+      "evidencePath": "artifacts/evidence/UI-02.json"
+    },
+    {
+      "id": "UI-03",
+      "gate": "G4",
+      "title": "Data/asset/template/notes inspector",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Chart CSV/edit, diagrams, icon/image crop/license, template switch, notes/source; real controls.",
+      "evidencePath": "artifacts/evidence/UI-03.json"
+    },
+    {
+      "id": "UI-04",
+      "gate": "G4",
+      "title": "Professional UX",
+      "mandatory": true,
+      "command": "pnpm test:a11y",
+      "acceptance": "Keyboard/IME, focus/contrast, screenshots at desktop resolutions light/dark VI/EN, accessibility and independent rubric.",
+      "evidencePath": "artifacts/evidence/UI-04.json"
+    },
+    {
+      "id": "MOT-04",
+      "gate": "G4",
+      "title": "Timeline editor",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Track list, stage edit, scrub, duration/ease/keyframes, keyboard, preview, persistence.",
+      "evidencePath": "artifacts/evidence/MOT-04.json"
+    },
+    {
+      "id": "MOT-05",
+      "gate": "G4",
+      "title": "Presenter/replay",
+      "mandatory": true,
+      "command": "pnpm test:motion",
+      "acceptance": "Click builds/reverse/reset/pause, reduced motion, no motion unaffected; offline HTML parity rechecked G7.",
+      "evidencePath": "artifacts/evidence/MOT-05.json"
+    },
+    {
+      "id": "LOC-01",
+      "gate": "G4",
+      "title": "Bilingual localized UI",
+      "mandatory": true,
+      "command": "pnpm test:i18n",
+      "acceptance": "Typed complete dictionaries, localized labels/format/IME, Vietnamese glyphs and expansion.",
+      "evidencePath": "artifacts/evidence/LOC-01.json"
+    },
+    {
+      "id": "LOC-02",
+      "gate": "G4",
+      "title": "Content translation workflow",
+      "mandatory": true,
+      "command": "pnpm test:i18n",
+      "acceptance": "Manual offline/fixture provider, protected tokens, glossary, approval/stale, fresh layout, no fake neural translation.",
+      "evidencePath": "artifacts/evidence/LOC-02.json"
+    },
+    {
+      "id": "MCP-01",
+      "gate": "G5",
+      "title": "Actual protocol server",
+      "mandatory": true,
+      "command": "pnpm test:mcp",
+      "acceptance": "SDK stdio + loopback handshake/negotiation, tools/resources/prompts, structured errors, actual render/edit.",
+      "evidencePath": "artifacts/evidence/MCP-01.json"
+    },
+    {
+      "id": "MCP-02",
+      "gate": "G5",
+      "title": "MCP host/client and security",
+      "mandatory": true,
+      "command": "pnpm test:mcp",
+      "acceptance": "Trusted config, capability discovery, approvals, reconnect/cancel, origin, stale revision, optional App fallback.",
+      "evidencePath": "artifacts/evidence/MCP-02.json"
+    },
+    {
+      "id": "MCP-03",
+      "gate": "G7",
+      "title": "Complete tool coverage",
+      "mandatory": true,
+      "command": "pnpm test:mcp",
+      "acceptance": "All 44 tool schemas and actual scenario calls incl completed motion/locale/export/generation; idempotent jobs and correct capability negotiation.",
+      "evidencePath": "artifacts/evidence/MCP-03.json"
+    },
+    {
+      "id": "AGT-01",
+      "gate": "G6",
+      "title": "Runtime generation loop",
+      "mandatory": true,
+      "command": "pnpm eval",
+      "acceptance": "6/12/20-slide decks via deterministic provider, outline/template/asset/plan/render/validate/repair/commit, no stuck placeholders.",
+      "evidencePath": "artifacts/evidence/AGT-01.json"
+    },
+    {
+      "id": "AGT-02",
+      "gate": "G6",
+      "title": "Failure repair and trace",
+      "mandatory": true,
+      "command": "pnpm eval",
+      "acceptance": "Malformed output, injection, missing provider, retries, cancellation/stale and recovery, evidence-based critic.",
+      "evidencePath": "artifacts/evidence/AGT-02.json"
+    },
+    {
+      "id": "AGT-03",
+      "gate": "G6",
+      "title": "Autonomy evaluation",
+      "mandatory": true,
+      "command": "pnpm eval",
+      "acceptance": "Pre-registered >=30 scenarios, report denominator, target >=90% routine resolutions, no unauthorized action; Codex actual traces if accessible.",
+      "evidencePath": "artifacts/evidence/AGT-03.json"
+    },
+    {
+      "id": "EXP-01",
+      "gate": "G7",
+      "title": "Native and static exports",
+      "mandatory": true,
+      "command": "pnpm test:export",
+      "acceptance": "Native roundtrip, PDF page/aspect/text, PNG/SVG size, static final frame, locale variants.",
+      "evidencePath": "artifacts/evidence/EXP-01.json"
+    },
+    {
+      "id": "EXP-02",
+      "gate": "G7",
+      "title": "Editable PPTX",
+      "mandatory": true,
+      "command": "pnpm test:export",
+      "acceptance": "Native eligible text/shapes/tables/charts/workbook/notes, correct rels and no whole-slide raster.",
+      "evidencePath": "artifacts/evidence/EXP-02.json"
+    },
+    {
+      "id": "MOT-06",
+      "gate": "G7",
+      "title": "PPTX animation & transition subset",
+      "mandatory": true,
+      "command": "pnpm test:export",
+      "acceptance": "Valid basic OOXML timing/targets and transition subset; viewer status honest, explicit fallback.",
+      "evidencePath": "artifacts/evidence/MOT-06.json"
+    },
+    {
+      "id": "EXP-03",
+      "gate": "G7",
+      "title": "Offline HTML player",
+      "mandatory": true,
+      "command": "pnpm test:export",
+      "acceptance": "No network, assets, timeline/locale and presenter controls, deterministic replay parity.",
+      "evidencePath": "artifacts/evidence/EXP-03.json"
+    },
+    {
+      "id": "SEC-01",
+      "gate": "G8",
+      "title": "Threat model and negative tests",
+      "mandatory": true,
+      "command": "pnpm test:security",
+      "acceptance": "Injection/SSRF/paths/CSRF/origin/resource caps, safe assets, no high critical exploitable findings.",
+      "evidencePath": "artifacts/evidence/SEC-01.json"
+    },
+    {
+      "id": "REL-01",
+      "gate": "G8",
+      "title": "Cross-platform reliability",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Windows/Linux smoke, crash/backup, cancellation, stable cache; report environment gaps.",
+      "evidencePath": "artifacts/evidence/REL-01.json"
+    },
+    {
+      "id": "PER-01",
+      "gate": "G8",
+      "title": "Performance measurements",
+      "mandatory": true,
+      "command": "pnpm bench",
+      "acceptance": "Actual warm/cold p50/p95, frame work/fps/memory, target budgets and regression findings.",
+      "evidencePath": "artifacts/evidence/PER-01.json"
+    },
+    {
+      "id": "REL-02",
+      "gate": "G8",
+      "title": "Release hygiene",
+      "mandatory": true,
+      "command": "pnpm test:release-hygiene",
+      "acceptance": "License/SBOM, clean docs, setup/config/doctor, scan private/secrets, reproducible artifacts.",
+      "evidencePath": "artifacts/evidence/REL-02.json"
+    },
+    {
+      "id": "AUD-01",
+      "gate": "G9",
+      "title": "Independent final review",
+      "mandatory": true,
+      "command": "pnpm test:visual && pnpm eval",
+      "acceptance": "Holdout screenshot/UX/motion review, fix blocking findings; actual rubric, compare honestly.",
+      "evidencePath": "artifacts/evidence/AUD-01.json"
+    },
+    {
+      "id": "AUD-02",
+      "gate": "G9",
+      "title": "Verified release",
+      "mandatory": true,
+      "command": "pnpm test:release-audit",
+      "acceptance": "Clean checkout test execution, all required suite outputs, demos and independent audit; final pnpm verify and release:verify orchestrate and verify this evidence without circular proof.",
+      "evidencePath": "artifacts/evidence/AUD-02.json"
+    },
+    {
+      "id": "DES-01",
+      "gate": "G2",
+      "title": "Adaptive layout rules and visual negative fixtures",
+      "mandatory": true,
+      "command": "pnpm test:visual",
+      "acceptance": "All layout archetypes and real template variants: measured glyph/mark bounds, safe areas, typography floors, contrast, deliberate overlap allowlist, injected overlap/clipping rejected; VI/EN contact sheets reviewed.",
+      "evidencePath": "artifacts/evidence/DES-01.json"
+    },
+    {
+      "id": "UX-05",
+      "gate": "G4",
+      "title": "Novice and advanced direct editor",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "J8/J14 actual controls: create, insert text/image/icon/chart/table/diagram, edit/undo/save/reopen, keyboard/IME, light/dark and scaled view; no fake buttons.",
+      "evidencePath": "artifacts/evidence/UX-05.json"
+    },
+    {
+      "id": "UX-06",
+      "gate": "G4",
+      "title": "Large deck navigation and reuse",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "J9 200-slide rail/outline/grid, multi-select, sections, reorder, hide/restore, cross-deck copy with stable refs and lazy thumbnails; no stale selection.",
+      "evidencePath": "artifacts/evidence/UX-06.json"
+    },
+    {
+      "id": "UX-07",
+      "gate": "G4",
+      "title": "Library and review workflow",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Workspace creation/search/filter/tags/folders/duplicate/trash/recover, agent preview/diff/accept/reject, edit survives stale job, first-run and no-provider path.",
+      "evidencePath": "artifacts/evidence/UX-07.json"
+    },
+    {
+      "id": "DATA-01",
+      "gate": "G4",
+      "title": "Editable data and linked KPI",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "Edit numeric cell/TSV, linked chart/table/KPI recompute accurately, invalid input identified, undo and persistence; no silent coercion.",
+      "evidencePath": "artifacts/evidence/DATA-01.json"
+    },
+    {
+      "id": "PRES-01",
+      "gate": "G4",
+      "title": "Dual-window presenter and rehearsal",
+      "mandatory": true,
+      "command": "pnpm test:e2e",
+      "acceptance": "J11 two real windows, sync current/next stage, notes private, timer, keyboard, blackout, hidden slides, reconnect and single-window fallback.",
+      "evidencePath": "artifacts/evidence/PRES-01.json"
+    },
+    {
+      "id": "ACT-01",
+      "gate": "G5",
+      "title": "Shared typed operation contract",
+      "mandatory": true,
+      "command": "pnpm test:mcp",
+      "acceptance": "Strict discriminated schemas for all registered operations, actual core SDK/UI parity, negative schema/permission/CAS tests; later operations not advertised until implemented.",
+      "evidencePath": "artifacts/evidence/ACT-01.json"
+    },
+    {
+      "id": "ACT-02",
+      "gate": "G7",
+      "title": "Full action matrix parity",
+      "mandatory": true,
+      "command": "pnpm test:mcp && pnpm test:e2e",
+      "acceptance": "Every persisted operation in action-parity exercised via MCP and matching UI, semantic equivalence; J10 insert image/icon/chart, edit values, motion and export, persistence and stale edits.",
+      "evidencePath": "artifacts/evidence/ACT-02.json"
+    },
+    {
+      "id": "IMP-03",
+      "gate": "G7",
+      "title": "Basic editable PPTX import and clipboard",
+      "mandatory": true,
+      "command": "pnpm test:import && pnpm test:e2e",
+      "acceptance": "J12 independent fixture, text/shapes/images/basic chart/table/notes supported, unsupported report, edit/re-export and safe parse; clipboard text/image/table.",
+      "evidencePath": "artifacts/evidence/IMP-03.json"
+    },
+    {
+      "id": "AUD-03",
+      "gate": "G9",
+      "title": "Final workflow and design audit",
+      "mandatory": true,
+      "command": "pnpm test:release-audit",
+      "acceptance": "J8–J14 pass on clean checkout, fresh evidence for all V3 requirements, actual slide/UI screenshots, visual holdout review, action parity coverage, disclose unmet targets.",
+      "evidencePath": "artifacts/evidence/AUD-03.json"
+    }
+  ],
+  "conditionalChecks": [
+    "real authorized AI provider",
+    "real translation provider",
+    "external MCP App host",
+    "PowerPoint/LibreOffice playback if installed",
+    "video encoder export",
+    "actual build-time Codex decision traces if accessible"
+  ]
+}

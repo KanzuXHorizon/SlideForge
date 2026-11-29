@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Command envelope; operation payload refined per discriminant",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "deckId",
+    "expectedRevision",
+    "operation",
+    "payload"
+  ],
+  "properties": {
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "actor": {
+      "enum": [
+        "user",
+        "agent",
+        "mcp",
+        "system"
+      ]
+    },
+    "deckId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "expectedRevision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "operation": {
+      "enum": [
+        "addMotionTrack",
+        "addSlide",
+        "alignElements",
+        "applyTheme",
+        "convertToClassic",
+        "createDataset",
+        "createSection",
+        "distributeElements",
+        "duplicateElement",
+        "duplicateSlide",
+        "groupElements",
+        "insertElement",
+        "linkStatistic",
+        "redo",
+        "removeElement",
+        "removeMotionTrack",
+        "removeSection",
+        "renameDeck",
+        "renameSection",
+        "reorderLayers",
+        "reorderSections",
+        "reorderSlides",
+        "replaceAsset",
+        "restoreRevision",
+        "restoreSlide",
+        "reviewTranslation",
+        "setElementLock",
+        "setSlideHidden",
+        "setSlideLayout",
+        "setTransition",
+        "switchTemplate",
+        "trashSlide",
+        "undo",
+        "ungroupElements",
+        "updateChartStyle",
+        "updateDataset",
+        "updateDeckTags",
+        "updateDiagram",
+        "updateImageCrop",
+        "updateKeyframes",
+        "updateMotion",
+        "updateNotes",
+        "updateSlide",
+        "updateSmartItems",
+        "updateStyle",
+        "updateTable",
+        "updateText",
+        "updateTransform",
+        "updateTranslation",
+        "upsertSource"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "$comment": "Starter operation inventory, not executable payload validation. G1 must replace generic payload with strict discriminated schemas and separate workspace/cross-deck/job/session envelopes. See action-parity.json."
+}

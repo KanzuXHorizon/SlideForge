@@ -1,0 +1,31 @@
+{
+  "stages": [
+    {
+      "id": "s1",
+      "trigger": "onClick"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "t1",
+      "targetId": "node-1",
+      "stageId": "s1",
+      "property": "translateX",
+      "trigger": "onClick",
+      "durationMs": 400,
+      "delayMs": 0,
+      "easing": "linear",
+      "repeat": 1,
+      "keyframes": [
+        {
+          "offset": 0,
+          "value": -120
+        },
+        {
+          "offset": 1,
+          "value": 0
+        }
+      ]
+    }
+  ]
+}

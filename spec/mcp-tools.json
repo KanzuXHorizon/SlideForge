@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 1,
+  "note": "Original semantic tool names; implement strict JSON schemas and verify negotiated SDK protocol. Parameter sketches not vendor schema. Mutations require idempotency key; expected revision where editing existing deck.",
+  "tools": [
+    {
+      "name": "get_context",
+      "readOnly": true,
+      "inputSketch": "workspace config/theme/course/locale/capabilities",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "list_decks",
+      "readOnly": true,
+      "inputSketch": "search, folder, cursor",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_deck",
+      "readOnly": true,
+      "inputSketch": "deckId, revision?",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_slide",
+      "readOnly": true,
+      "inputSketch": "deckId, slideId, revision?",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "list_templates",
+      "readOnly": true,
+      "inputSketch": "intent, capabilities, locale, ratio",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_template",
+      "readOnly": true,
+      "inputSketch": "templateId, variantId?",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "list_themes",
+      "readOnly": true,
+      "inputSketch": "search, scope",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "list_assets",
+      "readOnly": true,
+      "inputSketch": "license, kind, search, cursor",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "render_slide",
+      "readOnly": true,
+      "inputSketch": "deckId, slideId, revision, locale, stage, timeMs, resolution",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "validate_slide",
+      "readOnly": true,
+      "inputSketch": "deckId, slideId, revision, locale",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "validate_deck",
+      "readOnly": true,
+      "inputSketch": "deckId, revision, locales",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_job",
+      "readOnly": true,
+      "inputSketch": "jobId",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_artifact",
+      "readOnly": true,
+      "inputSketch": "artifactId",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_revision_history",
+      "readOnly": true,
+      "inputSketch": "deckId, cursor",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_translation_status",
+      "readOnly": true,
+      "inputSketch": "deckId, targetLocale",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_motion",
+      "readOnly": true,
+      "inputSketch": "deckId, slideId, revision",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "get_sources",
+      "readOnly": true,
+      "inputSketch": "deckId",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "list_capabilities",
+      "readOnly": true,
+      "inputSketch": "transport/provider/export capabilities",
+      "output": "structured result or diagnostic/artifact ref"
+    },
+    {
+      "name": "create_deck",
+      "readOnly": false,
+      "inputSketch": "title, locale, aspectRatio, themeRef, outline",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "create_slide",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, index, semantic",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "update_slide",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId, patch",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "batch_commands",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, commands, atomic",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "reorder_slides",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideOrder",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "duplicate_slide",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "trash_slide",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId",
+      "requiresIdempotency": true,
+      "destructive": true,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "restore_slide",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "apply_theme",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, themeRef",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "switch_template",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId, templateId, variantId",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "import_asset",
+      "readOnly": false,
+      "inputSketch": "authorized asset upload token, metadata",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "import_deck",
+      "readOnly": false,
+      "inputSketch": "authorized upload token, format",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "update_dataset",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, datasetId, data",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "update_diagram",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId, nodes, edges",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "update_motion",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId, timeline, transition",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "update_notes",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId, locale, notes",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "upsert_source",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, source",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "request_translation",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, sourceLocale, targetLocale, glossary",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "review_translation",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, segment decisions",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "generate_deck",
+      "readOnly": false,
+      "inputSketch": "intent, source refs, theme, locale, budget",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "repair_slide",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, slideId, diagnostics, constraints",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "cancel_job",
+      "readOnly": false,
+      "inputSketch": "jobId",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "export_deck",
+      "readOnly": false,
+      "inputSketch": "deckId, revision, format, locale, stage, options",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "restore_revision",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, targetRevision",
+      "requiresIdempotency": true,
+      "destructive": true,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "create_backup",
+      "readOnly": false,
+      "inputSketch": "deckId, revision",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "open_presentation",
+      "readOnly": false,
+      "inputSketch": "deckId, revision (return local link or optional App)",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "new revision/job/artifact or typed error"
+    },
+    {
+      "name": "get_template_examples",
+      "readOnly": true,
+      "inputSketch": "templateId, variantId?, locale?",
+      "output": "structured result or typed error"
+    },
+    {
+      "name": "search_icons",
+      "readOnly": true,
+      "inputSketch": "query, style?, limit",
+      "output": "structured result or typed error"
+    },
+    {
+      "name": "preview_commands",
+      "readOnly": true,
+      "inputSketch": "scope, expectedRevision, typed commands",
+      "output": "structured result or typed error"
+    },
+    {
+      "name": "list_session_state",
+      "readOnly": true,
+      "inputSketch": "authorized sessionId",
+      "output": "structured result or typed error"
+    },
+    {
+      "name": "control_presenter",
+      "readOnly": false,
+      "inputSketch": "sessionId, expectedSeq, typed navigation/stage/pause/blackout command",
+      "output": "structured result or typed error",
+      "requiresIdempotency": true,
+      "destructive": false
+    }
+  ],
+  "resources": [
+    "slideforge://decks/{id}",
+    "slideforge://decks/{id}/slides/{slideId}",
+    "slideforge://templates/{id}",
+    "slideforge://artifacts/{id}",
+    "slideforge://skills/{name}"
+  ],
+  "prompts": [
+    "create-academic-deck",
+    "review-slide",
+    "repair-deck",
+    "translate-deck",
+    "motion-review"
+  ]
+}
