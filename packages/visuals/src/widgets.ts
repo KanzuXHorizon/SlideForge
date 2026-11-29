@@ -186,37 +186,11 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, theme: SlideThemeSpec
   const id = slide.template?.id;
   const bg = surfaceFill(theme);
   const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
-  if (id === 'title' || id === 'cover' || id === 'section' || id === 'headline2') {
-    const marks: Mark[] = [];
-    if (id === 'section') {
-      marks.push(makeText(slide.visualData?.sectionNumber ?? '01', slot.x, slot.y + 72, 68, {
-        weight: 700, fill: theme.coverAccent, backgroundFill: theme.coverBg, targetId: 'title',
-      }));
-    } else if (id === 'headline2') {
-      marks.push({ kind: 'rect', x: slot.x, y: slot.y + 24, width: 220, height: 8, radius: 4, fill: theme.coverAccent, targetId: 'title' });
-    } else {
-      // Editorial cover geometric framing inside slot (below title/subtitle, zero text overlap).
-      const items = (slide.items ?? []).slice(0, 3);
-      if (items.length > 0) {
-        const colW = (slot.width - 24 * (items.length - 1)) / items.length;
-        items.forEach((it, idx) => {
-          const cx = slot.x + idx * (colW + 24);
-          marks.push({ kind: 'rect', x: cx, y: slot.y + 48, width: colW, height: 2, fill: theme.coverAccent, targetId: 'cover-accent' });
-          marks.push(makeText(it.title, cx, slot.y + 92, 24, {
-            weight: 700, fill: theme.coverInk, maxWidth: colW - 12, backgroundFill: theme.coverBg, targetId: 'cover-accent',
-          }));
-          if (it.body) {
-            marks.push(makeText(it.body, cx, slot.y + 128, 20, {
-              fill: theme.coverMuted, maxWidth: colW - 12, backgroundFill: theme.coverBg, targetId: 'cover-accent',
-            }));
-          }
-        });
-      } else {
-        marks.push({ kind: 'rect', x: slot.x, y: slot.y + 36, width: slot.width, height: 2, fill: theme.coverAccent, targetId: 'cover-accent' });
-      }
-    }
-    return marks;
-  }
+  if (id === 'section') return [makeText(slide.visualData?.sectionNumber ?? '01', slot.x, slot.y + 72, 68, {
+    weight: 700, fill: theme.coverAccent, backgroundFill: theme.coverBg, targetId: 'title',
+  })];
+  if (id === 'headline2') return [{ kind: 'rect', x: slot.x, y: slot.y + 24, width: 220, height: 8,
+    radius: 4, fill: theme.coverAccent, targetId: 'title' }];
   if (id === 'user_testimonial') {
     const quoteBg = theme.coverBg;
     const marks: Mark[] = [panelBox(slot, quoteBg, radius, 'quote', theme.border)];

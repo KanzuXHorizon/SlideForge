@@ -101,3 +101,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Line and area charts support editable endpoint labels, a named reference and focus series through the shared chart-style command. Verified EN/VI renders, missing values, Studio persistence and real MCP transport.
 - Visual, Studio, export and protocol suites passed. See `harness/reviews/design-overhaul-line-labels.md`. Next improve title-cover hierarchy and preserve all supporting groups.
+
+## Title-cover composition checkpoint
+
+- Measured the headline, body and supporting groups. The title cover keeps the fourth group and reflows artwork into a separate region. Retested a short cover, a long Vietnamese cover, and real artwork in Chromium.
+- Visual, motion, RAW comparisons and export passed. See `harness/reviews/design-overhaul-covers.md`. Next add editable waterfall subtotals and verify cumulative truth.

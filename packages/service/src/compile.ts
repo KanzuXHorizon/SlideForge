@@ -17,9 +17,16 @@ function headerChrome(
   headerX: number,
   headerWidth: number,
   theme: SlideThemeSpec,
+  titleTop?: number,
 ): Mark[] {
   if (cover && coverHeader) {
     const accent = theme.coverAccent;
+    if (titleTop !== undefined) {
+      const bracket = theme.headerStyle === 'editorial-rule';
+      const width = bracket ? 196 : theme.headerStyle === 'swiss-index' ? 84 : 116;
+      return [{ kind: 'rect', x: headerX, y: titleTop - 34, width, height: bracket ? 3 : 6,
+        radius: theme.surfaceStyle === 'swiss-sharp' || bracket ? 0 : 3, fill: accent }];
+    }
     switch (theme.headerStyle) {
       case 'editorial-rule':
         return [
@@ -174,7 +181,7 @@ export function compileSlide(
   const theme = resolveSlideTheme(deckTheme);
   const { title, body, chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = plan;
   const cover = tone === 'navy';
-  const coverHeader = (title[0]?.y ?? 0) > 250;
+  const coverHeader = 'coverArtwork' in plan || (title[0]?.y ?? 0) > 250;
   const background = cover ? theme.coverBg : theme.background;
   const marks: Mark[] = [];
   for (const { id, geometry, fill, shape } of slide.shapes ?? []) {
@@ -184,7 +191,8 @@ export function compileSlide(
       : { kind: 'rect', ...geometry, radius: shape === 'rounded' ? 18 : 0, fill, targetId });
   }
   if (title.length || body.length || slide.rows.length) {
-    marks.push(...headerChrome(coverHeader, cover, headerX, headerWidth, theme));
+    marks.push(...headerChrome(coverHeader, cover, headerX, headerWidth, theme,
+      'coverTop' in plan ? plan.coverTop : undefined));
   }
   if (!cover) {
     const occupiedMaxX = Math.max(0, ...[...title, ...body].map((m) => m.bounds.x + m.bounds.width));
@@ -214,14 +222,30 @@ export function compileSlide(
   }
 
   const templateId = slide.template?.id ?? 'standard';
-  if (groupOrLegacyChartTemplates.has(templateId)) {
+  if ('coverDetails' in plan && plan.coverDetails && plan.coverArtwork) {
+    for (const item of plan.coverDetails) {
+      marks.push(...item.title.map((line): Mark => ({ ...line, kind: 'text', fill: theme.coverInk,
+        backgroundFill: background, textRole: 'chart', targetId: 'cover-accent' })));
+      marks.push(...item.body.map((line): Mark => ({ ...line, kind: 'text', fill: theme.coverMuted,
+        backgroundFill: background, textRole: 'chart', targetId: 'cover-accent' })));
+    }
+    if (plan.coverDetails.length) {
+      const right = Math.max(...plan.coverDetails.flatMap(({ title, body }) =>
+        [...title, ...body].map(({ bounds }) => bounds.x + bounds.width)));
+      if (Number.isFinite(right) && right > headerX) {
+        marks.push({ kind: 'line', x1: headerX, y1: plan.detailTop, x2: right, y2: plan.detailTop,
+          stroke: theme.coverAccent, strokeWidth: 2, targetId: 'cover-accent' });
+      }
+    }
+    marks.push(...plan.coverArtwork.map((image): Mark => ({ ...image, kind: 'image', targetId: 'artwork' })));
+  } else if (groupOrLegacyChartTemplates.has(templateId)) {
     marks.push(...compileGroups(groups, theme));
     marks.push(...chart(slide, chartTop, locale, theme));
   } else {
     marks.push(...compileVisualTemplate(slide, contentSlot, locale, theme));
   }
 
-  const images = slide.reference?.images?.slice(0, 4) ?? [];
+  const images = 'coverArtwork' in plan ? [] : slide.reference?.images?.slice(0, 4) ?? [];
   const artworkTop = slide.rows.length && groupOrLegacyChartTemplates.has(templateId)
     ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)
     : Math.max(320, chartTop);

@@ -2,12 +2,20 @@ import type { Slide } from '@slideforge/contracts';
 import { describeTemplate } from '@slideforge/templates';
 import { layoutText } from './text.js';
 import { planGroups, usesGroupLayout } from './groups.js';
+import { planTitleCover } from './cover.js';
 export { positionText } from './text.js';
 
 export function planSlide(slide: Slide) {
   const template = slide.template ?? { id: 'standard' };
   const meta = describeTemplate(template.id);
   const { tone, archetype } = meta;
+  if (template.id === 'title' || template.id === 'cover') {
+    const plan = planTitleCover(slide);
+    return {
+      ...plan, tone, layoutMode: 'default' as const, groups: [], chartTop: plan.detailTop,
+      contentSlot: { x: plan.headerX, y: plan.detailTop, width: plan.headerWidth, height: Math.max(0, 992 - plan.detailTop) },
+    };
+  }
   const cover = archetype === 'cover' || archetype === 'divider' || archetype === 'statement';
   const isGroup = usesGroupLayout(template.id);
   const splitMode = !cover && !isGroup && template.id !== 'standard'

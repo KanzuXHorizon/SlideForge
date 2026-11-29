@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Improve title-cover composition and preserve all authored supporting groups. Check long English and Vietnamese covers and artwork separation.",
+  "nextAction": "Add editable waterfall subtotal and total semantics through Studio and MCP, then verify cumulative geometry and export coverage.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Editable line chart endpoint labels, focus and references",
-    "evidence": "harness/reviews/design-overhaul-line-labels.md"
+    "lastVerifiedSlice": "Measured title covers that retain supporting copy and keep artwork separate",
+    "evidence": "harness/reviews/design-overhaul-covers.md"
   }
 }

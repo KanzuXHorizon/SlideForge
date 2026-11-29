@@ -6,6 +6,9 @@ import { test, expect } from '@playwright/test';
 import { Studio } from '../../packages/service/dist/index.js';
 import { sampleSlideForTemplate } from '../../packages/templates/dist/index.js';
 import { buildPresetTracks } from '../../packages/motion/dist/index.js';
+import { compileSlide } from '../../packages/service/dist/compile.js';
+import { renderSvg } from '../../packages/renderer/dist/index.js';
+import { prepareImage } from '../../packages/assets/dist/index.js';
 
 const examples = [
   ['cover', 'Field research seminar', 'Methods, findings and next studies', []],
@@ -43,6 +46,24 @@ async function renderGrid(page, renders, outPath) {
   expect(dimensions).toEqual(renders.map(() => [1920, 1080]));
   await page.screenshot({ path: outPath, fullPage: true });
 }
+
+test('cover composition retains real attached artwork alongside measured text', async ({ page }) => {
+  const artwork = prepareImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520"><rect width="400" height="520" fill="#DDE3E9"/><path d="M 30 452 L 128 128 L 222 330 L 329 76 L 383 452 Z" fill="#155B98"/><circle cx="108" cy="97" r="37" fill="#BB671A"/></svg>'));
+  const slide = sampleSlideForTemplate('title', 'vi-VN');
+  const scene = compileSlide({ ...slide, reference: {
+    template: 'title', items: [], charts: [], images: [artwork.descriptor.sha256],
+  } }, undefined, 'vi-VN', { id: 'editorial-premium' });
+  const svg = renderSvg(scene, (hash) => hash === artwork.descriptor.sha256
+    ? { mime: artwork.descriptor.mime, base64: artwork.bytes.toString('base64') }
+    : undefined);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.setContent(`<!doctype html><html lang="vi"><body style="margin:0">${svg}</body></html>`);
+  await expect(page.locator('svg image')).toHaveCount(1);
+  await expect(page.locator('svg image')).toHaveAttribute('href', /^data:image\/svg\+xml;base64,/);
+  await page.evaluate(() => document.fonts.ready);
+  await mkdir('artifacts/polish/measured-covers-final', { recursive: true });
+  await page.screenshot({ path: 'artifacts/polish/measured-covers-final/editorial-artwork-vi.png' });
+});
 
 test('render and inspect distinct first-wave academic templates', async ({ page }) => {
   const folder = await mkdtemp(join(tmpdir(), 'slideforge-template-'));

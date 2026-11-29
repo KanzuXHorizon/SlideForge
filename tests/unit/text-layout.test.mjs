@@ -377,3 +377,31 @@ test('line labels refer to measured endpoints and reference values without bridg
   assert.ok(marks.some((mark) => mark.kind === 'path' && mark.opacity < 1));
   assert.deepEqual(inspectSceneQuality(scene), []);
 });
+
+test('title covers retain all supporting text and fit artwork beside the headline', () => {
+  const slide = {
+    title: 'Kiểm chứng chất lượng bố cục và nội dung bài trình chiếu học thuật song ngữ',
+    body: 'Đo hình học, xác minh bằng chứng, và bảo toàn dữ liệu trong các bản kết xuất.',
+    template: { id: 'title' }, rows: [],
+    items: Array.from({ length: 4 }, (_, index) => ({ id: `item-${index}`, title: `Giai đoạn ${index + 1}`,
+      body: 'Đối chiếu nguồn và đo khoảng cách giữa tất cả thành phần.' })),
+  };
+  const plain = compileSlide(slide);
+  const caption = plain.marks.filter((mark) => mark.kind === 'text' && mark.targetId === 'cover-accent').map((mark) => mark.text).join(' ');
+  assert.ok(caption.includes('Giai đoạn 4'));
+  assert.equal(caption.split(slide.items[0].body).length - 1, 4);
+  assert.deepEqual(inspectSceneQuality(plain), []);
+  assert.equal(planSlide(slide).canFit, true);
+  const assetSha256 = 'a'.repeat(64);
+  const illustrated = { ...slide, reference: { template: 'title', items: [], charts: [], images: [assetSha256] } };
+  const scene = compileSlide(illustrated);
+  const image = scene.marks.find((mark) => mark.kind === 'image');
+  assert.equal(image.assetSha256, assetSha256);
+  assert.ok(scene.marks.filter((mark) => mark.kind === 'text').every(({ bounds }) => bounds.x + bounds.width < image.x));
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const short = compileSlide({ ...slide, title: 'Field methods', body: '', items: [] });
+  assert.equal(short.marks.filter((mark) => mark.kind === 'rect').length, 1, 'one header accent without decorative lower bars');
+  const balanced = planSlide({ ...slide, title: 'Hệ thống trình bày song ngữ chuẩn mực' }).title;
+  assert.equal(balanced.length, 2);
+  assert.ok(Math.min(...balanced.map(({ bounds }) => bounds.width)) >= 0.45 * Math.max(...balanced.map(({ bounds }) => bounds.width)));
+});
