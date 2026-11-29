@@ -357,3 +357,23 @@ test('bilingual slides fit their columns to full authored copy and report an inc
   assert.ok(!partialScene.marks.some((mark) => mark.targetId === 'bilingual' && mark.kind === 'line'));
   assert.ok(critiqueSlideDesign(partial, partialScene).issues.some(({ code }) => code === 'INCOMPLETE_BILINGUAL_COPY'));
 });
+
+test('line labels refer to measured endpoints and reference values without bridging gaps', () => {
+  const slide = { title: 'Latency', body: '', rows: [], template: { id: 'chart_line' },
+    chartStyle: { showEndLabels: true, showLegend: false, referenceLine: { value: 25, label: 'Target' }, focusSeriesIndex: 0 },
+    visualData: { categories: ['2023', '2024', '2025', '2026'], valueUnit: 'ms', series: [
+      { name: 'Observed', values: [13, null, 20, 26] },
+      { name: 'Baseline', values: [14, 21, 25.5, null] },
+    ] },
+  };
+  const scene = compileSlide(slide);
+  const marks = scene.marks.filter((mark) => mark.targetId === 'chart');
+  const texts = marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text);
+  assert.ok(texts.includes('Observed · 26 ms'));
+  assert.ok(texts.includes('Baseline · 25.5 ms (2025)'));
+  assert.ok(texts.includes('Target · 25 ms'));
+  assert.ok(!texts.includes('Baseline'));
+  assert.equal(marks.filter((mark) => mark.kind === 'path').length, 2);
+  assert.ok(marks.some((mark) => mark.kind === 'path' && mark.opacity < 1));
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});

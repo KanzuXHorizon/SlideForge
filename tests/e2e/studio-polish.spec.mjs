@@ -260,3 +260,44 @@ test('Studio edits a bilingual pair and diagnoses missing authored copy', async 
     await app.close();
   }
 });
+
+test('Studio persists line labels and a reference and can remove the reference', async ({ page }) => {
+  const app = await launchStudio('studio-line-annotations');
+  try {
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Measurement trend');
+    await page.getByRole('button', { name: 'New presentation' }).click();
+    await page.locator('summary', { hasText: 'Template and content groups' }).click();
+    await page.getByPlaceholder('Search templates').fill('Line Chart');
+    await page.getByLabel('Slide template').selectOption('chart_line');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    for (const [index, label, value] of [[1, '2025', '12'], [2, '2026', '18']]) {
+      await page.getByRole('button', { name: 'Add data row' }).click();
+      await page.getByLabel(`Category ${index}`).fill(label);
+      await page.getByLabel(`Value ${index}`).fill(value);
+    }
+    const section = page.locator('summary', { hasText: 'Line chart labels and reference' });
+    await section.click();
+    await page.getByRole('checkbox', { name: 'Show endpoint labels' }).check();
+    await page.getByRole('checkbox', { name: 'Show reference line' }).check();
+    await page.getByLabel('Reference label').fill('Review threshold');
+    await page.getByLabel('Reference value').fill('15');
+    const save = page.getByRole('button', { name: 'Save slide' });
+    const read = async () => {
+      const src = await page.getByAltText('Slide preview').getAttribute('src');
+      return (await page.request.get(new URL(src, page.url()).href)).text();
+    };
+    await save.click();
+    await expect.poll(read).toContain('Review threshold · 15');
+    expect(await read()).toContain('Value · 18');
+    await page.reload();
+    await section.click();
+    await expect(page.getByLabel('Reference value')).toHaveValue('15');
+    await page.getByRole('checkbox', { name: 'Show reference line' }).uncheck();
+    await save.click();
+    await expect.poll(read).not.toContain('Review threshold');
+    expect(await read()).toContain('Value · 18');
+  } finally {
+    await app.close();
+  }
+});

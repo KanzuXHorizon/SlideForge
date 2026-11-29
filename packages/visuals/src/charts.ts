@@ -2,9 +2,11 @@ import type { LocaleTag, Slide } from '@slideforge/contracts';
 import { measureText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
+import { endpointGutter, endpointMarks } from './line-labels.js';
 import {
   contrastTextFor,
   extractCategoriesAndSeries,
+  formatMeasure,
   formatNum,
   formatPercentPoints,
   makeText,
@@ -144,38 +146,71 @@ function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rank
 
 function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: boolean, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const style = slide.chartStyle;
+  const reference = style?.referenceLine;
+  const unit = slide.visualData?.valueUnit;
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
-  marks.push(...legendMarks(series, slot.x + 36, slot.y + 42, theme, bg));
-  const y = slot.y + 82;
-  const height = slot.height - 154;
+  const showLegend = style?.showLegend !== false;
+  const coloredSeries = series.map((item, index) => ({
+    ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? theme.series[index % theme.series.length]!,
+  }));
+  if (showLegend) marks.push(...legendMarks(coloredSeries, slot.x + 36, slot.y + 42, theme, bg));
+  if (reference) marks.push(makeText(`${reference.label} · ${formatMeasure(locale, reference.value, unit)}`,
+    slot.x + 36, slot.y + (showLegend ? 80 : 42), 22,
+    { weight: 600, maxWidth: slot.width - 72, fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
+  const y = slot.y + (reference && showLegend ? 116 : 82);
+  const height = slot.y + slot.height - y - 72;
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+  if (reference) allVals.push(reference.value);
   const min = Math.min(0, ...allVals);
   const max = Math.max(0, ...allVals);
-  const axis = verticalValueAxis(slot, y, height, min, max, locale, theme, bg);
+  const endpoints = coloredSeries.flatMap((item, index) => {
+    const last = item.values.findLastIndex((value, position) => value !== null && position < categories.length);
+    if (last < 0) return [];
+    const value = item.values[last]!;
+    const current = last === categories.length - 1;
+    return [{ index, last, value, current, text: `${item.name} · ${formatMeasure(locale, value, unit)}${current ? '' : ` (${categories[last]})`}` }];
+  });
+  const labels = style?.showEndLabels ? endpoints : [];
+  const gutter = endpointGutter(labels.map(({ text }) => text), slot.width);
+  const axis = verticalValueAxis({ ...slot, width: slot.width - gutter }, y, height, min, max, locale, theme, bg);
   const plot: Rect = { x: axis.x, y, width: axis.width, height };
   const zeroY = axis.position(0);
   marks.push(...axis.marks);
+  if (reference) {
+    const refY = axis.position(reference.value);
+    for (let x = plot.x; x < plot.x + plot.width; x += 20) {
+      marks.push({ kind: 'line', x1: x, y1: refY, x2: Math.min(x + 12, plot.x + plot.width), y2: refY,
+        stroke: theme.muted, strokeWidth: 2, targetId: 'chart' });
+    }
+  }
 
   const stepX = categories.length > 1 ? plot.width / (categories.length - 1) : plot.width / 2;
   categories.forEach((cat, i) => {
     const cx = categories.length > 1 ? plot.x + i * stepX : plot.x + plot.width / 2;
     marks.push(makeText(cat, cx, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, fill: theme.ink, backgroundFill: bg, targetId: 'chart' }));
   });
-  series.forEach((s, si) => {
-    const color = s.color ?? theme.series[si % theme.series.length]!;
-    let segment: Array<{ x: number; y: number; v: number }> = [];
+  coloredSeries.forEach((s, si) => {
+    const color = s.color;
+    const focus = style?.focusSeriesIndex;
+    const muted = focus != null && coloredSeries[focus] && focus !== si;
+    const opacity = muted ? 0.42 : 1;
+    const last = endpoints.find(({ index }) => index === si)?.last;
+    let segment: Array<{ x: number; y: number; index: number }> = [];
     const flush = () => {
       if (segment.length >= 2) {
         const d = segment.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
         if (area) {
           const areaD = `${d} L ${segment.at(-1)!.x.toFixed(1)} ${zeroY.toFixed(1)} L ${segment[0]!.x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
-          marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22, bounds: plot, targetId: 'chart' });
+          marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22 * opacity, bounds: plot, targetId: 'chart' });
         }
-        marks.push({ kind: 'path', d, stroke: color, strokeWidth: 4, bounds: plot, targetId: 'chart' });
+        marks.push({ kind: 'path', d, stroke: color, strokeWidth: focus === si ? 5 : 4, opacity, bounds: plot, targetId: 'chart' });
       }
       for (const pt of segment) {
-        marks.push({ kind: 'ellipse', x: pt.x - 7, y: pt.y - 7, width: 14, height: 14, fill: color, stroke: bg, strokeWidth: 2, targetId: 'chart' });
+        const radius = pt.index === last && style?.showEndLabels ? 10 : 7;
+        marks.push({ kind: 'ellipse', x: pt.x - radius, y: pt.y - radius,
+          width: 2 * radius, height: 2 * radius, fill: color, stroke: bg, strokeWidth: 2, opacity, targetId: 'chart' });
       }
       segment = [];
     };
@@ -186,10 +221,12 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
       }
       const x = categories.length > 1 ? plot.x + ci * stepX : plot.x + plot.width / 2;
       const y = axis.position(val);
-      segment.push({ x, y, v: val });
+      segment.push({ x, y, index: ci });
     });
     flush();
   });
+  marks.push(...endpointMarks(labels.map(({ text, value, current }) => ({ text, current: current && categories.length > 1, y: axis.position(value) })),
+    plot, gutter, theme, bg));
   return marks;
 }
 

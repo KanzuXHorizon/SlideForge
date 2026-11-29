@@ -659,6 +659,8 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
     case 'chart_area':
       return {
         ...common,
+        chartStyle: { showEndLabels: true, showLegend: false, focusSeriesIndex: 0,
+          referenceLine: { value: 30, label: label('Review threshold', 'Ngưỡng rà soát') } },
         visualData: {
           categories: ['2022', '2023', '2024', '2025', '2026'],
           series: [

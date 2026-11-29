@@ -96,3 +96,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Replaced full-height panels and fallback copy with measured author-supplied text columns. Added Studio editing and a finding for incomplete pairs.
 - Verified both EN/VI browser renders, visual regressions, six Studio journeys, localization, export and MCP. See `harness/reviews/design-overhaul-bilingual.md`. Next emphasize real line-chart endpoints and keep missing values visible as gaps.
+
+## Line chart annotation checkpoint
+
+- Line and area charts support editable endpoint labels, a named reference and focus series through the shared chart-style command. Verified EN/VI renders, missing values, Studio persistence and real MCP transport.
+- Visual, Studio, export and protocol suites passed. See `harness/reviews/design-overhaul-line-labels.md`. Next improve title-cover hierarchy and preserve all supporting groups.

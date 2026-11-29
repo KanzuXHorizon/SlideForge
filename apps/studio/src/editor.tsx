@@ -15,6 +15,7 @@ import { ExportPanel } from './export-panel';
 import { ShapePanel } from './shape-panel';
 import { FlowchartFields } from './flowchart-fields';
 import { BilingualFields, emptyBilingual } from './bilingual-fields';
+import { LineChartFields, lineChartDraft } from './line-chart-fields';
 
 type SlideContentEdit = {
   title: string;
@@ -23,6 +24,7 @@ type SlideContentEdit = {
   notes: string;
   diagram?: VisualData['diagram'];
   bilingual?: VisualData['bilingual'];
+  chartStyle?: Slide['chartStyle'];
 };
 
 function SlideInspector({ slide, busy, save, onDirty }: {
@@ -41,10 +43,14 @@ function SlideInspector({ slide, busy, save, onDirty }: {
   const [graph, setGraph] = useState(originalGraph);
   const [originalPair] = useState(() => slide.template?.id === 'bilingual' ? slide.visualData?.bilingual ?? emptyBilingual : undefined);
   const [pair, setPair] = useState(originalPair);
+  const lineChart = slide.template?.id === 'chart_line' || slide.template?.id === 'chart_area';
+  const [originalLineStyle] = useState(() => lineChart ? lineChartDraft(slide) : undefined);
+  const [lineStyle, setLineStyle] = useState(originalLineStyle);
+  const lineStyleDirty = JSON.stringify(lineStyle) !== JSON.stringify(originalLineStyle);
   const graphDirty = JSON.stringify(graph) !== JSON.stringify(originalGraph);
   const pairDirty = JSON.stringify(pair) !== JSON.stringify(originalPair);
   const dirty = title !== slide.title || body !== slide.body || notes !== (slide.notes ?? '') ||
-    graphDirty || pairDirty || rows.length !== slide.rows.length ||
+    graphDirty || pairDirty || lineStyleDirty || rows.length !== slide.rows.length ||
     rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
 
   useEffect(() => {
@@ -57,9 +63,14 @@ function SlideInspector({ slide, busy, save, onDirty }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const chartStyle = lineStyleDirty && lineStyle ? {
+      showEndLabels: lineStyle.showEndLabels, showLegend: lineStyle.showLegend, focusSeriesIndex: lineStyle.focusSeriesIndex,
+      referenceLine: lineStyle.reference && { label: lineStyle.reference.label, value: Number(lineStyle.reference.value) },
+    } : undefined;
     await save({
       title, body, notes, rows: rows.map(({ label, value }) => ({ label, value: Number(value) })),
       diagram: graphDirty ? graph : undefined, bilingual: pairDirty ? pair : undefined,
+      chartStyle,
     });
   }
 
@@ -89,6 +100,8 @@ function SlideInspector({ slide, busy, save, onDirty }: {
       </fieldset>}
       {graph && <FlowchartFields graph={graph} change={setGraph} />}
       {pair && <BilingualFields pair={pair} change={setPair} />}
+      {lineStyle && <LineChartFields draft={lineStyle} change={setLineStyle}
+        series={slide.visualData?.series?.map(({ name }) => name) ?? []} />}
       <details className="notes">
         <summary>{t("Speaker notes")}</summary>
         <label><span className="sr-only">{t("Private speaker notes")}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -251,12 +264,13 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
         <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
-          save={({ title, body, rows, notes, diagram, bilingual }) => {
+          save={({ title, body, rows, notes, diagram, bilingual, chartStyle }) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
             ];
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
             if (diagram) commands.push({ operation: 'updateDiagram', slideId, diagram });
+            if (chartStyle) commands.push({ operation: 'updateChartStyle', slideId, style: chartStyle });
             if (bilingual) commands.push({
               operation: 'updateVisualData', slideId, visualData: { ...slide.visualData, bilingual },
             });

@@ -263,6 +263,16 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     const setPreview = await call('render_slide', { deckId, slideId: s2 });
     const setResource = (await client.readResource({ uri: setPreview.uri })).contents[0];
     assert.match(setResource.text, /Shared evidence checks/);
+    await batch([
+      { operation: 'switchTemplate', slideId: s1, template: { id: 'chart_line' } },
+      { operation: 'updateChartStyle', slideId: s1, style: {
+        showEndLabels: true, showLegend: false, referenceLine: { label: 'Review threshold', value: 20 },
+      } },
+    ]);
+    const trend = await call('render_slide', { deckId, slideId: s1 });
+    const trendResource = (await client.readResource({ uri: trend.uri })).contents[0];
+    assert.match(trendResource.text, /Review threshold · 20/);
+    assert.match(trendResource.text, /Value · 30/);
 
     // Motion, transition, notes, sources, translation
     const stageId = randomUUID();

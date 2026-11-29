@@ -16,6 +16,18 @@ export const slideBody = displayText.max(320);
 export const notesSchema = displayText.max(65000);
 const hexColor = z.string().regex(/^#[a-fA-F0-9]{6}$/u);
 
+export const chartStyleSchema = z.strictObject({
+  accent: hexColor.optional(),
+  showLegend: z.boolean().optional(),
+  mode: z.enum(['grouped', 'stacked', 'bar', 'column']).optional(),
+  showEndLabels: z.boolean().optional(),
+  focusSeriesIndex: z.number().int().min(0).max(11).nullable().optional(),
+  referenceLine: z.strictObject({
+    label: displayText.trim().min(1).max(80),
+    value: z.number().min(-1e12).max(1e12),
+  }).nullable().optional(),
+});
+
 export const rowsSchema = z.array(z.strictObject({
   label: displayText.trim().min(1).max(24).regex(/^[^\t\r\n]+$/u, 'Use a single-line category.'),
   value: z.number().min(-1e9).max(1e9),
@@ -131,7 +143,7 @@ export const slideCommandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('createDataset'), slideId: entityId, rows: rowsSchema }),
   z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows: rowsSchema }),
   z.strictObject({ operation: z.literal('linkStatistic'), slideId: entityId, statId: z.string().max(64), label: displayText.max(80), rowIndex: z.number().int().min(0).max(5), mode: z.enum(['value', 'sum', 'avg']).default('value') }),
-  z.strictObject({ operation: z.literal('updateChartStyle'), slideId: entityId, style: z.strictObject({ accent: hexColor.optional(), showLegend: z.boolean().optional(), mode: z.enum(['grouped', 'stacked', 'bar', 'column']).optional() }) }),
+  z.strictObject({ operation: z.literal('updateChartStyle'), slideId: entityId, style: chartStyleSchema }),
   z.strictObject({ operation: z.literal('updateTable'), slideId: entityId, table: tableDataSchema }),
   z.strictObject({ operation: z.literal('updateDiagram'), slideId: entityId, diagram: diagramDataSchema }),
   z.strictObject({ operation: z.literal('updateNotes'), slideId: entityId, notes: notesSchema }),

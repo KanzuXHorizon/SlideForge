@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Reproduce line-chart endpoint readability. Add measured endpoint labels and editable annotation settings while preserving gaps and original data.",
+  "nextAction": "Improve title-cover composition and preserve all authored supporting groups. Check long English and Vietnamese covers and artwork separation.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Open bilingual columns with measured copy and Studio authoring",
-    "evidence": "harness/reviews/design-overhaul-bilingual.md"
+    "lastVerifiedSlice": "Editable line chart endpoint labels, focus and references",
+    "evidence": "harness/reviews/design-overhaul-line-labels.md"
   }
 }

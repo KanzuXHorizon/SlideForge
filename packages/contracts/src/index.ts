@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
 import { visualDataSchema } from './visuals.js';
 import {
+  chartStyleSchema,
   commandSchema,
   deckTitle,
   displayText,
@@ -136,11 +137,7 @@ const slideSchema = z.strictObject({
   linkedStats: z.array(z.strictObject({
     id: z.string().max(64), label: displayText.max(80), rowIndex: z.number().int().min(0).max(5), mode: z.enum(['value', 'sum', 'avg']),
   })).max(12).optional(),
-  chartStyle: z.strictObject({
-    accent: z.string().regex(/^#[a-fA-F0-9]{6}$/u).optional(),
-    showLegend: z.boolean().optional(),
-    mode: z.enum(['grouped', 'stacked', 'bar', 'column']).optional(),
-  }).optional(),
+  chartStyle: chartStyleSchema.optional(),
   hidden: z.boolean().optional(),
   trashed: z.boolean().optional(),
   translations: z.partialRecord(localeTagSchema, localizedTextSchema).optional(),
