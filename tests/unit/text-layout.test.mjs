@@ -101,7 +101,9 @@ test('split layouts position copy and visual slot in distinct columns and prefli
 
   const sceneA = compileSlide(slideA, planLeft, 'en-US', { id: 'editorial-premium' });
   const critique = critiqueSlideDesign(slideA, sceneA);
-  assert.ok(critique.score >= 85);
+  assert.equal(critique.technicalStatus, 'checks-passed');
+  assert.equal(critique.designReview, 'heuristic-unreviewed');
+  assert.equal('score' in critique, false);
   assert.deepEqual(critique.recommendedVariants, ['default', 'split-left', 'split-right']);
 
   const repeatedSlides = Array.from({ length: 3 }, (_, idx) => ({
@@ -118,5 +120,39 @@ test('split layouts position copy and visual slot in distinct columns and prefli
   const preflight = auditDeckPreflight(deck, repeatedSlides.map((s) => ({ slide: s, scene: compileSlide(s) })));
   assert.equal(preflight.storyAudit.maxConsecutiveSameTemplate, 3);
   assert.ok(preflight.deckFindings.some((f) => f.code === 'CONSECUTIVE_TEMPLATE_REPEAT'));
+  assert.deepEqual(preflight.deckFindings.find((f) => f.code === 'REPEATED_HEADLINE')?.slideIds, repeatedSlides.map((s) => s.id));
+  assert.equal('overallScore' in preflight, false);
   assert.equal(preflight.ready, true);
+});
+
+test('preflight distinguishes weak design from visual content loss and invalid decision graphs', () => {
+  const slide = { title: 'Field results', body: 'One observation', rows: [] };
+  const scene = compileSlide(slide);
+  const title = scene.marks.find((mark) => mark.targetId === 'title' && mark.kind === 'text');
+  const body = scene.marks.find((mark) => mark.targetId === 'body' && mark.kind === 'text');
+  title.size = 44;
+  body.size = 40;
+  scene.marks.unshift({ kind: 'rect', x: 80, y: 300, width: 1760, height: 690, fill: '#EEEEEE' });
+  const weak = critiqueSlideDesign(slide, scene);
+  assert.equal(weak.technicalStatus, 'checks-passed');
+  assert.ok(weak.issues.some(({ code, category }) => code === 'WEAK_HEADLINE_HIERARCHY' && category === 'design'));
+  assert.ok(weak.issues.some(({ code }) => code === 'UNDERUSED_PANEL'));
+
+  const venn = { ...slide, template: { id: 'vennDiagram' }, items: [
+    { id: 'a', title: 'Participants with prior experience administering longitudinal field trials', body: '' },
+    { id: 'b', title: 'Staff', body: '' },
+  ] };
+  const clipped = critiqueSlideDesign(venn, compileSlide(venn));
+  assert.ok(clipped.issues.some(({ code, category, severity }) => code === 'TRUNCATED_VISUAL_TEXT' && category === 'communication' && severity === 'error'));
+  assert.equal(clipped.technicalStatus, 'issues-found');
+  const intentional = { ...venn, items: [{ id: 'a', title: 'Wait…', body: '' }, venn.items[1]] };
+  assert.ok(!critiqueSlideDesign(intentional, compileSlide(intentional)).issues.some(({ code }) => code === 'TRUNCATED_VISUAL_TEXT'));
+
+  const flow = { ...slide, template: { id: 'flow_chart' }, visualData: { diagram: {
+    nodes: [{ id: 'test', label: 'Accepted?', role: 'decision' }, { id: 'done', label: 'Done' }],
+    edges: [{ from: 'test', to: 'done' }, { from: 'test', to: 'missing' }],
+  } } };
+  const branching = critiqueSlideDesign(flow, compileSlide(flow));
+  assert.ok(branching.issues.some(({ code }) => code === 'INCOMPLETE_DECISION_BRANCHES'));
+  assert.ok(branching.issues.some(({ code }) => code === 'INVALID_DIAGRAM_EDGE'));
 });

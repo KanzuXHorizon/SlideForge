@@ -17,7 +17,7 @@ import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@sli
 import { Artifacts } from './artifacts.js';
 import { compileSlide } from './compile.js';
 import { JobManager } from './jobs.js';
-import { localizedSlide, translationStatus, validateTranslation } from './localization.js';
+import { localizationAuditIssues, localizedSlide, translationStatus, validateTranslation } from './localization.js';
 import { Presentations } from './presentation.js';
 
 const motionTargets = new Set([
@@ -303,7 +303,7 @@ export class Studio {
     const lang = locale ?? deck.sourceLocale ?? 'en-US';
     const localized = localizedSlide(deck, slide, lang);
     const scene = compileSlide(localized, undefined, lang, deck.theme);
-    return critiqueSlideDesign(localized, scene);
+    return critiqueSlideDesign(localized, scene, localizationAuditIssues(deck, slide, lang));
   }
 
   preflightDeck(deckId: string, revision?: number, locale?: LocaleTag) {
@@ -313,7 +313,11 @@ export class Studio {
       .filter((s) => !s.trashed && !s.hidden)
       .map((slide) => {
         const localized = localizedSlide(deck, slide, lang);
-        return { slide: localized, scene: compileSlide(localized, undefined, lang, deck.theme) };
+        return {
+          slide: localized,
+          scene: compileSlide(localized, undefined, lang, deck.theme),
+          issues: localizationAuditIssues(deck, slide, lang),
+        };
       });
     return auditDeckPreflight(deck, compiled);
   }

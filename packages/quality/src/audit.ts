@@ -1,9 +1,9 @@
 import type { Deck, Slide } from '@slideforge/contracts';
-import { planSlide } from '@slideforge/layout';
 import { markBounds, type Scene } from '@slideforge/scene';
 import { validateSlideQuality } from './index.js';
 
 export type CritiqueIssue = {
+  category: 'structure' | 'communication' | 'design';
   severity: 'error' | 'warning' | 'info';
   code: string;
   message: string;
@@ -11,14 +11,14 @@ export type CritiqueIssue = {
 };
 
 export type DesignCritique = {
-  score: number;
+  technicalStatus: 'checks-passed' | 'issues-found';
+  designReview: 'heuristic-unreviewed';
   metrics: {
     projectionWords: number;
     textMarks: number;
     shapeMarks: number;
     contrastFailures: number;
     overflowIssues: number;
-    whitespaceRatio: number;
   };
   issues: CritiqueIssue[];
   recommendedVariants: Array<'default' | 'split-left' | 'split-right'>;
@@ -28,7 +28,7 @@ export type DeckPreflightReport = {
   deckId: string;
   revision: number;
   ready: boolean;
-  overallScore: number;
+  designReview: DesignCritique['designReview'];
   blockingCount: number;
   warningCount: number;
   storyAudit: {
@@ -44,12 +44,7 @@ export type DeckPreflightReport = {
     templateId: string;
     critique: DesignCritique;
   }>;
-  deckFindings: Array<{
-    severity: 'error' | 'warning' | 'info';
-    code: string;
-    message: string;
-    slideIds?: string[];
-  }>;
+  deckFindings: Array<CritiqueIssue & { slideIds?: string[] }>;
 };
 
 function countWords(text: string): number {
@@ -57,7 +52,7 @@ function countWords(text: string): number {
   return trimmed ? trimmed.split(/\s+/u).length : 0;
 }
 
-const GENERIC_COPY_RE = /\b(Sample:|Mẫu:|lorem ipsum|placeholder text)\b/iu;
+const GENERIC_COPY_RE = /(?:^|\s)(?:Sample:|Mẫu:|lorem ipsum\b|placeholder text\b)/iu;
 
 const SPLIT_FRIENDLY_ARCHETYPES = new Set([
   'chart_column', 'chart_bar', 'chart_line', 'chart_area', 'chart_waterfall', 'chart_pie', 'slicechart',
@@ -66,18 +61,47 @@ const SPLIT_FRIENDLY_ARCHETYPES = new Set([
   'math', 'code', 'product_laptop', 'image',
 ]);
 
-export function critiqueSlideDesign(slide: Slide, scene: Scene): DesignCritique {
-  const quality = validateSlideQuality(slide, scene);
+function diagramIssues(slide: Slide): CritiqueIssue[] {
+  const graph = slide.visualData?.diagram;
+  if (!graph) return [];
+  const ids = new Set(graph.nodes.map(({ id }) => id));
+  const edges = graph.edges ?? [];
+  const validEdges = edges.filter(({ from, to }) => ids.has(from) && ids.has(to));
   const issues: CritiqueIssue[] = [];
+  if (validEdges.length !== edges.length) issues.push({
+    category: 'communication', severity: 'error', code: 'INVALID_DIAGRAM_EDGE',
+    message: 'An edge refers to a missing node.',
+    suggestion: 'Reconnect each edge to existing nodes.',
+  });
+  for (const node of graph.nodes) {
+    if (node.role !== 'decision') continue;
+    const branches = validEdges.filter(({ from }) => from === node.id);
+    if (new Set(branches.map(({ to }) => to)).size < 2 || branches.some(({ label }) => !label?.trim())) {
+      issues.push({
+        category: 'communication', severity: 'error', code: 'INCOMPLETE_DECISION_BRANCHES',
+        message: `Decision “${node.label}” lacks distinct, labeled outgoing branches.`,
+        suggestion: 'Connect and label each outcome, or use a process node.',
+      });
+    }
+  }
+  return issues;
+}
+
+export function critiqueSlideDesign(slide: Slide, scene: Scene, contextIssues: readonly CritiqueIssue[] = []): DesignCritique {
+  const quality = validateSlideQuality(slide, scene);
+  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide)];
 
   for (const diag of quality.diagnostics) {
     issues.push({
+      category: 'structure',
       severity: 'error',
       code: diag.code,
       message: diag.message,
       suggestion: diag.code === 'CONTRAST_FAILURE'
         ? 'Increase text contrast against card or slide surface.'
-        : 'Shorten copy or select a less dense layout variant.',
+        : diag.code === 'TYPOGRAPHY_FLOOR'
+          ? 'Increase this text size or move the content into a layout with more room.'
+          : 'Reflow the content or split it across slides.',
     });
   }
 
@@ -87,18 +111,36 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene): DesignCritique 
   const shapeMarks = scene.marks.filter((m) => m.kind !== 'text').length;
 
   const canvasArea = scene.width * scene.height;
-  let coveredArea = 0;
-  for (const m of scene.marks) {
-    const b = markBounds(m);
-    const area = Math.max(0, Math.min(scene.width, b.x + b.width) - Math.max(0, b.x)) *
-      Math.max(0, Math.min(scene.height, b.y + b.height) - Math.max(0, b.y));
-    // Clamp individual oversized backing panel contribution so dense inner elements still weigh meaningfully.
-    coveredArea += Math.min(area, canvasArea * 0.45);
-  }
-  const whitespaceRatio = Math.max(0, Math.min(1, Number((1 - Math.min(0.95, coveredArea / canvasArea)).toFixed(2))));
+  const text = scene.marks.filter((mark) => mark.kind === 'text').filter((mark) => mark.text.trim());
+  const headline = text.find((mark) => mark.targetId === 'title');
+  const body = text.find((mark) => mark.targetId === 'body');
+  if (headline && body && headline.size < body.size * 1.25) issues.push({
+    category: 'design', severity: 'warning', code: 'WEAK_HEADLINE_HIERARCHY',
+    message: 'The headline and body are close in size.',
+    suggestion: 'Give the headline a clearer typographic lead.',
+  });
+  const markGeometry = scene.marks.map((mark) => ({ mark, bounds: markBounds(mark) }));
+  const underusedPanel = markGeometry.some(({ mark, bounds: panel }, index) =>
+    mark.kind === 'rect' && mark.fill !== 'none' && panel.width * panel.height > canvasArea * 0.3 &&
+    panel.width < scene.width && panel.height < scene.height &&
+    !markGeometry.slice(index + 1).some(({ bounds: item }) =>
+      item.x >= panel.x && item.y >= panel.y && item.x + item.width <= panel.x + panel.width &&
+      item.y + item.height <= panel.y + panel.height));
+  if (underusedPanel) issues.push({
+    category: 'design', severity: 'warning', code: 'UNDERUSED_PANEL',
+    message: 'A large filled panel contains no foreground marks.',
+    suggestion: 'Remove the empty panel or choose an open layout.',
+  });
+  const truncated = text.filter((mark) => mark.truncated);
+  if (truncated.length) issues.push({
+    category: 'communication', severity: 'error', code: 'TRUNCATED_VISUAL_TEXT',
+    message: `Visual text was cut short in ${truncated.length} rendered field(s).`,
+    suggestion: 'Reflow the visual or use a layout that fits all labels.',
+  });
 
   if (GENERIC_COPY_RE.test(`${slide.title} ${slide.body}`)) {
     issues.push({
+      category: 'communication',
       severity: 'warning',
       code: 'GENERIC_PLACEHOLDER_COPY',
       message: 'Slide contains generic template placeholder copy.',
@@ -108,15 +150,17 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene): DesignCritique 
 
   if (projectionWords > 90) {
     issues.push({
+      category: 'design',
       severity: 'warning',
       code: 'DENSE_PROJECTION_COPY',
-      message: `High projection word count (${projectionWords} words); audiences read < 75 words reliably.`,
+      message: `The headline, body and items total ${projectionWords} words.`,
       suggestion: 'Move detailed supporting prose into speaker notes and tighten slide text.',
     });
   }
 
   if (slide.title.trim().length > 110) {
     issues.push({
+      category: 'design',
       severity: 'warning',
       code: 'LONG_HEADLINE',
       message: 'Headline exceeds 110 characters and may wrap heavily on projection screens.',
@@ -126,6 +170,7 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene): DesignCritique 
 
   if (!slide.title.trim() && !slide.body.trim() && !slide.items?.length && !slide.rows.length && shapeMarks === 0) {
     issues.push({
+      category: 'communication',
       severity: 'warning',
       code: 'EMPTY_SLIDE',
       message: 'Slide appears empty.',
@@ -138,27 +183,20 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene): DesignCritique 
     (d) => d.code === 'LAYOUT_OVERFLOW' || d.code === 'SAFE_AREA_VIOLATION' || d.code === 'TEXT_COLLISION',
   ).length;
 
-  let penalty = contrastFailures * 25 + overflowIssues * 25;
-  for (const issue of issues) {
-    if (issue.severity === 'warning') penalty += 8;
-  }
-  const plan = planSlide(slide);
-  if (!plan.canFit && overflowIssues === 0) penalty += 20;
-
   const tplId = slide.template?.id ?? 'standard';
   const recommendedVariants: Array<'default' | 'split-left' | 'split-right'> = SPLIT_FRIENDLY_ARCHETYPES.has(tplId)
     ? ['default', 'split-left', 'split-right']
     : ['default'];
 
   return {
-    score: Math.max(0, 100 - penalty),
+    technicalStatus: issues.some(({ severity }) => severity === 'error') ? 'issues-found' : 'checks-passed',
+    designReview: 'heuristic-unreviewed',
     metrics: {
       projectionWords,
       textMarks,
       shapeMarks,
       contrastFailures,
       overflowIssues,
-      whitespaceRatio,
     },
     issues,
     recommendedVariants,
@@ -167,22 +205,42 @@ export function critiqueSlideDesign(slide: Slide, scene: Scene): DesignCritique 
 
 export function auditDeckPreflight(
   deck: Deck,
-  compiledSlides: ReadonlyArray<{ slide: Slide; scene: Scene }>,
+  compiledSlides: ReadonlyArray<{ slide: Slide; scene: Scene; issues?: readonly CritiqueIssue[] }>,
 ): DeckPreflightReport {
-  const slideCritiques = compiledSlides.map(({ slide, scene }) => ({
+  const slideCritiques = compiledSlides.map(({ slide, scene, issues }) => ({
     slideId: slide.id,
     title: slide.title,
     templateId: slide.template?.id ?? 'standard',
-    critique: critiqueSlideDesign(slide, scene),
+    critique: critiqueSlideDesign(slide, scene, issues),
   }));
 
   const deckFindings: DeckPreflightReport['deckFindings'] = [];
   const visible = compiledSlides.map((s) => s.slide);
+  if (!visible.length) deckFindings.push({
+    category: 'communication', severity: 'error', code: 'NO_VISIBLE_SLIDES',
+    message: 'The deck has no visible slides.',
+    suggestion: 'Add a slide or unhide a slide.',
+  });
+  const headlineGroups = new Map<string, string[]>();
+  for (const slide of visible) {
+    const title = slide.title.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+    if (title) headlineGroups.set(title, [...(headlineGroups.get(title) ?? []), slide.id]);
+  }
+  for (const ids of headlineGroups.values()) {
+    if (ids.length < 3) continue;
+    deckFindings.push({
+      category: 'communication', severity: 'warning', code: 'REPEATED_HEADLINE',
+      message: `${ids.length} slides have the same headline.`,
+      suggestion: 'Give each slide a headline that states its own takeaway.',
+      slideIds: ids,
+    });
+  }
   const firstTemplate = visible[0]?.template?.id ?? 'standard';
   const hasCoverSlide = firstTemplate === 'title' || firstTemplate === 'cover' || firstTemplate === 'headline2' || firstTemplate === 'section';
 
   if (visible.length >= 3 && !hasCoverSlide) {
     deckFindings.push({
+      category: 'design',
       severity: 'info',
       code: 'MISSING_COVER_SLIDE',
       message: 'Opening slide uses a body template instead of a cover/title template.',
@@ -205,6 +263,7 @@ export function auditDeckPreflight(
   }
   if (maxRun >= 3) {
     deckFindings.push({
+      category: 'design',
       severity: 'warning',
       code: 'CONSECUTIVE_TEMPLATE_REPEAT',
       message: `${maxRun} consecutive slides share the same template layout; vary visual rhythm across slides.`,
@@ -218,6 +277,7 @@ export function auditDeckPreflight(
 
   if (visible.length >= 2 && notesCoverage === 0) {
     deckFindings.push({
+      category: 'communication',
       severity: 'info',
       code: 'NO_SPEAKER_NOTES',
       message: 'None of the slides contain presenter speaker notes.',
@@ -237,16 +297,11 @@ export function auditDeckPreflight(
     else if (f.severity === 'warning') warningCount += 1;
   }
 
-  const meanSlideScore = slideCritiques.length
-    ? slideCritiques.reduce((s, x) => s + x.critique.score, 0) / slideCritiques.length
-    : 100;
-  const deckPenalty = deckFindings.reduce((s, f) => s + (f.severity === 'warning' ? 5 : f.severity === 'error' ? 15 : 0), 0);
-
   return {
     deckId: deck.id,
     revision: deck.revision,
     ready: blockingCount === 0,
-    overallScore: Math.max(0, Math.round(meanSlideScore - deckPenalty)),
+    designReview: 'heuristic-unreviewed',
     blockingCount,
     warningCount,
     storyAudit: {

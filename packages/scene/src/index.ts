@@ -11,7 +11,7 @@ export type Mark = (
   | { kind: 'polygon'; points: Array<readonly [number, number]>; fill: string; stroke?: string; strokeWidth?: number; opacity?: number }
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; opacity?: number }
   | { kind: 'path'; d: string; bounds: Rect; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; fill: string; size: number; weight?: number; align?: 'start' | 'middle' | 'end'; opacity?: number }
+  | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; truncated?: true; fill: string; size: number; weight?: number; align?: 'start' | 'middle' | 'end'; opacity?: number }
 ) & {
   targetId?: string;
   allowOverlapGroup?: string;

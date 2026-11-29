@@ -15,17 +15,25 @@ export type ThemeListing = {
   series: readonly string[];
 };
 
+export type AuditIssue = {
+  category: 'structure' | 'communication' | 'design';
+  severity: 'error' | 'warning' | 'info';
+  code: string;
+  message: string;
+  suggestion?: string;
+};
+
 export type CritiqueData = {
-  score: number;
+  technicalStatus: 'checks-passed' | 'issues-found';
+  designReview: 'heuristic-unreviewed';
   metrics: {
     projectionWords: number;
     textMarks: number;
     shapeMarks: number;
     contrastFailures: number;
     overflowIssues: number;
-    whitespaceRatio: number;
   };
-  issues: Array<{ severity: 'error' | 'warning' | 'info'; code: string; message: string; suggestion?: string }>;
+  issues: AuditIssue[];
   recommendedVariants: Array<'default' | 'split-left' | 'split-right'>;
 };
 
@@ -33,7 +41,7 @@ export type PreflightData = {
   deckId: string;
   revision: number;
   ready: boolean;
-  overallScore: number;
+  designReview: CritiqueData['designReview'];
   blockingCount: number;
   warningCount: number;
   storyAudit: {
@@ -44,7 +52,7 @@ export type PreflightData = {
     slidesAudited: number;
   };
   slideCritiques: Array<{ slideId: string; title: string; templateId: string; critique: CritiqueData }>;
-  deckFindings: Array<{ severity: 'error' | 'warning' | 'info'; code: string; message: string; slideIds?: string[] }>;
+  deckFindings: Array<AuditIssue & { slideIds?: string[] }>;
 };
 
 export function deckUrl(id: string) { return `/deck/${id}`; }

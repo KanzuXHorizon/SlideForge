@@ -55,3 +55,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Added OOXML `<p:timing>` sequence emission in `packages/exporter/src/pptx.ts` (`MOT-06`), fixed strict-mode link selector in `tests/e2e/manual-slice.spec.mjs`, and added EN/VI Studio screenshot capture in `tests/e2e/accessibility.spec.mjs`.
 - Ran `pnpm test:import` (10/10), `pnpm test:raw-visual` (1/1), `pnpm test:export` (1/1 + 3/3), `pnpm test:e2e` (2/2), `pnpm test:presenter` (1/1), `pnpm test:i18n` (2/2 + 1/1), `pnpm test:a11y` (1/1), `pnpm test:security` (12/12), `pnpm test:release-hygiene` (1/1), `pnpm audit --prod` (0 vulnerabilities), `pnpm bench` (warm compile p50 5.62 ms / p95 9.98 ms, capture p50 72.29 ms / p95 99.05 ms), and `pnpm demo` (6/12/20 samples).
 - Inspected `artifacts/ui/studio-en.png` and `artifacts/ui/studio-vi.png`. Recorded full audit in `harness/reviews/final-release-audit.md` and populated all 49 requirements in `harness/verified-scope.json`.
+
+## Design overhaul preflight checkpoint
+
+- Windows preflight and starter kit audit passed. The two new quality assertions failed against the old score-based implementation and passed after the change.
+- Build, typecheck, lint, architecture, visual, Studio E2E, localization and MCP regression checks passed. Reviewed English and Vietnamese browser captures, fixed the thumbnail caption's vertical clipping and checked it again.
+- Scope and screenshot hashes are in `harness/reviews/design-overhaul-preflight.md`. The next slice addresses unlabeled chart gridlines through the shared chart compiler.

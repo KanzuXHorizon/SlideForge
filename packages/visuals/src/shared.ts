@@ -67,7 +67,8 @@ export function makeText(
 ): Mark {
   const weight = options.weight ?? 400;
   const align = options.align ?? 'start';
-  const content = options.maxWidth ? truncateToWidth(text, options.maxWidth, size, weight) : text.normalize('NFC');
+  const normalized = text.normalize('NFC');
+  const content = options.maxWidth ? truncateToWidth(normalized, options.maxWidth, size, weight) : normalized;
   const measured = measureText(content || ' ', size, weight);
   const left = align === 'end'
     ? x - measured.advance + measured.left
@@ -80,6 +81,7 @@ export function makeText(
     x: drawX,
     y: baselineY,
     text: content,
+    ...(content !== normalized.trim() && options.maxWidth ? { truncated: true } : {}),
     size,
     weight,
     align,
@@ -122,9 +124,13 @@ export function wrapTextLines(
     }
   }
   if (line && lines.length < maxLines) lines.push(line);
-  return lines.slice(0, maxLines).map((entry, idx) =>
-    makeText(idx === maxLines - 1 && words.length > 0 ? truncateToWidth(entry, maxWidth, size, weight) : entry,
-      x, firstBaseline + idx * lineHeight, size, options));
+  const clipped = lines.join(' ') !== words.join(' ');
+  return lines.map((entry, idx) => {
+    const mark = makeText(entry, x, firstBaseline + idx * lineHeight, size, {
+      ...options, maxWidth: idx === maxLines - 1 ? maxWidth : undefined,
+    });
+    return clipped && idx === lines.length - 1 && mark.kind === 'text' ? { ...mark, truncated: true } : mark;
+  });
 }
 
 export function extractCategoriesAndSeries(slide: Slide, locale: LocaleTag) {

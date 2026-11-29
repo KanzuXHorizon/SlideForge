@@ -47,3 +47,22 @@
 - **Phase D (Final Audit & Clean Release Verification)**:
   - `node scripts/polish-audit.mjs --tag final` (`artifacts/polish/final/audit.json`): `84/84` templates audited, `168/168` EN+VI quality passes (`0` failures), `84/84` distinct EN SVG hashes, `0` generic `Sample:`/`Mẫu:` titles, `6` differentiated themes (`academic-professional`, `editorial-premium`, `modern-technology`, `scientific-research`, `minimal-swiss`, `dark-professional`), min font size `20px` (avg `28.7px`).
   - Verified full `pnpm verify` (`pass: 49, fail: 0, pending: 0` on clean checkout) and running final `pnpm release:verify`.
+
+## 5. Design engine overhaul
+
+The broader overhaul starts from `b0d4e1e`. The previous release checks establish the regression baseline. The new acceptance criteria require negative fixtures, editable journeys and reviewed renders across domains and themes.
+
+| Objective section | Acceptance evidence | State |
+| --- | --- | --- |
+| 0. Operating contract | Plan, decisions, evidence and local checkpoint | Active |
+| 1. Quality assessment | Categorized findings, negative fixtures, and Studio status separated from visual review | Score removed and targeted findings verified. Asset/glyph coverage, data truth, diagram rendering and broader usability review remain open. |
+| 2. Visual defects | Reproduce each observed defect against the shared engine and inspect corrected renders | Rail caption fixed. Chart grids without matching tick labels reproduced in both browser captures. KPI formatting, bilingual layout, line and waterfall, diagram direction, Venn labels, cover and broader Studio UX remain open. |
+| 3. Visual language | Licensed typography, measured wrapping and locale coverage, spacing and role-based styling | Baseline has Inter metrics and role tokens. Verify font pairing, inline emphasis, academic type and broader visual examples. |
+| 4. Adaptive composition | Content-aware variant selection and reflow across intent, density, themes and locales with all source data, locks and motion preserved | Existing split modes verified. Candidate ranking, semantic roles, richer variants and component overrides remain open. |
+| 5. Theme system | Multi-family renders reviewed for each theme, plus editable brand profiles and semantic/data palettes | Six existing themes. Review distinct composition and type across slide families and close profile and palette gaps. |
+| 6. Visualization engine | Data truth, labeled scales, missing gaps, cumulative waterfalls, accessible and editable charts through Studio and MCP | Next slice is measured, locale-aware tick labels for shared Cartesian plots. Other chart capabilities and parity need individual verification. |
+| 7. Diagram engine | Editable graphs with truthful directed routing, named decision outcomes, complete labels and motion | Preflight detects invalid explicit decision graphs. Flow rendering still draws lines without arrowheads or branch labels. Venn truncation is surfaced and still needs a rendering fix. |
+| 8. Iconography | Verified offline licensing, stable IDs, localized search, preview and style editing | Audit existing registry and license coverage before adding a package. The attached goal text ends mid-list. |
+| Release | Fresh full verification, visual and product review, preserved import/export, motion, presenter and protocol workflows | Pending broader overhaul. |
+
+See [the preflight review](harness/reviews/design-overhaul-preflight.md) for the first slice and the verified boundaries.

@@ -35,7 +35,7 @@ export function SlideNavigator({ deck, active, selected, disabled, mode, setMode
     : records;
 
   const columns = mode === 'grid' ? Math.max(1, Math.floor(windowSize.width / 172)) : 1;
-  const rowHeight = mode === 'outline' ? 43 : mode === 'grid' ? 133 : 110;
+  const rowHeight = mode === 'outline' ? 43 : mode === 'grid' ? 148 : 128;
   const rows = Math.ceil(found.length / columns);
   const start = Math.min(rows, Math.max(0, Math.floor(scrollTop / rowHeight) - 3));
   const end = Math.min(rows, start + Math.ceil(windowSize.height / rowHeight) + 7);
