@@ -1,6 +1,15 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
-import { measureText, type FontWeight } from '@slideforge/design-tokens';
+import { measureText, resolveSlideTheme, wcagContrastRatio, type FontWeight, type SlideThemeSpec } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
+
+export type { SlideThemeSpec };
+export { resolveSlideTheme };
+
+export function contrastTextFor(backgroundHex: string): string {
+  const light = wcagContrastRatio(backgroundHex, '#FFFFFF');
+  const dark = wcagContrastRatio(backgroundHex, '#0B1220');
+  return light >= dark ? '#FFFFFF' : '#0B1220';
+}
 
 export const PALETTE = {
   paper: '#F8F9FA',
@@ -137,7 +146,13 @@ export function extractCategoriesAndSeries(slide: Slide, locale: LocaleTag) {
   };
 }
 
-export function panelBox(slot: Rect, fill: string = PALETTE.card, radius = 16, targetId?: string): Mark {
+export function panelBox(
+  slot: Rect,
+  fill: string = PALETTE.card,
+  radius = 16,
+  targetId?: string,
+  stroke: string = PALETTE.cardBorder,
+): Mark {
   return {
     kind: 'rect',
     x: slot.x,
@@ -146,8 +161,39 @@ export function panelBox(slot: Rect, fill: string = PALETTE.card, radius = 16, t
     height: slot.height,
     radius,
     fill,
-    stroke: PALETTE.cardBorder,
+    stroke,
     strokeWidth: 1.5,
+    targetId,
+  };
+}
+
+export function surfaceFill(theme: SlideThemeSpec): string {
+  return theme.surfaceStyle === 'open' ? theme.background : theme.surface;
+}
+
+export function surfaceBox(slot: Rect, theme: SlideThemeSpec, targetId?: string): Mark {
+  if (theme.surfaceStyle === 'open') {
+    return {
+      kind: 'rect',
+      x: slot.x,
+      y: slot.y,
+      width: slot.width,
+      height: 2,
+      radius: 0,
+      fill: theme.border,
+      targetId,
+    };
+  }
+  return {
+    kind: 'rect',
+    x: slot.x,
+    y: slot.y,
+    width: slot.width,
+    height: slot.height,
+    radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius,
+    fill: theme.surface,
+    stroke: theme.border,
+    strokeWidth: theme.surfaceStyle === 'elevated' ? 1.5 : 1.25,
     targetId,
   };
 }

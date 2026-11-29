@@ -128,3 +128,6 @@ export function validateSlideQuality(slide: Slide, scene: Scene) {
   diagnostics.push(...inspectSceneQuality(scene));
   return { ok: diagnostics.length === 0, diagnostics };
 }
+
+export { auditDeckPreflight, critiqueSlideDesign } from './audit.js';
+export type { CritiqueIssue, DeckPreflightReport, DesignCritique } from './audit.js';

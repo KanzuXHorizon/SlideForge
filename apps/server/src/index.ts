@@ -59,6 +59,8 @@ async function parseRequest(request: IncomingMessage): Promise<unknown> {
 const uuid = '[0-9a-f-]{36}';
 const deckPath = new RegExp(`^/api/decks/(${uuid})$`, 'i');
 const historyPath = new RegExp(`^/api/decks/(${uuid})/history$`, 'i');
+const preflightPath = new RegExp(`^/api/decks/(${uuid})/preflight$`, 'i');
+const slideCritiquePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/critique$`, 'i');
 const slidePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/svg$`, 'i');
 const translationPath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/translation$`, 'i');
 const presentationPath = new RegExp(`^/api/present/(${uuid})$`, 'i');
@@ -150,9 +152,26 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   if (method === 'GET') {
     if (path === '/api/decks') return json(response, 200, studio.list());
     if (path === '/api/templates') return json(response, 200, studio.listTemplates());
+    if (path === '/api/themes') return json(response, 200, studio.listThemes());
     if (sessionId && !sessionCommand) return json(response, 200, studio.presentations.presenter(sessionId));
     const [, previewSession, previewSlide] = sessionPreviewPath.exec(path) ?? [];
     if (previewSession && previewSlide) return svg(response, studio.presenterPreview(previewSession, previewSlide));
+    const preflightDeckId = preflightPath.exec(path)?.[1];
+    if (preflightDeckId) {
+      const params = new URLSearchParams(request.url?.split('?')[1]);
+      const langParam = params.get('locale');
+      const locale = langParam === null ? undefined : localeTagSchema.safeParse(langParam);
+      if (locale && !locale.success) throw new StudioError('invalid', 'Unsupported content language.');
+      return json(response, 200, studio.preflightDeck(preflightDeckId, undefined, locale?.data));
+    }
+    const [, critiqueDeckId, critiqueSlideId] = slideCritiquePath.exec(path) ?? [];
+    if (critiqueDeckId && critiqueSlideId) {
+      const params = new URLSearchParams(request.url?.split('?')[1]);
+      const langParam = params.get('locale');
+      const locale = langParam === null ? undefined : localeTagSchema.safeParse(langParam);
+      if (locale && !locale.success) throw new StudioError('invalid', 'Unsupported content language.');
+      return json(response, 200, studio.critiqueSlide(critiqueDeckId, critiqueSlideId, locale?.data));
+    }
     const deck = deckPath.exec(path)?.[1];
     if (deck) return json(response, 200, studio.get(deck));
     const history = historyPath.exec(path)?.[1];

@@ -1,4 +1,5 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileChartTemplate, validateChartData } from './charts.js';
 import { compileDiagramTemplate, validateDiagramGraph } from './diagrams.js';
@@ -8,12 +9,17 @@ import { compileWidgetOrAcademicTemplate, evaluateCalculator } from './widgets.j
 export type { DataValidationIssue } from './charts.js';
 export { evaluateCalculator, validateChartData, validateDiagramGraph };
 
-export function compileVisualTemplate(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+export function compileVisualTemplate(
+  slide: Slide,
+  slot: Rect,
+  locale: LocaleTag,
+  theme: SlideThemeSpec = resolveSlideTheme(),
+): Mark[] {
   return (
-    compileChartTemplate(slide, slot, locale) ??
-    compileDiagramTemplate(slide, slot) ??
-    compileTableOrPlanningTemplate(slide, slot, locale) ??
-    compileWidgetOrAcademicTemplate(slide, slot, locale) ??
+    compileChartTemplate(slide, slot, locale, theme) ??
+    compileDiagramTemplate(slide, slot, theme) ??
+    compileTableOrPlanningTemplate(slide, slot, locale, theme) ??
+    compileWidgetOrAcademicTemplate(slide, slot, locale, theme) ??
     []
   );
 }

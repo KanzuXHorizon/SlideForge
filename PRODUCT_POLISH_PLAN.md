@@ -31,3 +31,12 @@
 - **D-01**: Keep UI chrome tokens (`uiTokens.light`, `uiTokens.dark`) separate from slide theme tokens (`slideThemes`) inside `@slideforge/design-tokens` while sharing contrast utilities.
 - **D-02**: Extend `themeSchema` in `@slideforge/contracts` with optional `headerStyle`, `surfaceStyle`, `radius`, `ink`, `muted`, `series` (keeping `{ id, name, accent?, background? }` backwards-compatible for existing MCP/API callers).
 - **D-03**: Preserve every existing test assertion and requirement threshold while upgrading visual quality and UX.
+
+## 4. Phase Checkpoints
+- **Phase A (Baseline + 6-Theme Design System)** — commit `fa54488`: Created `scripts/polish-audit.mjs`, captured baseline audit, built 6 distinct `slideThemes` and 14 `typographyRoles` in `@slideforge/design-tokens`.
+- **Phase B (Theme-Aware Composition, Fixtures, Preflight Audit)** — verified cleanly:
+  - `packages/visuals` (`shared.ts`, `charts.ts`, `diagrams.ts`, `tables.ts`, `widgets.ts`, `index.ts`): full `SlideThemeSpec` propagation, `surfaceStyle` (`bordered`/`elevated`/`open`/`swiss-sharp`), dynamic `contrastTextFor`, fixed chart bar headroom & gridlines, centered/capped KPI cards, and refined editorial cover geometry.
+  - `packages/layout` + `packages/service`: `split-left` / `split-right` layout compositions, 6 distinct `headerStyle` chrome primitives, live `linkedStats` KPI pills, and `deck.theme` propagation across preview/quality/export.
+  - `packages/templates/src/fixtures.ts`: replaced all 168 generic `Sample:`/`Mẫu:` copy strings with realistic EN/VI domain content (`genericSampleTitles: 0`).
+  - `packages/quality/src/audit.ts` + `apps/server`: added `critiqueSlideDesign`, `auditDeckPreflight`, `/api/themes`, `/api/decks/:id/preflight`, `/api/decks/:id/slides/:slideId/critique`.
+  - Measured results (`polish-audit --tag phase-b` + `pnpm test` + `pnpm test:visual`): `84/84` distinct EN SVGs, `168/168` EN+VI quality passes (`0` failures), `504/504` cross-theme template quality checks passing (`6` themes × `84` templates).

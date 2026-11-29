@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { measureText } from '../../packages/design-tokens/dist/index.js';
 import { planSlide } from '../../packages/layout/dist/index.js';
 import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
-import { contrastRatio, inspectSceneQuality } from '../../packages/quality/dist/index.js';
+import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDesign } from '../../packages/quality/dist/index.js';
+import { compileSlide } from '../../packages/service/dist/compile.js';
 
 test('font metrics distinguish wide glyphs and Vietnamese combining marks', () => {
   assert.ok(measureText('WWWW', 56, 700).width > measureText('iiii', 56, 700).width);
@@ -77,4 +78,45 @@ test('quality diagnostics reject low contrast, micro-text, and colliding shapes 
     ],
   };
   assert.deepEqual(inspectSceneQuality(allowlistedScene), []);
+});
+
+test('split layouts position copy and visual slot in distinct columns and preflight audits narrative diversity', () => {
+  const slideA = {
+    id: '00000000-0000-4000-8000-000000000111',
+    title: 'Split Chart View',
+    body: 'Concise interpretation alongside quantitative columns.',
+    rows: [{ label: 'Q1', value: 24 }, { label: 'Q2', value: 42 }],
+    template: { id: 'chart_column' },
+    layout: 'split-left',
+  };
+  const planLeft = planSlide(slideA);
+  assert.equal(planLeft.layoutMode, 'split-left');
+  assert.ok(planLeft.contentSlot.x > 600);
+  assert.ok(planLeft.title.every((t) => t.bounds.x + t.bounds.width <= 680));
+
+  const planRight = planSlide({ ...slideA, layout: 'split-right' });
+  assert.equal(planRight.layoutMode, 'split-right');
+  assert.equal(planRight.contentSlot.x, 80);
+  assert.ok(planRight.title.every((t) => t.bounds.x >= 1200));
+
+  const sceneA = compileSlide(slideA, planLeft, 'en-US', { id: 'editorial-premium' });
+  const critique = critiqueSlideDesign(slideA, sceneA);
+  assert.ok(critique.score >= 85);
+  assert.deepEqual(critique.recommendedVariants, ['default', 'split-left', 'split-right']);
+
+  const repeatedSlides = Array.from({ length: 3 }, (_, idx) => ({
+    ...slideA,
+    id: `00000000-0000-4000-8000-00000000020${idx}`,
+  }));
+  const deck = {
+    version: 1,
+    id: '00000000-0000-4000-8000-000000000099',
+    revision: 1,
+    title: 'Preflight Test Deck',
+    slides: repeatedSlides,
+  };
+  const preflight = auditDeckPreflight(deck, repeatedSlides.map((s) => ({ slide: s, scene: compileSlide(s) })));
+  assert.equal(preflight.storyAudit.maxConsecutiveSameTemplate, 3);
+  assert.ok(preflight.deckFindings.some((f) => f.code === 'CONSECUTIVE_TEMPLATE_REPEAT'));
+  assert.equal(preflight.ready, true);
 });

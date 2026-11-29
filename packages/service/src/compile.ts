@@ -1,20 +1,112 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
 import { formatValue } from '@slideforge/i18n';
 import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
 import { compileVisualTemplate } from '@slideforge/visuals';
 import { compileGroups } from './groups.js';
 
-const ink = '#192c48';
-const muted = '#456078';
-const accent = '#9a431b';
-
 const groupOrLegacyChartTemplates = new Set([
   'standard', 'list', 'textlist', 'agenda', 'cards', 'textBoxGrid',
   'icon-grid', 'textgrid_vertical_icons', 'process', 'step_boxes', 'dashboard',
 ]);
 
-function chart(slide: Slide, top: number, locale: LocaleTag): Mark[] {
+function headerChrome(
+  coverHeader: boolean,
+  cover: boolean,
+  headerX: number,
+  headerWidth: number,
+  theme: SlideThemeSpec,
+): Mark[] {
+  if (cover && coverHeader) {
+    const accent = theme.coverAccent;
+    switch (theme.headerStyle) {
+      case 'editorial-rule':
+        return [
+          { kind: 'rect', x: 52, y: 240, width: 4, height: 320, radius: 0, fill: accent },
+          { kind: 'rect', x: headerX, y: 260, width: 220, height: 4, radius: 0, fill: accent },
+        ];
+      case 'swiss-index':
+        return [{ kind: 'rect', x: headerX, y: 256, width: 96, height: 10, radius: 0, fill: accent }];
+      case 'dark-accent':
+        return [{ kind: 'rect', x: headerX, y: 258, width: 180, height: 6, radius: 3, fill: accent }];
+      default:
+        return [{ kind: 'rect', x: headerX, y: 260, width: 148, height: 8, radius: 4, fill: accent }];
+    }
+  }
+  switch (theme.headerStyle) {
+    case 'editorial-rule':
+      return [
+        { kind: 'rect', x: headerX, y: 78, width: headerWidth, height: 2, radius: 0, fill: theme.border },
+        { kind: 'rect', x: headerX, y: 76, width: 96, height: 4, radius: 0, fill: theme.accent },
+      ];
+    case 'swiss-index':
+      return [
+        { kind: 'rect', x: 52, y: 108, width: 6, height: 48, radius: 0, fill: theme.accent },
+        { kind: 'rect', x: headerX, y: 76, width: 120, height: 4, radius: 0, fill: theme.ink },
+      ];
+    case 'scientific-rule':
+      return [
+        { kind: 'rect', x: headerX, y: 78, width: headerWidth, height: 2, radius: 0, fill: theme.border },
+        { kind: 'rect', x: headerX, y: 76, width: 84, height: 6, radius: 0, fill: theme.accent },
+      ];
+    case 'clean-pill':
+      return [{ kind: 'rect', x: headerX, y: 76, width: 72, height: 10, radius: 5, fill: theme.accent }];
+    case 'dark-accent':
+      return [
+        { kind: 'rect', x: headerX, y: 79, width: headerWidth, height: 1, radius: 0, fill: theme.border },
+        { kind: 'rect', x: headerX, y: 76, width: 112, height: 6, radius: 3, fill: theme.accent },
+      ];
+    default:
+      return [{ kind: 'rect', x: headerX, y: 80, width: 104, height: 8, radius: 4, fill: theme.accent }];
+  }
+}
+
+function linkedStatMarks(slide: Slide, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+  const stats = slide.linkedStats?.slice(0, 3) ?? [];
+  if (!stats.length) return [];
+  const marks: Mark[] = [];
+  const pillW = 200;
+  const gap = 14;
+  const totalW = stats.length * pillW + (stats.length - 1) * gap;
+  const startX = 1840 - totalW;
+  stats.forEach((stat, idx) => {
+    const px = startX + idx * (pillW + gap);
+    const py = 44;
+    let raw = 0;
+    if (stat.mode === 'sum') {
+      raw = slide.rows.reduce((s, r) => s + r.value, 0);
+    } else if (stat.mode === 'avg') {
+      raw = slide.rows.length ? slide.rows.reduce((s, r) => s + r.value, 0) / slide.rows.length : 0;
+    } else {
+      raw = slide.rows[stat.rowIndex]?.value ?? 0;
+    }
+    const formatted = formatValue(locale, Number.isInteger(raw) ? raw : Math.round(raw * 10) / 10);
+    marks.push({
+      kind: 'rect',
+      x: px,
+      y: py,
+      width: pillW,
+      height: 44,
+      radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10,
+      fill: theme.surface,
+      stroke: theme.border,
+      strokeWidth: 1,
+      targetId: 'linked-stat:' + stat.id,
+    });
+    marks.push({
+      kind: 'text',
+      ...positionText(`${stat.label}: ${formatted}`, px + 14, py + 29, 18, 600),
+      fill: theme.accent,
+      backgroundFill: theme.surface,
+      textRole: 'chart',
+      targetId: 'linked-stat:' + stat.id,
+    });
+  });
+  return marks;
+}
+
+function chart(slide: Slide, top: number, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   if (!slide.rows.length) return [];
   const values = slide.rows.map(({ value }) => value);
   const min = Math.min(0, ...values);
@@ -23,9 +115,23 @@ function chart(slide: Slide, top: number, locale: LocaleTag): Mark[] {
   const baseline = scale(0);
   const height = Math.min(84, 350 / slide.rows.length);
   const bottom = top + 40 + height * slide.rows.length;
+  const open = theme.surfaceStyle === 'open';
+  const cardBg = open ? theme.background : theme.surface;
   const marks: Mark[] = [
-    { kind: 'rect', x: 80, y: top, width: 1760, height: bottom - top + 20, radius: 18, fill: '#edf2f8' },
-    { kind: 'line', x1: baseline, y1: top + 32, x2: baseline, y2: bottom, stroke: '#637489' },
+    open
+      ? { kind: 'rect', x: 80, y: top, width: 1760, height: 2, radius: 0, fill: theme.border }
+      : {
+          kind: 'rect',
+          x: 80,
+          y: top,
+          width: 1760,
+          height: bottom - top + 20,
+          radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius,
+          fill: theme.surface,
+          stroke: theme.border,
+          strokeWidth: 1.25,
+        },
+    { kind: 'line', x1: baseline, y1: top + 32, x2: baseline, y2: bottom, stroke: theme.muted },
   ];
   slide.rows.forEach(({ label, value }, index) => {
     const y = top + 40 + index * height;
@@ -34,23 +140,35 @@ function chart(slide: Slide, top: number, locale: LocaleTag): Mark[] {
     const textBaseline = center + 9;
     if (value !== 0) {
       marks.push({
-        kind: 'rect', x: Math.min(end, baseline), y: y + 8, width: Math.abs(end - baseline),
-        height: height - 16, radius: 6, fill: value > 0 ? accent : muted, barBase: baseline,
+        kind: 'rect',
+        x: Math.min(end, baseline),
+        y: y + 8,
+        width: Math.abs(end - baseline),
+        height: height - 16,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 6,
+        fill: value > 0 ? theme.accent : theme.muted,
+        barBase: baseline,
       });
     }
     marks.push(
-      { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: ink, backgroundFill: '#edf2f8', textRole: 'chart' },
-      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), fill: ink, backgroundFill: '#edf2f8', textRole: 'chart' },
+      { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: theme.ink, backgroundFill: cardBg, textRole: 'chart' },
+      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), fill: theme.ink, backgroundFill: cardBg, textRole: 'chart' },
     );
   });
   return marks.map((mark) => ({ ...mark, targetId: 'chart' }));
 }
 
-export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide), locale: LocaleTag = 'en-US'): Scene {
-  const { title, body, chartTop, tone, groups, contentSlot } = plan;
+export function compileSlide(
+  slide: Slide,
+  plan: ReturnType<typeof planSlide> = planSlide(slide),
+  locale: LocaleTag = 'en-US',
+  deckTheme?: { id?: string; accent?: string; background?: string },
+): Scene {
+  const theme = resolveSlideTheme(deckTheme);
+  const { title, body, chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = plan;
   const cover = tone === 'navy';
   const coverHeader = (title[0]?.y ?? 0) > 250;
-  const background = cover ? '#192c48' : '#f8fafc';
+  const background = cover ? theme.coverBg : theme.background;
   const marks: Mark[] = [];
   for (const { id, geometry, fill, shape } of slide.shapes ?? []) {
     const targetId = 'shape:' + id;
@@ -59,17 +177,38 @@ export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = 
       : { kind: 'rect', ...geometry, radius: shape === 'rounded' ? 18 : 0, fill, targetId });
   }
   if (title.length || body.length || slide.rows.length) {
-    marks.push({ kind: 'rect', x: 80, y: coverHeader ? 260 : 80, width: coverHeader ? 148 : 104, height: 8, radius: 4, fill: cover ? '#e79b6b' : accent });
+    marks.push(...headerChrome(coverHeader, cover, headerX, headerWidth, theme));
   }
-  for (const line of title) marks.push({ ...line, kind: 'text', fill: cover ? '#ffffff' : ink, backgroundFill: background, textRole: coverHeader ? 'cover' : 'heading', targetId: 'title' });
-  for (const line of body) marks.push({ ...line, kind: 'text', fill: cover ? '#d9e4f1' : muted, backgroundFill: background, textRole: 'body', targetId: 'body' });
+  if (!cover) {
+    marks.push(...linkedStatMarks(slide, locale, theme));
+  }
+  for (const line of title) {
+    marks.push({
+      ...line,
+      kind: 'text',
+      fill: cover ? theme.coverInk : theme.ink,
+      backgroundFill: background,
+      textRole: coverHeader ? 'cover' : 'heading',
+      targetId: 'title',
+    });
+  }
+  for (const line of body) {
+    marks.push({
+      ...line,
+      kind: 'text',
+      fill: cover ? theme.coverMuted : theme.muted,
+      backgroundFill: background,
+      textRole: 'body',
+      targetId: 'body',
+    });
+  }
 
   const templateId = slide.template?.id ?? 'standard';
   if (groupOrLegacyChartTemplates.has(templateId)) {
-    marks.push(...compileGroups(groups));
-    marks.push(...chart(slide, chartTop, locale));
+    marks.push(...compileGroups(groups, theme));
+    marks.push(...chart(slide, chartTop, locale, theme));
   } else {
-    marks.push(...compileVisualTemplate(slide, contentSlot, locale));
+    marks.push(...compileVisualTemplate(slide, contentSlot, locale, theme));
   }
 
   const images = slide.reference?.images?.slice(0, 4) ?? [];

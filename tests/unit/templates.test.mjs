@@ -142,3 +142,27 @@ test('scene selection follows z-order, transform and reveal clipping', () => {
   assert.equal(hitTestScene(scene, { x: 180, y: 18 }, animation).targetId, 'background');
   assert.equal(hitTestScene(scene, { x: 2200, y: 0 }, animation), undefined);
 });
+
+test('all curated catalog fixtures use authentic copy and pass quality checks across all 6 themes', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const themes = studio.listThemes();
+    assert.equal(themes.length, 6);
+    for (const def of templateRegistry) {
+      for (const locale of ['en-US', 'vi-VN']) {
+        const slide = sampleSlideForTemplate(def.id, locale);
+        assert.equal(/^(Sample:|Mẫu:)/u.test(slide.title), false, `Generic sample title remains on ${def.id} (${locale})`);
+      }
+    }
+    const targetIds = [...referenceTemplates, ...extensionTemplates].map((t) => t.id);
+    for (const theme of themes) {
+      for (const id of targetIds) {
+        const slide = sampleSlideForTemplate(id, 'en-US');
+        const quality = studio.inspectQuality(slide, 'en-US', { id: theme.id, name: theme.name, accent: theme.accent, background: theme.background });
+        assert.equal(quality.ok, true, `${id} on theme ${theme.id} failed quality: ${JSON.stringify(quality.diagnostics)}`);
+      }
+    }
+  } finally {
+    studio.close();
+  }
+});

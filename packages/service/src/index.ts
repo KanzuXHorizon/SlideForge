@@ -8,7 +8,7 @@ import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slid
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
-import { validateSlideQuality } from '@slideforge/quality';
+import { auditDeckPreflight, critiqueSlideDesign, validateSlideQuality } from '@slideforge/quality';
 import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
@@ -277,9 +277,9 @@ export class Studio {
     }
   }
 
-  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US') {
+  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme']) {
     const plan = planSlide(slide);
-    const scene = compileSlide(slide, plan, locale);
+    const scene = compileSlide(slide, plan, locale, deckTheme);
     return validateSlideQuality(slide, scene);
   }
 
@@ -289,10 +289,32 @@ export class Studio {
     const slides = deck.slides.filter((s) => !s.trashed).flatMap((slide) =>
       langs.map((locale) => {
         const localized = localizedSlide(deck, slide, locale);
-        return { slideId: slide.id, locale, ...this.inspectQuality(localized, locale) };
+        return { slideId: slide.id, locale, ...this.inspectQuality(localized, locale, deck.theme) };
       }),
     );
     return { deckId: deck.id, revision: deck.revision, ok: slides.every((s) => s.ok), slides };
+  }
+
+  critiqueSlide(deckId: string, slideId: string, locale?: LocaleTag) {
+    const deck = this.get(deckId);
+    const slide = deck.slides.find(({ id }) => id === slideId);
+    if (!slide) throw new StudioError('missing', 'Slide not found.');
+    const lang = locale ?? deck.sourceLocale ?? 'en-US';
+    const localized = localizedSlide(deck, slide, lang);
+    const scene = compileSlide(localized, undefined, lang, deck.theme);
+    return critiqueSlideDesign(localized, scene);
+  }
+
+  preflightDeck(deckId: string, revision?: number, locale?: LocaleTag) {
+    const deck = revision === undefined ? this.get(deckId) : this.getRevision(deckId, revision);
+    const lang = locale ?? deck.sourceLocale ?? 'en-US';
+    const compiled = deck.slides
+      .filter((s) => !s.trashed && !s.hidden)
+      .map((slide) => {
+        const localized = localizedSlide(deck, slide, lang);
+        return { slide: localized, scene: compileSlide(localized, undefined, lang, deck.theme) };
+      });
+    return auditDeckPreflight(deck, compiled);
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {
@@ -368,7 +390,7 @@ export class Studio {
     };
     const views = included.map((source) => {
       const slide = localizedSlide(deck, source, locale);
-      const scene = compileSlide(slide, undefined, locale);
+      const scene = compileSlide(slide, undefined, locale, deck.theme);
       const svg = this.render(deck, slide, undefined, locale, scene);
       const stages = slide.motion?.stages.filter(({ trigger }) => trigger === 'onClick').length ?? 0;
       const frames = options.format === 'html' && slide.motion
@@ -472,7 +494,13 @@ export class Studio {
     return this.render(deck, localizedSlide(deck, slide, locale), animated, locale);
   }
 
-  private render(deck: Deck, slide: Slide, animated?: ReturnType<typeof evaluateTimeline>, locale?: LocaleTag, scene = compileSlide(slide, undefined, locale ?? deck.sourceLocale)) {
+  private render(
+    deck: Deck,
+    slide: Slide,
+    animated?: ReturnType<typeof evaluateTimeline>,
+    locale?: LocaleTag,
+    scene = compileSlide(slide, undefined, locale ?? deck.sourceLocale, deck.theme),
+  ) {
     const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     return renderSvg(scene, (sha256) => {
       const descriptor = images.get(sha256);
