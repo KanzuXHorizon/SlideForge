@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { Studio } from '../../packages/service/dist/index.js';
+import { sampleSlideForTemplate } from '../../packages/templates/dist/index.js';
+import { buildPresetTracks } from '../../packages/motion/dist/index.js';
 
 const examples = [
   ['cover', 'Field research seminar', 'Methods, findings and next studies', []],
@@ -13,6 +15,34 @@ const examples = [
   ['process', 'Research workflow', 'From planning to publication', ['Recruit', 'Measure', 'Analyze']],
   ['dashboard', 'Pilot outcomes', 'Sample counts and observed differences', ['24 observations', 'Two sites']],
 ];
+
+const catalogShowcase = [
+  'big-numbers', 'chart_column', 'chart_line', 'chart_waterfall', 'chart_pie', 'xygraph',
+  'vennDiagram', 'swot_diagram', 'flow_chart', 'timeline', 'orgchart', 'table-v2',
+  'gantt_chart', 'calendar-month', 'kanban', 'math', 'code', 'bilingual',
+];
+
+async function renderGrid(page, renders, outPath) {
+  await page.setViewportSize({ width: 1380, height: 850 });
+  await page.setContent('<!doctype html><html lang="en"><style>body{font:15px system-ui;margin:18px;background:#e9eff5;color:#192c48}main{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;border:1px solid #d7e0e8}figcaption{font-weight:600;margin-top:4px}</style><main></main></html>');
+  const dimensions = await page.evaluate(async (values) => {
+    const main = document.querySelector('main');
+    return Promise.all(values.map(async ({ id, source }) => {
+      const image = new Image();
+      image.src = source;
+      image.alt = id;
+      const figure = document.createElement('figure');
+      const caption = document.createElement('figcaption');
+      caption.textContent = id;
+      figure.append(image, caption);
+      main.append(figure);
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }));
+  }, renders);
+  expect(dimensions).toEqual(renders.map(() => [1920, 1080]));
+  await page.screenshot({ path: outPath, fullPage: true });
+}
 
 test('render and inspect distinct first-wave academic templates', async ({ page }) => {
   const folder = await mkdtemp(join(tmpdir(), 'slideforge-template-'));
@@ -50,28 +80,58 @@ test('render and inspect distinct first-wave academic templates', async ({ page 
       });
     }
     expect(new Set(renders.map(({ hash }) => hash)).size).toBe(examples.length);
-    await page.setViewportSize({ width: 1380, height: 850 });
-    await page.setContent('<!doctype html><html lang="en"><style>body{font:15px system-ui;margin:18px;background:#e9eff5;color:#192c48}main{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;border:1px solid #d7e0e8}figcaption{font-weight:600;margin-top:4px}</style><main></main></html>');
-    const dimensions = await page.evaluate(async (values) => {
-      const main = document.querySelector('main');
-      return Promise.all(values.map(async ({ id, source }) => {
-        const image = new Image();
-        image.src = source;
-        image.alt = id;
-        const figure = document.createElement('figure');
-        const caption = document.createElement('figcaption');
-        caption.textContent = id;
-        figure.append(image, caption);
-        main.append(figure);
-        await image.decode();
-        return [image.naturalWidth, image.naturalHeight];
-      }));
-    }, renders);
-    expect(dimensions).toEqual(examples.map(() => [1920, 1080]));
     await mkdir('artifacts/template-slice', { recursive: true });
-    await page.screenshot({ path: 'artifacts/template-slice/first-wave.png', fullPage: true });
+    await renderGrid(page, renders, 'artifacts/template-slice/first-wave.png');
   } finally {
     studio.close();
     await rm(folder, { recursive: true });
+  }
+});
+
+test('render EN/VI catalog contact sheets and motion preset frames', async ({ page }) => {
+  const studio = new Studio(':memory:');
+  try {
+    await mkdir('artifacts/visual', { recursive: true });
+    await mkdir('artifacts/motion', { recursive: true });
+    for (const locale of ['en-US', 'vi-VN']) {
+      const renders = catalogShowcase.map((id) => {
+        const slide = sampleSlideForTemplate(id, locale);
+        const deck = {
+          version: 1, id: '00000000-0000-4000-8000-000000000009', revision: 1,
+          title: 'Showcase', sourceLocale: locale, slides: [slide],
+        };
+        const svg = studio.revisionSvg(deck, slide.id, undefined, locale);
+        return { id: `${id} (${locale})`, source: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64') };
+      });
+      await renderGrid(page, renders, locale === 'en-US' ? 'artifacts/visual/catalog-en.png' : 'artifacts/visual/catalog-vi.png');
+    }
+
+    const created = studio.execute({ operation: 'createDeck', title: 'Motion presets', requestId: 'vis-mot-1' });
+    const slideId = created.slides[0].id;
+    const motion = {
+      stages: [{ id: 'enter', trigger: 'onEnter' }],
+      tracks: [
+        ...buildPresetTracks('slide-in-left', 'title', 'enter'),
+        ...buildPresetTracks('bar-grow', 'chart', 'enter'),
+      ],
+    };
+    const updated = studio.execute({
+      operation: 'batch_commands',
+      deckId: created.id,
+      expectedRevision: 1,
+      requestId: 'vis-mot-2',
+      commands: [
+        { operation: 'updateText', slideId, title: 'Preset Frame Contact Sheet', body: 'Start, mid and end frames' },
+        { operation: 'updateDataset', slideId, rows: [{ label: 'Hà Nội', value: 42 }, { label: 'Huế', value: -14 }] },
+        { operation: 'updateMotion', slideId, motion },
+      ],
+    });
+    const motionFrames = [0, 200, 400].map((t) => ({
+      id: `${t} ms`,
+      source: 'data:image/svg+xml;base64,' + Buffer.from(studio.revisionSvg(updated, slideId, { timeMs: t, reduced: false })).toString('base64'),
+    }));
+    await renderGrid(page, motionFrames, 'artifacts/motion/presets-contact.png');
+  } finally {
+    studio.close();
   }
 });

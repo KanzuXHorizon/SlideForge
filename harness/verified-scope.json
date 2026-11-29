@@ -8,5 +8,32 @@
   ],
   "MOD-02": [
     "Atomic stale and duplicate edit behavior, SQLite restart, undo/redo, migration and validated no-overwrite backup recovery all use actual local databases."
+  ],
+  "LAY-01": [
+    "Smart layout reflows title, body, groups, and content slots within 80px safe margins using measured Inter metrics and preserves locked/overflow diagnostics."
+  ],
+  "LAY-02": [
+    "Canonical Scene and renderSvg compile 1920x1080 SVG/PNG outputs with transformed polygon/path/ellipse hit testing and crop support."
+  ],
+  "DES-01": [
+    "Quality diagnostics verify WCAG contrast, typography floors, safe areas, and reject injected collision/contrast/micro-text negative fixtures while honoring allowOverlapGroup across EN/VI contact sheets."
+  ],
+  "VIS-01": [
+    "All 73 reference catalog entries and 11 academic extensions from spec/templates.json render distinct 1920x1080 quality-checked scenes in EN and VI."
+  ],
+  "VIS-02": [
+    "Charts preserve negative/zero/null missing data semantics, waterfall totals, pie/funnel validation, and division-by-zero calculator guards."
+  ],
+  "VIS-03": [
+    "Diagrams, tables, calendars, kanban, world map, equations, code blocks, citations, and research-method layouts validate graph cycles and render cleanly."
+  ],
+  "MOT-01": [
+    "Motion timeline evaluator produces exact deterministic keyframe, easing, pathPoint, pathTangentDeg, transform, repeat, and reduced-motion results."
+  ],
+  "MOT-02": [
+    "Stage and track graph validation rejects cycles, conflicts, missing references, and out-of-range keyframes, while the stage reducer advances, reverses, and resets onClick builds."
+  ],
+  "MOT-03": [
+    "All 50 motion presets from spec/motion-presets.json pass deterministic start/mid/end evaluation, reduced-motion snap checks, chart truth verification, and contact sheet inspection."
   ]
 }

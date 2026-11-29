@@ -1,7 +1,7 @@
 import type { Mark, Rect, Scene } from './index.js';
 
 export function markBounds(mark: Mark): Rect {
-  if (mark.kind === 'text') return mark.bounds;
+  if (mark.kind === 'text' || mark.kind === 'path') return mark.bounds;
   if (mark.kind === 'line') return {
     x: Math.min(mark.x1, mark.x2) - 1, y: Math.min(mark.y1, mark.y2) - 1,
     width: Math.abs(mark.x2 - mark.x1) + 2, height: Math.abs(mark.y2 - mark.y1) + 2,

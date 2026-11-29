@@ -38,3 +38,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - `pnpm test:i18n`, `pnpm eval`, `pnpm test:export`, `pnpm test:a11y`, and the targeted Office import test ran on Windows. Export evidence includes the browser’s offline file and Office 16.0 opening the PPTX and finding one native chart. The rendered sample disclosed a chart label rounding issue and the writer now specifies the visible label precision.
 - `pnpm bench` ran 30 measurements after five warmups. See `harness/reviews/localization-agent-exports.md` for scoped performance and gaps.
 - Replaced PptxGenJS's vulnerable transitive image-size with tested 2.2.0 override. `pnpm audit --prod` exited 0. Acceptance coverage remains pending until complete journeys are verified.
+## Full 73+11 catalog, visuals compiler, quality diagnostics, and 50 motion presets checkpoint
+
+- Implemented `packages/visuals`, `packages/quality`, all 73 reference + 11 academic extension templates in `packages/templates`, and all 50 motion presets + stage reducer in `packages/motion`.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test` (22/22), `pnpm test:visual` (`text-layout` 5/5, `templates` 5/5, Playwright 2/2), and `pnpm test:motion` (6/6) all exited 0 on Windows.
+- Inspected `artifacts/visual/catalog-en.png`, `artifacts/visual/catalog-vi.png`, and `artifacts/motion/presets-contact.png`. See `harness/reviews/catalog-visuals-motion.md` for hashes and verified scope (`LAY-01`, `LAY-02`, `DES-01`, `VIS-01`..`VIS-03`, `MOT-01`..`MOT-03`).
+- Next: Phase 2 (G4 Studio workflows, G5/G6 MCP full toolset & 30-scenario agent eval, G7 export/import parity, G8 hardening/bench, and G9 clean-checkout release verification).

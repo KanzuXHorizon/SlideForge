@@ -2,22 +2,28 @@ export type Rect = { x: number; y: number; width: number; height: number };
 export type Point = { x: number; y: number };
 export type Matrix = readonly [number, number, number, number, number, number];
 export { hitTestScene } from './hit.js';
-export { targetBounds } from './geometry.js';
+export { markBounds, targetBounds } from './geometry.js';
 
 export type Mark = (
-  | ({ kind: 'rect'; fill: string; radius?: number; barBase?: number } & Rect)
-  | ({ kind: 'image'; assetSha256: string } & Rect)
-  | ({ kind: 'ellipse'; fill: string } & Rect)
-  | { kind: 'polygon'; points: Array<readonly [number, number]>; fill: string }
-  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string }
-  | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; fill: string; size: number; weight?: number; align?: 'start' | 'middle' | 'end' }
-) & { targetId?: string };
+  | ({ kind: 'rect'; fill: string; radius?: number; barBase?: number; barBaseY?: number; stroke?: string; strokeWidth?: number; opacity?: number } & Rect)
+  | ({ kind: 'image'; assetSha256: string; crop?: Rect; opacity?: number } & Rect)
+  | ({ kind: 'ellipse'; fill: string; stroke?: string; strokeWidth?: number; opacity?: number } & Rect)
+  | { kind: 'polygon'; points: Array<readonly [number, number]>; fill: string; stroke?: string; strokeWidth?: number; opacity?: number }
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; opacity?: number }
+  | { kind: 'path'; d: string; bounds: Rect; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
+  | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; fill: string; size: number; weight?: number; align?: 'start' | 'middle' | 'end'; opacity?: number }
+) & {
+  targetId?: string;
+  allowOverlapGroup?: string;
+  backgroundFill?: string;
+  textRole?: 'cover' | 'heading' | 'body' | 'chart' | 'reference';
+};
 
 export type Scene = { width: number; height: number; background: string; title: string; marks: Mark[] };
 
 export function inspectTextGeometry(scene: Scene, safeMargin = 80) {
   const issues: Array<{ code: 'TEXT_OUTSIDE_SAFE_AREA' | 'TEXT_COLLISION'; mark: number; other?: number }> = [];
-  const seen: Array<{ index: number; bounds: Rect }> = [];
+  const seen: Array<{ index: number; bounds: Rect; allowOverlapGroup?: string }> = [];
   scene.marks.forEach((mark, index) => {
     if (mark.kind !== 'text' || !mark.text.trim()) return;
     const { bounds } = mark;
@@ -26,12 +32,13 @@ export function inspectTextGeometry(scene: Scene, safeMargin = 80) {
         x + width > scene.width - safeMargin + 1 || y + height > scene.height - safeMargin + 1) {
       issues.push({ code: 'TEXT_OUTSIDE_SAFE_AREA', mark: index });
     }
-    for (const { index: other, bounds: candidate } of seen) {
+    for (const { index: other, bounds: candidate, allowOverlapGroup } of seen) {
+      if (mark.allowOverlapGroup && allowOverlapGroup === mark.allowOverlapGroup) continue;
       const overlapWidth = Math.min(x + width, candidate.x + candidate.width) - Math.max(x, candidate.x);
       const overlapHeight = Math.min(y + height, candidate.y + candidate.height) - Math.max(y, candidate.y);
       if (overlapWidth > 2 && overlapHeight > 2) issues.push({ code: 'TEXT_COLLISION', mark: index, other });
     }
-    seen.push({ index, bounds });
+    seen.push({ index, bounds, allowOverlapGroup: mark.allowOverlapGroup });
   });
   return issues;
 }

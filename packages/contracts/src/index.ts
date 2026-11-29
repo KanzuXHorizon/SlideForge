@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
-export { easingSchema, motionTimelineSchema, transitionSchema } from './motion.js';
-export type { Easing, MotionTimeline, MotionTrack, MotionProperty, Transition } from './motion.js';
+import { visualDataSchema } from './visuals.js';
+export { easingSchema, motionPresetIdSchema, motionPresetIds, motionTimelineSchema, transitionSchema } from './motion.js';
+export type { Easing, MotionPresetId, MotionTimeline, MotionTrack, MotionProperty, Transition } from './motion.js';
 export { presentationActionSchema, presentationRequestSchema } from './presentation.js';
 export type { AudienceSnapshot, PresentationAction, PresenterSnapshot, Screen } from './presentation.js';
 export { exportRequestSchema } from './export.js';
 export type { ExportFidelity, ExportRequest, LocalExport } from './export.js';
+export { visualDataSchema } from './visuals.js';
+export type { VisualData } from './visuals.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -69,16 +72,54 @@ export type TranslationStatus = {
   state: 'missing' | 'draft' | 'approved' | 'stale';
 };
 
+export const referenceTemplateIds = [
+  'big-numbers', 'title', 'agenda', 'text', 'textlist', 'textBoxGrid', 'textgrid_vertical_icons',
+  'textgrid_carousel', 'textgrid_photos', 'image', 'collage', 'headline2', 'section', 'wordCloud',
+  'product_laptop', 'vennDiagram', 'xygraph', 'swot_diagram', 'thermometer', 'countdown', 'timer',
+  'arrow_bars', 'radial_bar_chart', 'pyramid', 'funnel', 'target', 'visual_percentage', 'dashboard',
+  'chart_line', 'chart_column', 'chart_bar', 'chart_waterfall', 'chart_area', 'chart_pie', 'gantt_chart',
+  'compare_circles', 'compare_radial_bars', 'compare_vertical_bars', 'compare_horizontal_bars',
+  'compare_vertical_pictograph', 'slicechart', 'step_chevrons', 'step_boxes', 'step_circular',
+  'hub_and_spoke', 'flow_chart', 'timeline', 'cycle_diagram', 'connection_diagram', 'roi_calculator',
+  'journey', 'contactus', 'long_bio', 'logogrid', 'team', 'orgchart', 'video', 'table-v2',
+  'slidePlaceholder', 'stackDiagram', 'user_testimonial', 'calendar-month', 'calendar-week',
+  'kanban', 'horizontal-task-list', 'authoring', 'web-view', 'action-number', 'world_map',
+  'horizontal-funnel', 'sequence', 'gears', 'puzzle',
+] as const;
+
+export const extensionTemplateIds = [
+  'math', 'code', 'research-method', 'citation-list', 'architecture',
+  'heatmap', 'radar', 'boxplot', 'histogram', 'bilingual', 'academic-poster',
+] as const;
+
+export const legacyTemplateIds = [
+  'standard', 'cover', 'cards', 'icon-grid', 'process',
+] as const;
+
+const singleOptionTemplateIds = [
+  ...legacyTemplateIds,
+  ...referenceTemplateIds.filter((id) => id !== 'textlist'),
+  ...extensionTemplateIds,
+] as const;
+
 export const templateChoiceSchema = z.discriminatedUnion('id', [
-  z.strictObject({ id: z.enum(['standard', 'cover', 'cards', 'icon-grid', 'process', 'dashboard']) }),
+  z.strictObject({ id: z.enum(singleOptionTemplateIds) }),
   z.strictObject({ id: z.literal('list'), columns: z.number().int().min(1).max(3).default(1), marker: z.enum(['bullet', 'number', 'check']).default('bullet') }),
+  z.strictObject({ id: z.literal('textlist'), columns: z.number().int().min(1).max(3).default(1), marker: z.enum(['bullet', 'number', 'check']).default('bullet') }),
 ]);
+
 const smartItems = z.array(z.strictObject({
   id: entityId, title: displayText.max(100), body: displayText.max(240),
   icon: z.enum(['circle', 'check', 'diamond']).optional(),
-})).max(8).refine((items) => new Set(items.map(({ id }) => id)).size === items.length, 'Item identities must be unique.');
+})).max(10).refine((items) => new Set(items.map(({ id }) => id)).size === items.length, 'Item identities must be unique.');
 export type TemplateChoice = z.infer<typeof templateChoiceSchema>;
-export type TemplateListing = { id: TemplateChoice['id']; label: string; maxItems: number };
+export type TemplateListing = {
+  id: TemplateChoice['id'];
+  label: string;
+  maxItems: number;
+  capability?: string;
+  role?: 'visual' | 'lifecycle' | 'classic' | 'extension';
+};
 export type SmartItem = z.infer<typeof smartItems>[number];
 const rectGeometry = z.strictObject({
   x: z.number().min(-1920).max(3840), y: z.number().min(-1080).max(2160),
@@ -116,6 +157,7 @@ const slideSchema = z.strictObject({
   transition: transitionSchema.optional(),
   template: templateChoiceSchema.optional(),
   items: smartItems.optional(),
+  visualData: visualDataSchema.optional(),
   shapes: z.array(objectShape).max(100).optional(),
   hidden: z.boolean().optional(),
   trashed: z.boolean().optional(),
@@ -164,6 +206,7 @@ const slideCommand = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('setTransition'), slideId: entityId, transition: transitionSchema }),
   z.strictObject({ operation: z.literal('switchTemplate'), slideId: entityId, template: templateChoiceSchema }),
   z.strictObject({ operation: z.literal('updateSmartItems'), slideId: entityId, items: smartItems }),
+  z.strictObject({ operation: z.literal('updateVisualData'), slideId: entityId, visualData: visualDataSchema }),
   z.strictObject({ operation: z.literal('insertElement'), slideId: entityId, element: objectShape }),
   z.strictObject({ operation: z.literal('updateTransform'), slideId: entityId, elementId: entityId, geometry: rectGeometry }),
   z.strictObject({ operation: z.literal('updateStyle'), slideId: entityId, elementId: entityId, fill: z.string().regex(/^#[a-fA-F0-9]{6}$/u) }),

@@ -64,6 +64,9 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       case 'updateSmartItems':
         slide.items = command.items;
         break;
+      case 'updateVisualData':
+        slide.visualData = command.visualData;
+        break;
       case 'insertElement':
         if ((slide.shapes?.length ?? 0) >= 100 || slide.shapes?.some(({ id }) => id === command.element.id)) {
           throw new StudioError('conflict', 'The shape identity is in use or the slide is full.');

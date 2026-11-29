@@ -55,11 +55,11 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
       <fieldset disabled={disabled} className="motion-fields">
         <label>{t("Slide template")}<select value={config.id} onChange={(event) => {
           const next = options.find(({ id }) => id === event.target.value);
-          if (next) setConfig(next.id === 'list' ? { id: 'list', columns: 1, marker: 'bullet' } : { id: next.id });
+          if (next) setConfig(next.id === 'list' || next.id === 'textlist' ? { id: next.id, columns: 1, marker: 'bullet' } : { id: next.id });
         }}>
           {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        {config.id === 'list' && <>
+        {(config.id === 'list' || config.id === 'textlist') && <>
           <label>{t("Columns")}<input type="number" required min={1} max={3} value={config.columns}
             onChange={(event) => setConfig({ ...config, columns: Number(event.target.value) })} /></label>
           <label>{t("List marker")}<select value={config.marker} onChange={(event) => {

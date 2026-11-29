@@ -44,8 +44,8 @@ export function compileGroups(groups: readonly Group[]): Mark[] {
         marks.push(...symbol(x + 27, y + 26, decoration === 'check' ? 'check' : 'circle'));
         break;
     }
-    for (const line of group.title) marks.push({ ...line, kind: 'text', fill: ink });
-    for (const line of group.body) marks.push({ ...line, kind: 'text', fill: muted });
+    for (const line of group.title) marks.push({ ...line, kind: 'text', fill: ink, backgroundFill: decoration === 'panel' || decoration === 'icon' || decoration === 'step' ? '#edf2f8' : '#f8fafc', textRole: 'body' });
+    for (const line of group.body) marks.push({ ...line, kind: 'text', fill: muted, backgroundFill: decoration === 'panel' || decoration === 'icon' || decoration === 'step' ? '#edf2f8' : '#f8fafc', textRole: 'body' });
     return marks.map((mark) => ({ ...mark, targetId: 'item:' + item.id }));
   });
 }

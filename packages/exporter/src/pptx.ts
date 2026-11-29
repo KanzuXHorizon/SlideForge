@@ -65,6 +65,13 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       });
       break;
     }
+    case 'path':
+      page.addShape(pptx.ShapeType.rect, {
+        x: inch(mark.bounds.x), y: inch(mark.bounds.y), w: inch(mark.bounds.width), h: inch(mark.bounds.height),
+        line: mark.stroke ? { color: hex(mark.stroke), width: Math.max(1, mark.strokeWidth ?? 1) } : { transparency: 100 },
+        fill: mark.fill ? { color: hex(mark.fill) } : { transparency: 100 },
+      });
+      break;
   }
 }
 

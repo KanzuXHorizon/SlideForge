@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.server.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/build.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    { "path": "../contracts" },
+    { "path": "../layout" },
+    { "path": "../model" },
+    { "path": "../motion" },
+    { "path": "../scene" }
+  ]
+}

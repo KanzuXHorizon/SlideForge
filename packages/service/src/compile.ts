@@ -2,11 +2,17 @@ import type { LocaleTag, Slide } from '@slideforge/contracts';
 import { formatValue } from '@slideforge/i18n';
 import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
+import { compileVisualTemplate } from '@slideforge/visuals';
 import { compileGroups } from './groups.js';
 
 const ink = '#192c48';
 const muted = '#456078';
 const accent = '#9a431b';
+
+const groupOrLegacyChartTemplates = new Set([
+  'standard', 'list', 'textlist', 'agenda', 'cards', 'textBoxGrid',
+  'icon-grid', 'textgrid_vertical_icons', 'process', 'step_boxes', 'dashboard',
+]);
 
 function chart(slide: Slide, top: number, locale: LocaleTag): Mark[] {
   if (!slide.rows.length) return [];
@@ -33,16 +39,18 @@ function chart(slide: Slide, top: number, locale: LocaleTag): Mark[] {
       });
     }
     marks.push(
-      { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: ink },
-      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), fill: ink },
+      { kind: 'text', ...positionText(label, 112, textBaseline, 26, 600), fill: ink, backgroundFill: '#edf2f8', textRole: 'chart' },
+      { kind: 'text', ...positionText(formatValue(locale, value), 1808, textBaseline, 26, 400, 'end'), fill: ink, backgroundFill: '#edf2f8', textRole: 'chart' },
     );
   });
   return marks.map((mark) => ({ ...mark, targetId: 'chart' }));
 }
 
 export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide), locale: LocaleTag = 'en-US'): Scene {
-  const { title, body, chartTop, tone, groups } = plan;
+  const { title, body, chartTop, tone, groups, contentSlot } = plan;
   const cover = tone === 'navy';
+  const coverHeader = (title[0]?.y ?? 0) > 250;
+  const background = cover ? '#192c48' : '#f8fafc';
   const marks: Mark[] = [];
   for (const { id, geometry, fill, shape } of slide.shapes ?? []) {
     const targetId = 'shape:' + id;
@@ -51,14 +59,21 @@ export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = 
       : { kind: 'rect', ...geometry, radius: shape === 'rounded' ? 18 : 0, fill, targetId });
   }
   if (title.length || body.length || slide.rows.length) {
-    marks.push({ kind: 'rect', x: 80, y: cover ? 276 : 80, width: cover ? 148 : 104, height: 8, radius: 4, fill: cover ? '#e79b6b' : accent });
+    marks.push({ kind: 'rect', x: 80, y: coverHeader ? 260 : 80, width: coverHeader ? 148 : 104, height: 8, radius: 4, fill: cover ? '#e79b6b' : accent });
   }
-  for (const line of title) marks.push({ ...line, kind: 'text', fill: cover ? '#ffffff' : ink, targetId: 'title' });
-  for (const line of body) marks.push({ ...line, kind: 'text', fill: cover ? '#d9e4f1' : muted, targetId: 'body' });
-  marks.push(...compileGroups(groups));
-  marks.push(...chart(slide, chartTop, locale));
+  for (const line of title) marks.push({ ...line, kind: 'text', fill: cover ? '#ffffff' : ink, backgroundFill: background, textRole: coverHeader ? 'cover' : 'heading', targetId: 'title' });
+  for (const line of body) marks.push({ ...line, kind: 'text', fill: cover ? '#d9e4f1' : muted, backgroundFill: background, textRole: 'body', targetId: 'body' });
+
+  const templateId = slide.template?.id ?? 'standard';
+  if (groupOrLegacyChartTemplates.has(templateId)) {
+    marks.push(...compileGroups(groups));
+    marks.push(...chart(slide, chartTop, locale));
+  } else {
+    marks.push(...compileVisualTemplate(slide, contentSlot, locale));
+  }
+
   const images = slide.reference?.images?.slice(0, 4) ?? [];
-  const artworkTop = slide.rows.length
+  const artworkTop = slide.rows.length && groupOrLegacyChartTemplates.has(templateId)
     ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)
     : Math.max(320, chartTop);
   const artworkHeight = Math.min(320, 976 - artworkTop);
@@ -68,5 +83,5 @@ export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = 
       kind: 'image', targetId: 'artwork', assetSha256, x: 80 + index * (width + 24), y: artworkTop, width, height: artworkHeight,
     }));
   }
-  return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background: cover ? '#192c48' : '#f8fafc', marks };
+  return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background, marks };
 }

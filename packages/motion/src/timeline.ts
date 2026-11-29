@@ -1,6 +1,7 @@
 import { motionTimelineSchema } from '@slideforge/contracts';
 import type { MotionProperty, MotionTimeline, MotionTrack } from '@slideforge/contracts';
 import { ease } from './ease.js';
+import { pathPoint, pathTangentDeg } from './geometry.js';
 
 type MotionErrorCode = 'MOTION_SCHEMA' | 'MOTION_REFERENCE' | 'MOTION_CYCLE' | 'MOTION_CONFLICT' | 'MOTION_KEYFRAME';
 export class MotionError extends Error {
@@ -10,6 +11,7 @@ type Stage = MotionTimeline['stages'][number];
 type PlannedTrack = { track: MotionTrack; anchor: Stage; offset: number; span: number };
 export type MotionPolicy = 'full' | 'reduced';
 export type TargetValues = Partial<Record<MotionProperty, number>>;
+export type StageState = { clickStarts: Map<string, number>; activeClickCount: number };
 
 const bounds: Record<MotionProperty, readonly [number, number]> = {
   opacity: [0, 1], translateX: [-7680, 7680], translateY: [-4320, 4320], scaleX: [0, 8], scaleY: [0, 8],
@@ -116,9 +118,44 @@ export function evaluateTimeline(plan: ReadonlyArray<PlannedTrack>, timeMs: numb
     if (previous && (active ? previous.active && previous.start > start : previous.active || previous.start <= start)) continue;
     const progress = !active ? 0 : finished || track.durationMs === 0 ? 1 : (elapsed % track.durationMs) / track.durationMs;
     const frame = frames.get(track.targetId) ?? {};
-    frame[track.property] = trackValue(track, progress);
+    const val = trackValue(track, progress);
+    frame[track.property] = val;
+    if (track.pathPoints && track.pathPoints.length >= 2) {
+      const pt = pathPoint(track.pathPoints, val);
+      frame.translateX = pt.x;
+      frame.translateY = pt.y;
+      if (track.orientToPath) {
+        frame.rotationDeg = pathTangentDeg(track.pathPoints, val);
+      }
+    }
     frames.set(track.targetId, frame);
     values.set(key, { start, active });
   }
   return frames;
+}
+
+export function createStageState(): StageState {
+  return { clickStarts: new Map(), activeClickCount: 0 };
+}
+
+export function advanceStage(timeline: MotionTimeline, state: StageState, timeMs: number): StageState {
+  const clicks = timeline.stages.filter((s) => s.trigger === 'onClick');
+  if (state.activeClickCount >= clicks.length) return state;
+  const nextStage = clicks[state.activeClickCount]!;
+  const clickStarts = new Map(state.clickStarts);
+  clickStarts.set(nextStage.id, timeMs);
+  return { clickStarts, activeClickCount: state.activeClickCount + 1 };
+}
+
+export function reverseStage(timeline: MotionTimeline, state: StageState): StageState {
+  if (state.activeClickCount <= 0) return state;
+  const clicks = timeline.stages.filter((s) => s.trigger === 'onClick');
+  const prevStage = clicks[state.activeClickCount - 1];
+  const clickStarts = new Map(state.clickStarts);
+  if (prevStage) clickStarts.delete(prevStage.id);
+  return { clickStarts, activeClickCount: state.activeClickCount - 1 };
+}
+
+export function resetStages(): StageState {
+  return createStageState();
 }

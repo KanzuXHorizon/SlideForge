@@ -8,6 +8,7 @@ import { editDeck, newDeck } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
 import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
+import { validateSlideQuality } from '@slideforge/quality';
 import { DeckStore } from '@slideforge/storage';
 import { templateRegistry } from '@slideforge/templates';
 import { compileSlide } from './compile.js';
@@ -15,7 +16,11 @@ import { Presentations } from './presentation.js';
 import { localizedSlide, translationStatus, validateTranslation } from './localization.js';
 import { Artifacts } from './artifacts.js';
 
-const motionTargets = new Set(['title', 'body', 'chart', 'artwork']);
+const motionTargets = new Set([
+  'title', 'body', 'chart', 'artwork', 'diagram', 'table', 'kpi', 'widget',
+  'calculator', 'calendar', 'kanban', 'tasks', 'equation', 'code', 'research',
+  'citations', 'bilingual', 'poster', 'quote',
+]);
 
 export { StudioError, ArchiveError };
 export { localeTagSchema } from '@slideforge/contracts';
@@ -136,7 +141,13 @@ export class Studio {
   }
 
   listTemplates() {
-    return templateRegistry.map(({ id, label, maxItems }) => ({ id, label, maxItems }));
+    return templateRegistry.map(({ id, label, maxItems, capability, role }) => ({ id, label, maxItems, capability, role }));
+  }
+
+  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US') {
+    const plan = planSlide(slide);
+    const scene = compileSlide(slide, plan, locale);
+    return validateSlideQuality(slide, scene);
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {

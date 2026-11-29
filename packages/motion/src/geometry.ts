@@ -44,3 +44,24 @@ export function pathPoint(points: readonly Point[], at: number): Point {
   }
   return { ...last };
 }
+
+export function pathTangentDeg(points: readonly Point[], at: number): number {
+  if (points.length < 2) return 0;
+  const clamped = Math.min(1, Math.max(0, at));
+  const lengths = points.slice(1).map((point, index) => Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y));
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  if (total === 0) return 0;
+  let distance = clamped * total;
+  for (let i = 0; i < lengths.length; i++) {
+    const length = lengths[i]!;
+    if (length > 0 && (distance <= length || i === lengths.length - 1)) {
+      const a = points[i]!;
+      const b = points[i + 1]!;
+      return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    }
+    distance -= length;
+  }
+  const a = points.at(-2)!;
+  const b = points.at(-1)!;
+  return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+}

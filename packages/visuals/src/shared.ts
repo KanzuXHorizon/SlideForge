@@ -1,0 +1,153 @@
+import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { measureText, type FontWeight } from '@slideforge/design-tokens';
+import type { Mark, Rect } from '@slideforge/scene';
+
+export const PALETTE = {
+  paper: '#F8F9FA',
+  card: '#EEF2F6',
+  cardBorder: '#CBD5E1',
+  navy: '#192C48',
+  navyText: '#FFFFFF',
+  navyMuted: '#D9E4F1',
+  ink: '#0B2545',
+  muted: '#475569',
+  accent: '#A83C08',
+  accentSoft: '#F5E3D7',
+  blue: '#155B98',
+  blueSoft: '#DBEAFE',
+  green: '#166534',
+  greenSoft: '#DCFCE7',
+  violet: '#6D28D9',
+  teal: '#0F766E',
+  grid: '#CBD5E1',
+  series: ['#A83C08', '#155B98', '#166534', '#6D28D9', '#0F766E', '#9F1239'],
+} as const;
+
+export function formatNum(locale: LocaleTag, value: number, decimals = 1): string {
+  const fixed = Number.isInteger(value) ? 0 : decimals;
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: fixed }).format(value);
+}
+
+export function truncateToWidth(text: string, maxWidth: number, size: number, weight: FontWeight = 400): string {
+  const normalized = text.normalize('NFC').trim();
+  if (!normalized || measureText(normalized, size, weight).width <= maxWidth) return normalized;
+  const chars = [...normalized];
+  let out = '';
+  for (const ch of chars) {
+    if (measureText(out + ch + '…', size, weight).width > maxWidth) break;
+    out += ch;
+  }
+  return (out.trimEnd() || chars[0] || '') + '…';
+}
+
+export function makeText(
+  text: string,
+  x: number,
+  baselineY: number,
+  size: number,
+  options: {
+    weight?: FontWeight;
+    fill?: string;
+    backgroundFill?: string;
+    align?: 'start' | 'middle' | 'end';
+    maxWidth?: number;
+    targetId?: string;
+    allowOverlapGroup?: string;
+    textRole?: 'cover' | 'heading' | 'body' | 'chart' | 'reference';
+  } = {},
+): Mark {
+  const weight = options.weight ?? 400;
+  const align = options.align ?? 'start';
+  const content = options.maxWidth ? truncateToWidth(text, options.maxWidth, size, weight) : text.normalize('NFC');
+  const measured = measureText(content || ' ', size, weight);
+  const left = align === 'end'
+    ? x - measured.advance + measured.left
+    : align === 'middle'
+      ? x - measured.width / 2
+      : x;
+  const drawX = align === 'start' ? x - measured.left : x;
+  return {
+    kind: 'text',
+    x: drawX,
+    y: baselineY,
+    text: content,
+    size,
+    weight,
+    align,
+    fill: options.fill ?? PALETTE.ink,
+    backgroundFill: options.backgroundFill ?? PALETTE.paper,
+    textRole: options.textRole ?? 'chart',
+    targetId: options.targetId,
+    allowOverlapGroup: options.allowOverlapGroup,
+    bounds: {
+      x: left,
+      y: baselineY + measured.top,
+      width: Math.max(1, measured.width),
+      height: Math.max(1, measured.height),
+    },
+  };
+}
+
+export function wrapTextLines(
+  text: string,
+  x: number,
+  firstBaseline: number,
+  maxWidth: number,
+  size: number,
+  lineHeight: number,
+  maxLines: number,
+  options: Omit<NonNullable<Parameters<typeof makeText>[4]>, 'maxWidth'> = {},
+): Mark[] {
+  const words = text.normalize('NFC').trim().split(/\s+/u).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  const weight = options.weight ?? 400;
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (measureText(candidate, size, weight).width <= maxWidth) {
+      line = candidate;
+    } else {
+      if (line) lines.push(line);
+      line = word;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  return lines.slice(0, maxLines).map((entry, idx) =>
+    makeText(idx === maxLines - 1 && words.length > 0 ? truncateToWidth(entry, maxWidth, size, weight) : entry,
+      x, firstBaseline + idx * lineHeight, size, options));
+}
+
+export function extractCategoriesAndSeries(slide: Slide, locale: LocaleTag) {
+  if (slide.visualData?.series?.length) {
+    const categories = slide.visualData.categories?.length
+      ? slide.visualData.categories
+      : slide.visualData.series[0]!.values.map((_, i) => `C${i + 1}`);
+    return { categories, series: slide.visualData.series };
+  }
+  if (slide.rows.length) {
+    return {
+      categories: slide.rows.map((r) => r.label),
+      series: [{ name: locale === 'vi-VN' ? 'Giá trị' : 'Value', values: slide.rows.map((r) => r.value) }],
+    };
+  }
+  return {
+    categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+    series: [{ name: locale === 'vi-VN' ? 'Chuỗi 1' : 'Series 1', values: [24, 38, 31, 46] }],
+  };
+}
+
+export function panelBox(slot: Rect, fill: string = PALETTE.card, radius = 16, targetId?: string): Mark {
+  return {
+    kind: 'rect',
+    x: slot.x,
+    y: slot.y,
+    width: slot.width,
+    height: slot.height,
+    radius,
+    fill,
+    stroke: PALETTE.cardBorder,
+    strokeWidth: 1.5,
+    targetId,
+  };
+}

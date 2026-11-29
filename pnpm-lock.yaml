@@ -246,6 +246,24 @@ importers:
         specifier: workspace:*
         version: link:../scene
 
+  packages/quality:
+    dependencies:
+      '@slideforge/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@slideforge/layout':
+        specifier: workspace:*
+        version: link:../layout
+      '@slideforge/model':
+        specifier: workspace:*
+        version: link:../model
+      '@slideforge/motion':
+        specifier: workspace:*
+        version: link:../motion
+      '@slideforge/scene':
+        specifier: workspace:*
+        version: link:../scene
+
   packages/renderer:
     dependencies:
       '@slideforge/design-tokens':
@@ -283,6 +301,9 @@ importers:
       '@slideforge/motion':
         specifier: workspace:*
         version: link:../motion
+      '@slideforge/quality':
+        specifier: workspace:*
+        version: link:../quality
       '@slideforge/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -295,6 +316,9 @@ importers:
       '@slideforge/templates':
         specifier: workspace:*
         version: link:../templates
+      '@slideforge/visuals':
+        specifier: workspace:*
+        version: link:../visuals
 
   packages/storage:
     dependencies:
@@ -307,6 +331,18 @@ importers:
       '@slideforge/contracts':
         specifier: workspace:*
         version: link:../contracts
+
+  packages/visuals:
+    dependencies:
+      '@slideforge/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@slideforge/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      '@slideforge/scene':
+        specifier: workspace:*
+        version: link:../scene
 
 packages:
 

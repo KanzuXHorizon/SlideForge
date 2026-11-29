@@ -10,28 +10,48 @@ function escape(value: string): string {
 
 type ImageResolver = (sha256: string) => { mime: string; base64: string } | undefined;
 
-function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined): string {
+function styleAttrs(mark: { stroke?: string; strokeWidth?: number; opacity?: number }) {
+  const stroke = mark.stroke ? ` stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"` : '';
+  const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
+  return stroke + opacity;
+}
+
+function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined, index: number): string {
   switch (mark.kind) {
     case 'ellipse':
-      return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escape(mark.fill)}"/>`;
+      return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
     case 'rect': {
-      const width = mark.barBase === undefined ? mark.width : mark.width * (motion?.progress ?? 1);
+      const p = motion?.progress ?? 1;
+      const width = mark.barBase === undefined ? mark.width : mark.width * p;
       const x = mark.barBase !== undefined && mark.x < mark.barBase ? mark.barBase - width : mark.x;
-      return `<rect x="${x}" y="${mark.y}" width="${width}" height="${mark.height}" rx="${mark.radius ?? 0}" fill="${escape(mark.fill)}"/>`;
+      const height = mark.barBaseY === undefined ? mark.height : mark.height * p;
+      const y = mark.barBaseY !== undefined && mark.y < mark.barBaseY ? mark.barBaseY - height : mark.y;
+      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${mark.radius ?? 0}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
     }
     case 'line': {
       const stroke = motion?.strokeProgress === undefined ? '' : ` pathLength="1" stroke-dasharray="${motion.strokeProgress} 1"`;
-      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}" stroke="${escape(mark.stroke)}" stroke-width="2"${stroke}/>`;
+      const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
+      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}" stroke="${escape(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"${stroke}${opacity}/>`;
     }
-    case 'text':
-      return `<text x="${mark.x}" y="${mark.y}" font-size="${mark.size}" font-weight="${mark.weight ?? 400}" text-anchor="${mark.align ?? 'start'}" fill="${escape(mark.fill)}">${escape(mark.text)}</text>`;
+    case 'text': {
+      const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
+      return `<text x="${mark.x}" y="${mark.y}" font-size="${mark.size}" font-weight="${mark.weight ?? 400}" text-anchor="${mark.align ?? 'start'}" fill="${escape(mark.fill)}"${opacity}>${escape(mark.text)}</text>`;
+    }
     case 'polygon':
-      return `<polygon points="${mark.points.map((point) => point.join(',')).join(' ')}" fill="${escape(mark.fill)}"/>`;
+      return `<polygon points="${mark.points.map((point) => point.join(',')).join(' ')}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
+    case 'path': {
+      const dash = motion?.strokeProgress === undefined ? '' : ` pathLength="1" stroke-dasharray="${motion.strokeProgress} 1"`;
+      const fill = mark.fill ? ` fill="${escape(mark.fill)}"` : ' fill="none"';
+      return `<path d="${escape(mark.d)}"${fill}${styleAttrs(mark)}${dash}/>`;
+    }
     case 'image': {
       const image = resolveImage(mark.assetSha256);
-      return image
-        ? `<image x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" preserveAspectRatio="xMidYMid meet" href="data:${escape(image.mime)};base64,${escape(image.base64)}"/>`
-        : '';
+      if (!image) return '';
+      const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
+      const img = `<image x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" preserveAspectRatio="xMidYMid meet" href="data:${escape(image.mime)};base64,${escape(image.base64)}"${opacity}/>`;
+      if (!mark.crop) return img;
+      const cid = `crop-${index}`;
+      return `<clipPath id="${cid}"><rect x="${mark.crop.x}" y="${mark.crop.y}" width="${mark.crop.width}" height="${mark.crop.height}"/></clipPath><g clip-path="url(#${cid})">${img}</g>`;
     }
   }
 }
@@ -54,7 +74,7 @@ export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => unde
   const targets = frame?.size ? targetBounds(scene) : undefined;
   const content = marks.map((mark, index) => {
     const motion = mark.targetId ? frame?.get(mark.targetId) : undefined;
-    const rendered = svgMark(mark, resolveImage, motion);
+    const rendered = svgMark(mark, resolveImage, motion, index);
     const bounds = mark.targetId ? targets?.get(mark.targetId) : undefined;
     return motion && bounds ? transformed(rendered, bounds, motion, index) : rendered;
   }).join('');

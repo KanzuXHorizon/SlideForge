@@ -12,6 +12,8 @@
   "references": [
     { "path": "../i18n" },
     { "path": "../templates" },
+    { "path": "../visuals" },
+    { "path": "../quality" },
     { "path": "../motion" },
     { "path": "../importer" },
     { "path": "../exporter" },

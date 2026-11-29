@@ -14,16 +14,37 @@ export type Group = {
   title: ReturnType<typeof layoutText>; body: ReturnType<typeof layoutText>;
 };
 
+const groupTemplates = new Set<TemplateChoice['id']>([
+  'list', 'textlist', 'agenda', 'cards', 'textBoxGrid',
+  'icon-grid', 'textgrid_vertical_icons', 'process', 'step_boxes', 'dashboard',
+]);
+
+export function usesGroupLayout(id: TemplateChoice['id']) {
+  return groupTemplates.has(id);
+}
+
 function arrangement(template: TemplateChoice, count: number): { columns: number; decoration: Decoration } {
   switch (template.id) {
-    case 'list': return { columns: Math.min(template.columns, count || 1), decoration: template.marker };
-    case 'process': return { columns: Math.min(count || 1, 3), decoration: 'step' };
-    case 'icon-grid': return { columns: Math.min(count || 1, 3), decoration: 'icon' };
-    default: return { columns: count < 3 ? Math.max(1, count) : count === 4 ? 2 : 3, decoration: 'panel' };
+    case 'list':
+    case 'textlist':
+      return { columns: Math.min(template.columns, count || 1), decoration: template.marker };
+    case 'agenda':
+      return { columns: 1, decoration: 'number' };
+    case 'process':
+    case 'step_boxes':
+      return { columns: Math.min(count || 1, 4), decoration: 'step' };
+    case 'icon-grid':
+    case 'textgrid_vertical_icons':
+      return { columns: Math.min(count || 1, 3), decoration: 'icon' };
+    default:
+      return { columns: count < 3 ? Math.max(1, count) : count === 4 ? 2 : 3, decoration: 'panel' };
   }
 }
 
 export function planGroups(template: TemplateChoice, items: readonly SmartItem[], top: number, hasChart: boolean) {
+  if (!usesGroupLayout(template.id)) {
+    return { groups: [] as Group[], bottom: top, canFit: true };
+  }
   const { maxItems } = describeTemplate(template.id);
   const { columns, decoration } = arrangement(template, items.length);
   const width = (gridWidth - (columns - 1) * columnGap) / columns;

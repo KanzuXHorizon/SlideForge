@@ -1,0 +1,570 @@
+import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { measureText } from '@slideforge/design-tokens';
+import type { Mark, Rect } from '@slideforge/scene';
+import { extractCategoriesAndSeries, formatNum, makeText, PALETTE, panelBox } from './shared.js';
+
+export type DataValidationIssue = { code: 'INVALID_PIE_VALUE' | 'NON_MONOTONIC_FUNNEL' | 'MISSING_DATA'; message: string };
+
+export function validateChartData(slide: Slide): DataValidationIssue[] {
+  const issues: DataValidationIssue[] = [];
+  const id = slide.template?.id;
+  if (id === 'chart_pie' || id === 'slicechart') {
+    const vals = slide.rows.map((r) => r.value);
+    if (vals.some((v) => v < 0) || (vals.length > 0 && vals.every((v) => v === 0))) {
+      issues.push({ code: 'INVALID_PIE_VALUE', message: 'Pie and ring charts require non-negative values with a positive total.' });
+    }
+  }
+  if (id === 'funnel' || id === 'horizontal-funnel') {
+    for (let i = 1; i < slide.rows.length; i++) {
+      if (slide.rows[i]!.value > slide.rows[i - 1]!.value) {
+        issues.push({ code: 'NON_MONOTONIC_FUNNEL', message: 'Funnel stage values increase downstream.' });
+        break;
+      }
+    }
+  }
+  return issues;
+}
+
+function legendMarks(series: ReadonlyArray<{ name: string; color?: string }>, x: number, y: number): Mark[] {
+  const marks: Mark[] = [];
+  let cx = x;
+  series.slice(0, 5).forEach((s, idx) => {
+    const color = s.color ?? PALETTE.series[idx % PALETTE.series.length]!;
+    marks.push({ kind: 'rect', x: cx, y: y - 16, width: 18, height: 18, radius: 4, fill: color, targetId: 'chart' });
+    const label = makeText(s.name, cx + 26, y, 22, { weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' });
+    marks.push(label);
+    const w = label.kind === 'text' ? label.bounds.width : 80;
+    cx += 44 + w;
+  });
+  return marks;
+}
+
+function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, grouped: boolean): Mark[] {
+  const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  marks.push(...legendMarks(series, slot.x + 36, slot.y + 42));
+  const plot: Rect = { x: slot.x + 110, y: slot.y + 92, width: slot.width - 150, height: slot.height - 164 };
+  const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+  const min = Math.min(0, ...allVals);
+  const max = Math.max(0, ...allVals);
+  const span = max - min || 1;
+  const zeroY = plot.y + plot.height * (max / span);
+  marks.push({ kind: 'line', x1: plot.x, y1: zeroY, x2: plot.x + plot.width, y2: zeroY, stroke: PALETTE.ink, strokeWidth: 2, targetId: 'chart' });
+  marks.push(makeText(formatNum(locale, max), plot.x - 16, plot.y + 20, 22, { align: 'end', fill: PALETTE.muted, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  if (min < 0) {
+    marks.push(makeText(formatNum(locale, min), plot.x - 16, plot.y + plot.height, 22, { align: 'end', fill: PALETTE.muted, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  }
+  const colGroupW = plot.width / Math.max(1, categories.length);
+  const barCount = grouped ? series.length : 1;
+  const barW = Math.min(64, Math.max(18, (colGroupW - 28) / barCount));
+  categories.forEach((cat, ci) => {
+    const cx = plot.x + ci * colGroupW + colGroupW / 2;
+    marks.push(makeText(cat, cx, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, maxWidth: colGroupW - 12, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    series.forEach((s, si) => {
+      const val = s.values[ci];
+      if (val === null || val === undefined) return;
+      const color = s.color ?? PALETTE.series[si % PALETTE.series.length]!;
+      const h = Math.abs(val) / span * plot.height;
+      const bx = cx - (barCount * barW + (barCount - 1) * 6) / 2 + si * (barW + 6);
+      const by = val >= 0 ? zeroY - h : zeroY;
+      if (h > 0) {
+        marks.push({ kind: 'rect', x: bx, y: by, width: barW, height: Math.max(2, h), radius: 5, fill: color, barBaseY: zeroY, targetId: 'chart' });
+      }
+      const labelY = val >= 0 ? Math.max(plot.y + 20, by - 8) : Math.min(plot.y + plot.height - 6, by + h + 24);
+      marks.push(makeText(formatNum(locale, val), bx + barW / 2, labelY, 22, { align: 'middle', weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    });
+  });
+  return marks;
+}
+
+function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rankedArrows: boolean): Mark[] {
+  const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const values = series[0]?.values.map((v) => v ?? 0) ?? [];
+  const pairs = categories.map((label, i) => ({ label, value: values[i] ?? 0 }));
+  if (rankedArrows) pairs.sort((a, b) => b.value - a.value);
+  const min = Math.min(0, ...pairs.map((p) => p.value));
+  const max = Math.max(0, ...pairs.map((p) => p.value));
+  const span = max - min || 1;
+  const barAreaX = slot.x + 280;
+  const barAreaW = slot.width - 440;
+  const baseline = barAreaX + barAreaW * (-min / span);
+  const rowH = Math.min(82, (slot.height - 56) / Math.max(1, pairs.length));
+  marks.push({ kind: 'line', x1: baseline, y1: slot.y + 24, x2: baseline, y2: slot.y + 24 + rowH * pairs.length, stroke: PALETTE.muted, strokeWidth: 2, targetId: 'chart' });
+  pairs.forEach((p, idx) => {
+    const y = slot.y + 28 + idx * rowH;
+    const center = y + rowH / 2 + 8;
+    const w = Math.abs(p.value) / span * barAreaW;
+    const bx = p.value >= 0 ? baseline : baseline - w;
+    const color = p.value >= 0 ? PALETTE.series[idx % PALETTE.series.length]! : PALETTE.muted;
+    marks.push(makeText(p.label, slot.x + 28, center, 24, { weight: 600, maxWidth: 236, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    if (w > 2) {
+      if (rankedArrows && p.value > 0) {
+        const tip = Math.min(24, w * 0.25);
+        marks.push({
+          kind: 'polygon',
+          points: [[bx, y + 10], [bx + w - tip, y + 10], [bx + w, y + rowH / 2], [bx + w - tip, y + rowH - 10], [bx, y + rowH - 10]],
+          fill: color,
+          targetId: 'chart',
+        });
+      } else {
+        marks.push({ kind: 'rect', x: bx, y: y + 10, width: w, height: rowH - 20, radius: 6, fill: color, barBase: baseline, targetId: 'chart' });
+      }
+    }
+    marks.push(makeText(formatNum(locale, p.value), slot.x + slot.width - 28, center, 24, { align: 'end', weight: 700, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  return marks;
+}
+
+function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: boolean): Mark[] {
+  const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  marks.push(...legendMarks(series, slot.x + 36, slot.y + 42));
+  const plot: Rect = { x: slot.x + 110, y: slot.y + 72, width: slot.width - 150, height: slot.height - 144 };
+  const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+  const min = Math.min(0, ...allVals);
+  const max = Math.max(1, ...allVals);
+  const span = max - min || 1;
+  const zeroY = plot.y + plot.height * (max / span);
+  marks.push({ kind: 'line', x1: plot.x, y1: plot.y, x2: plot.x, y2: plot.y + plot.height, stroke: PALETTE.grid, strokeWidth: 2, targetId: 'chart' });
+  marks.push({ kind: 'line', x1: plot.x, y1: zeroY, x2: plot.x + plot.width, y2: zeroY, stroke: PALETTE.ink, strokeWidth: 2, targetId: 'chart' });
+  marks.push(makeText(formatNum(locale, max), plot.x - 16, plot.y + 20, 22, { align: 'end', fill: PALETTE.muted, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  marks.push(makeText(formatNum(locale, min), plot.x - 16, plot.y + plot.height, 22, { align: 'end', fill: PALETTE.muted, backgroundFill: PALETTE.card, targetId: 'chart' }));
+
+  const stepX = categories.length > 1 ? plot.width / (categories.length - 1) : plot.width / 2;
+  categories.forEach((cat, i) => {
+    const cx = categories.length > 1 ? plot.x + i * stepX : plot.x + plot.width / 2;
+    marks.push(makeText(cat, cx, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  series.forEach((s, si) => {
+    const color = s.color ?? PALETTE.series[si % PALETTE.series.length]!;
+    let segment: Array<{ x: number; y: number; v: number }> = [];
+    const flush = () => {
+      if (segment.length >= 2) {
+        const d = segment.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+        if (area) {
+          const areaD = `${d} L ${segment.at(-1)!.x.toFixed(1)} ${zeroY.toFixed(1)} L ${segment[0]!.x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
+          marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22, bounds: plot, targetId: 'chart' });
+        }
+        marks.push({ kind: 'path', d, stroke: color, strokeWidth: 4, bounds: plot, targetId: 'chart' });
+      }
+      for (const pt of segment) {
+        marks.push({ kind: 'ellipse', x: pt.x - 7, y: pt.y - 7, width: 14, height: 14, fill: color, stroke: PALETTE.card, strokeWidth: 2, targetId: 'chart' });
+      }
+      segment = [];
+    };
+    s.values.forEach((val, ci) => {
+      if (val === null || val === undefined) {
+        flush();
+        return;
+      }
+      const x = categories.length > 1 ? plot.x + ci * stepX : plot.x + plot.width / 2;
+      const y = plot.y + plot.height * ((max - val) / span);
+      segment.push({ x, y, v: val });
+    });
+    flush();
+  });
+  return marks;
+}
+
+function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const rows = slide.rows.length ? slide.rows : [{ label: 'Start', value: 100 }, { label: 'Add', value: 40 }, { label: 'Drop', value: -30 }];
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
+  const steps: Array<{ label: string; start: number; end: number; value: number; isTotal?: boolean }> = [];
+  let running = 0;
+  for (const r of rows) {
+    steps.push({ label: r.label, start: running, end: running + r.value, value: r.value });
+    running += r.value;
+  }
+  steps.push({ label: locale === 'vi-VN' ? 'Tổng' : 'Total', start: 0, end: total, value: total, isTotal: true });
+
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const plot: Rect = { x: slot.x + 110, y: slot.y + 54, width: slot.width - 150, height: slot.height - 126 };
+  const boundsVals = steps.flatMap((s) => [s.start, s.end, 0]);
+  const min = Math.min(...boundsVals);
+  const max = Math.max(...boundsVals);
+  const span = max - min || 1;
+  const toY = (v: number) => plot.y + plot.height * ((max - v) / span);
+  const zeroY = toY(0);
+  marks.push({ kind: 'line', x1: plot.x, y1: zeroY, x2: plot.x + plot.width, y2: zeroY, stroke: PALETTE.ink, strokeWidth: 2, targetId: 'chart' });
+  const colW = plot.width / steps.length;
+  const barW = Math.min(110, colW - 28);
+  steps.forEach((step, idx) => {
+    const cx = plot.x + idx * colW + colW / 2;
+    const y1 = toY(step.start);
+    const y2 = toY(step.end);
+    const top = Math.min(y1, y2);
+    const height = Math.max(4, Math.abs(y2 - y1));
+    const fill = step.isTotal ? PALETTE.ink : step.value >= 0 ? PALETTE.green : PALETTE.accent;
+    marks.push({ kind: 'rect', x: cx - barW / 2, y: top, width: barW, height, radius: 6, fill, targetId: 'chart' });
+    marks.push(makeText(formatNum(locale, step.value), cx, Math.max(plot.y + 20, top - 8), 22, { align: 'middle', weight: 700, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    marks.push(makeText(step.label, cx, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, maxWidth: colW - 8, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  return marks;
+}
+
+function arcPath(cx: number, cy: number, rOuter: number, rInner: number, a0: number, a1: number): string {
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const x0 = cx + rOuter * Math.cos(a0);
+  const y0 = cy + rOuter * Math.sin(a0);
+  const x1 = cx + rOuter * Math.cos(a1);
+  const y1 = cy + rOuter * Math.sin(a1);
+  if (rInner <= 0) {
+    return `M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rOuter} ${rOuter} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`;
+  }
+  const ix1 = cx + rInner * Math.cos(a1);
+  const iy1 = cy + rInner * Math.sin(a1);
+  const ix0 = cx + rInner * Math.cos(a0);
+  const iy0 = cy + rInner * Math.sin(a0);
+  return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rOuter} ${rOuter} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L ${ix1.toFixed(1)} ${iy1.toFixed(1)} A ${rInner} ${rInner} 0 ${large} 0 ${ix0.toFixed(1)} ${iy0.toFixed(1)} Z`;
+}
+
+function compilePieOrDonut(slide: Slide, slot: Rect, locale: LocaleTag, donut: boolean): Mark[] {
+  const rows = slide.rows.length ? slide.rows : [{ label: 'Group A', value: 45 }, { label: 'Group B', value: 35 }, { label: 'Group C', value: 20 }];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const valid = rows.every((r) => r.value >= 0);
+  const total = rows.reduce((s, r) => s + Math.max(0, r.value), 0);
+  if (!valid || total <= 0) {
+    marks.push(makeText(locale === 'vi-VN' ? 'Dữ liệu biểu đồ tròn phải không âm và có tổng dương.' : 'Pie data must be non-negative with positive total.',
+      slot.x + slot.width / 2, slot.y + slot.height / 2, 26, { align: 'middle', weight: 600, fill: PALETTE.accent, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    return marks;
+  }
+  const rOuter = Math.min(slot.height * 0.4, slot.width * 0.24, 240);
+  const rInner = donut ? rOuter * 0.56 : 0;
+  const cx = slot.x + slot.width * 0.34;
+  const cy = slot.y + slot.height / 2;
+  let angle = -Math.PI / 2;
+  rows.forEach((row, idx) => {
+    const share = row.value / total;
+    const sweep = Math.max(0.01, share * Math.PI * 2);
+    const color = PALETTE.series[idx % PALETTE.series.length]!;
+    marks.push({
+      kind: 'path',
+      d: arcPath(cx, cy, rOuter, rInner, angle, angle + sweep - 0.015),
+      fill: color,
+      bounds: { x: cx - rOuter, y: cy - rOuter, width: rOuter * 2, height: rOuter * 2 },
+      targetId: 'chart',
+    });
+    const ly = slot.y + 80 + idx * 66;
+    const lx = slot.x + slot.width * 0.62;
+    marks.push({ kind: 'rect', x: lx, y: ly - 22, width: 28, height: 28, radius: 6, fill: color, targetId: 'chart' });
+    marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)} (${Math.round(share * 100)}%)`, lx + 42, ly, 24, {
+      weight: 600, maxWidth: slot.width * 0.34, backgroundFill: PALETTE.card, targetId: 'chart',
+    }));
+    angle += sweep;
+  });
+  if (donut) {
+    marks.push(makeText(formatNum(locale, total), cx, cy + 12, 34, { align: 'middle', weight: 700, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  }
+  return marks;
+}
+
+function compileRadialBars(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const rows = slide.rows.length ? slide.rows : [{ label: 'Alpha', value: 82 }, { label: 'Beta', value: 64 }, { label: 'Gamma', value: 48 }];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
+  const cx = slot.x + slot.width * 0.35;
+  const cy = slot.y + slot.height / 2;
+  const maxR = Math.min(slot.height * 0.42, slot.width * 0.25, 240);
+  const ringStep = maxR / Math.max(2, rows.length + 1);
+  rows.forEach((row, idx) => {
+    const rOuter = maxR - idx * ringStep;
+    const rInner = Math.max(24, rOuter - ringStep * 0.72);
+    const sweep = Math.max(0.2, Math.abs(row.value) / max * Math.PI * 1.75);
+    const color = PALETTE.series[idx % PALETTE.series.length]!;
+    marks.push({
+      kind: 'path',
+      d: arcPath(cx, cy, rOuter, rInner, -Math.PI / 2, -Math.PI / 2 + sweep),
+      fill: color,
+      bounds: { x: cx - rOuter, y: cy - rOuter, width: rOuter * 2, height: rOuter * 2 },
+      targetId: 'chart',
+    });
+    const ly = slot.y + 84 + idx * 62;
+    const lx = slot.x + slot.width * 0.64;
+    marks.push({ kind: 'rect', x: lx, y: ly - 20, width: 24, height: 24, radius: 5, fill: color, targetId: 'chart' });
+    marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)}`, lx + 36, ly, 24, { weight: 600, maxWidth: slot.width * 0.32, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  return marks;
+}
+
+function compileScatter(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const points = slide.visualData?.points ?? [
+    { x: -30, y: 20, label: 'A' }, { x: 40, y: 55, label: 'B' },
+    { x: 18, y: -28, label: 'C' }, { x: -22, y: -15, label: 'D' },
+  ];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const plot: Rect = { x: slot.x + 110, y: slot.y + 48, width: slot.width - 200, height: slot.height - 116 };
+  const xs = points.map((p) => p.x).concat([0]);
+  const ys = points.map((p) => p.y).concat([0]);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const sx = (x: number) => plot.x + plot.width * ((x - minX) / (maxX - minX || 1));
+  const sy = (y: number) => plot.y + plot.height * ((maxY - y) / (maxY - minY || 1));
+  marks.push({ kind: 'line', x1: plot.x, y1: sy(0), x2: plot.x + plot.width, y2: sy(0), stroke: PALETTE.ink, strokeWidth: 2, targetId: 'chart' });
+  marks.push({ kind: 'line', x1: sx(0), y1: plot.y, x2: sx(0), y2: plot.y + plot.height, stroke: PALETTE.ink, strokeWidth: 2, targetId: 'chart' });
+  marks.push(makeText(formatNum(locale, minX), plot.x, plot.y + plot.height + 32, 22, { backgroundFill: PALETTE.card, targetId: 'chart' }));
+  marks.push(makeText(formatNum(locale, maxX), plot.x + plot.width, plot.y + plot.height + 32, 22, { align: 'end', backgroundFill: PALETTE.card, targetId: 'chart' }));
+  points.forEach((pt, idx) => {
+    const px = sx(pt.x);
+    const py = sy(pt.y);
+    const r = Math.min(24, Math.max(10, (pt.size ?? 14) * 0.8));
+    marks.push({ kind: 'ellipse', x: px - r, y: py - r, width: r * 2, height: r * 2, fill: PALETTE.series[idx % PALETTE.series.length]!, opacity: 0.85, targetId: 'chart' });
+    if (pt.label) {
+      const placeLeft = px > plot.x + plot.width - 90;
+      marks.push(makeText(pt.label, placeLeft ? px - r - 8 : px + r + 8, py + 8, 22, { align: placeLeft ? 'end' : 'start', weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    }
+  });
+  return marks;
+}
+
+function compileProportionalCircles(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const rows = slide.rows.length ? slide.rows : [{ label: 'Cohort A', value: 64 }, { label: 'Cohort B', value: 36 }, { label: 'Cohort C', value: 16 }];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const max = Math.max(1, ...rows.map((r) => Math.max(0, r.value)));
+  const colW = (slot.width - 64) / rows.length;
+  const maxR = Math.min(colW * 0.36, slot.height * 0.32, 140);
+  const cy = slot.y + slot.height * 0.44;
+  rows.forEach((row, idx) => {
+    const cx = slot.x + 32 + idx * colW + colW / 2;
+    const r = Math.max(14, maxR * Math.sqrt(Math.max(0, row.value) / max));
+    const color = PALETTE.series[idx % PALETTE.series.length]!;
+    marks.push({ kind: 'ellipse', x: cx - r, y: cy - r, width: r * 2, height: r * 2, fill: color, targetId: 'chart' });
+    marks.push(makeText(row.label, cx, slot.y + slot.height - 64, 24, { align: 'middle', weight: 600, maxWidth: colW - 12, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    marks.push(makeText(formatNum(locale, row.value), cx, slot.y + slot.height - 30, 22, { align: 'middle', fill: PALETTE.muted, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  return marks;
+}
+
+function compilePictograph(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const rows = slide.rows.length ? slide.rows.slice(0, 3) : [{ label: 'Completed', value: 72 }];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const rowH = Math.min(130, (slot.height - 80) / rows.length);
+  rows.forEach((row, ri) => {
+    const clamped = Math.max(0, Math.min(100, row.value));
+    const filled = Math.round(clamped / 10);
+    const y = slot.y + 36 + ri * rowH;
+    marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)}%`, slot.x + 36, y + 40, 24, { weight: 600, maxWidth: 340, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    for (let i = 0; i < 10; i++) {
+      marks.push({
+        kind: 'rect', x: slot.x + 420 + i * 74, y: y + 10, width: 52, height: 52, radius: 10,
+        fill: i < filled ? PALETTE.series[ri % PALETTE.series.length]! : '#CBD5E1', targetId: 'chart',
+      });
+    }
+  });
+  marks.push(makeText(locale === 'vi-VN' ? 'Quy ước làm tròn: mỗi ô = 10% (làm tròn gần nhất)' : 'Rounding policy: 1 icon = 10% (nearest integer)',
+    slot.x + 36, slot.y + slot.height - 22, 20, { fill: PALETTE.muted, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  return marks;
+}
+
+function compileHeatmap(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const cols = categories.length;
+  const rows = series.length;
+  const leftPad = 170;
+  const topPad = 70;
+  const cellW = Math.min(260, (slot.width - leftPad - 48) / Math.max(1, cols));
+  const cellH = Math.min(100, (slot.height - topPad - 70) / Math.max(1, rows));
+  const vals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+  const min = Math.min(0, ...vals);
+  const max = Math.max(1, ...vals);
+  categories.forEach((cat, ci) => {
+    marks.push(makeText(cat, slot.x + leftPad + ci * cellW + cellW / 2, slot.y + 44, 22, { align: 'middle', weight: 700, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  series.forEach((s, ri) => {
+    const ry = slot.y + topPad + ri * cellH;
+    marks.push(makeText(s.name, slot.x + leftPad - 18, ry + cellH / 2 + 8, 22, { align: 'end', weight: 600, maxWidth: 140, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    categories.forEach((_, ci) => {
+      const val = s.values[ci];
+      const cx = slot.x + leftPad + ci * cellW;
+      const ratio = val === null || val === undefined ? -1 : (val - min) / (max - min || 1);
+      const fill = ratio < 0 ? '#E2E8F0' : ratio > 0.66 ? PALETTE.ink : ratio > 0.33 ? PALETTE.blue : PALETTE.blueSoft;
+      const txtFill = ratio > 0.33 ? PALETTE.navyText : PALETTE.ink;
+      marks.push({ kind: 'rect', x: cx + 4, y: ry + 4, width: cellW - 8, height: cellH - 8, radius: 8, fill, targetId: 'chart' });
+      marks.push(makeText(val === null || val === undefined ? 'N/A' : formatNum(locale, val), cx + cellW / 2, ry + cellH / 2 + 8, 22, {
+        align: 'middle', weight: 700, fill: txtFill, backgroundFill: fill, targetId: 'chart',
+      }));
+    });
+  });
+  return marks;
+}
+
+function compileRadar(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const cx = slot.x + slot.width * 0.38;
+  const cy = slot.y + slot.height / 2;
+  const radius = Math.min(slot.height * 0.36, 210);
+  const count = Math.max(3, categories.length);
+  const maxVal = Math.max(100, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)));
+  for (const ring of [0.33, 0.66, 1]) {
+    marks.push({ kind: 'ellipse', x: cx - radius * ring, y: cy - radius * ring, width: radius * 2 * ring, height: radius * 2 * ring, fill: 'none', stroke: PALETTE.grid, strokeWidth: 1.5, targetId: 'chart' });
+  }
+  categories.forEach((cat, i) => {
+    const angle = -Math.PI / 2 + (i * Math.PI * 2) / count;
+    const ax = cx + radius * Math.cos(angle);
+    const ay = cy + radius * Math.sin(angle);
+    marks.push({ kind: 'line', x1: cx, y1: cy, x2: ax, y2: ay, stroke: PALETTE.grid, strokeWidth: 1.5, targetId: 'chart' });
+    const lx = cx + (radius + 32) * Math.cos(angle);
+    const ly = cy + (radius + 32) * Math.sin(angle) + 8;
+    marks.push(makeText(cat, lx, ly, 22, { align: 'middle', weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  series.forEach((s, si) => {
+    const color = s.color ?? PALETTE.series[si % PALETTE.series.length]!;
+    const pts = categories.map((_, i) => {
+      const val = Math.max(0, s.values[i] ?? 0) / maxVal;
+      const angle = -Math.PI / 2 + (i * Math.PI * 2) / count;
+      return [cx + radius * val * Math.cos(angle), cy + radius * val * Math.sin(angle)] as const;
+    });
+    marks.push({ kind: 'polygon', points: pts, fill: color, opacity: 0.25, stroke: color, strokeWidth: 3, targetId: 'chart' });
+  });
+  marks.push(...legendMarks(series, slot.x + slot.width * 0.66, slot.y + 80));
+  return marks;
+}
+
+function compileBoxplot(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const boxes = slide.visualData?.boxes ?? [
+    { label: 'Control', min: 12, q1: 24, median: 35, q3: 48, max: 62 },
+    { label: 'Treatment', min: 20, q1: 34, median: 48, q3: 60, max: 76 },
+  ];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const plot: Rect = { x: slot.x + 110, y: slot.y + 52, width: slot.width - 150, height: slot.height - 124 };
+  const min = Math.min(...boxes.map((b) => b.min));
+  const max = Math.max(...boxes.map((b) => b.max));
+  const span = max - min || 1;
+  const toY = (v: number) => plot.y + plot.height * ((max - v) / span);
+  marks.push({ kind: 'line', x1: plot.x, y1: plot.y, x2: plot.x, y2: plot.y + plot.height, stroke: PALETTE.ink, strokeWidth: 2, targetId: 'chart' });
+  const colW = plot.width / boxes.length;
+  boxes.forEach((b, idx) => {
+    const cx = plot.x + idx * colW + colW / 2;
+    const boxW = Math.min(90, colW * 0.45);
+    marks.push({ kind: 'line', x1: cx, y1: toY(b.max), x2: cx, y2: toY(b.min), stroke: PALETTE.ink, strokeWidth: 3, targetId: 'chart' });
+    marks.push({ kind: 'rect', x: cx - boxW / 2, y: toY(b.q3), width: boxW, height: Math.max(4, toY(b.q1) - toY(b.q3)), radius: 6, fill: PALETTE.series[idx % PALETTE.series.length]!, targetId: 'chart' });
+    marks.push({ kind: 'line', x1: cx - boxW / 2, y1: toY(b.median), x2: cx + boxW / 2, y2: toY(b.median), stroke: PALETTE.navyText, strokeWidth: 3, targetId: 'chart' });
+    marks.push(makeText(`${b.label} (${formatNum(locale, b.median)})`, cx, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  return marks;
+}
+
+function compileHistogram(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const bins = slide.visualData?.bins ?? [
+    { label: '0-25', count: 8 }, { label: '25-50', count: 19 }, { label: '50-75', count: 14 }, { label: '75-100', count: 5 },
+  ];
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const plot: Rect = { x: slot.x + 110, y: slot.y + 52, width: slot.width - 150, height: slot.height - 124 };
+  const max = Math.max(1, ...bins.map((b) => b.count));
+  const binW = plot.width / bins.length;
+  bins.forEach((bin, idx) => {
+    const h = (bin.count / max) * plot.height;
+    const bx = plot.x + idx * binW + 2;
+    marks.push({ kind: 'rect', x: bx, y: plot.y + plot.height - h, width: binW - 4, height: Math.max(2, h), fill: PALETTE.blue, targetId: 'chart' });
+    marks.push(makeText(formatNum(locale, bin.count), bx + (binW - 4) / 2, plot.y + plot.height - h - 8, 22, { align: 'middle', weight: 700, backgroundFill: PALETTE.card, targetId: 'chart' }));
+    marks.push(makeText(bin.label, bx + (binW - 4) / 2, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, backgroundFill: PALETTE.card, targetId: 'chart' }));
+  });
+  return marks;
+}
+
+function compileWordCloud(slide: Slide, slot: Rect): Mark[] {
+  const words = (slide.items?.length ? slide.items.map((i, idx) => ({ text: i.title || `Term ${idx + 1}`, weight: 8 - idx })) : [
+    { text: 'Evidence', weight: 8 }, { text: 'Layout', weight: 7 }, { text: 'Metrics', weight: 6 }, { text: 'Bilingual', weight: 5 },
+  ]);
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const placed: Rect[] = [];
+  const cols = 3;
+  words.slice(0, 9).forEach((entry, idx) => {
+    const size = Math.max(24, 48 - idx * 3);
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const cx = slot.x + (col + 0.5) * (slot.width / cols);
+    const cy = slot.y + (row + 0.55) * (slot.height / Math.ceil(words.length / cols));
+    const m = measureText(entry.text, size, 700);
+    const box: Rect = { x: cx - m.width / 2, y: cy + m.top, width: m.width, height: m.height };
+    const overlaps = placed.some((p) => box.x < p.x + p.width && box.x + box.width > p.x && box.y < p.y + p.height && box.y + box.height > p.y);
+    const finalY = overlaps ? cy + 44 : cy;
+    placed.push({ ...box, y: finalY + m.top });
+    marks.push(makeText(entry.text, cx, finalY, size, {
+      align: 'middle', weight: 700, fill: PALETTE.series[idx % PALETTE.series.length]!, backgroundFill: PALETTE.card, targetId: 'chart',
+    }));
+  });
+  return marks;
+}
+
+function compileWorldMap(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] {
+  const regions = slide.visualData?.regions ?? [
+    { iso: 'NA', name: 'North America', value: 42 },
+    { iso: 'EU', name: 'Europe', value: 58 },
+    { iso: 'AS', name: 'Asia-Pacific', value: 76 },
+  ];
+  const byIso = new Map(regions.map((r) => [r.iso, r]));
+  const marks: Mark[] = [panelBox(slot, PALETTE.card, 18, 'chart')];
+  const mapBoxes: Array<{ iso: 'NA' | 'SA' | 'EU' | 'AF' | 'AS' | 'OC'; x: number; y: number; w: number; h: number }> = [
+    { iso: 'NA', x: 0.08, y: 0.14, w: 0.22, h: 0.30 },
+    { iso: 'SA', x: 0.16, y: 0.50, w: 0.14, h: 0.34 },
+    { iso: 'EU', x: 0.42, y: 0.14, w: 0.18, h: 0.22 },
+    { iso: 'AF', x: 0.42, y: 0.40, w: 0.18, h: 0.36 },
+    { iso: 'AS', x: 0.64, y: 0.14, w: 0.28, h: 0.38 },
+    { iso: 'OC', x: 0.74, y: 0.58, w: 0.16, h: 0.22 },
+  ];
+  for (const b of mapBoxes) {
+    const region = byIso.get(b.iso);
+    const fill = region ? PALETTE.blue : '#CBD5E1';
+    const textFill = region ? PALETTE.navyText : PALETTE.ink;
+    const rx = slot.x + b.x * slot.width;
+    const ry = slot.y + b.y * slot.height;
+    const rw = b.w * slot.width;
+    const rh = b.h * slot.height;
+    marks.push({ kind: 'rect', x: rx, y: ry, width: rw, height: rh, radius: 14, fill, targetId: 'chart' });
+    const label = region ? `${b.iso}: ${formatNum(locale, region.value)}` : b.iso;
+    marks.push(makeText(label, rx + rw / 2, ry + rh / 2 + 8, 22, { align: 'middle', weight: 700, fill: textFill, backgroundFill: fill, targetId: 'chart' }));
+  }
+  return marks;
+}
+
+export function compileChartTemplate(slide: Slide, slot: Rect, locale: LocaleTag): Mark[] | undefined {
+  switch (slide.template?.id) {
+    case 'chart_column':
+    case 'compare_vertical_bars':
+      return compileColumnOrComparison(slide, slot, locale, true);
+    case 'chart_bar':
+    case 'compare_horizontal_bars':
+      return compileHorizontalBars(slide, slot, locale, false);
+    case 'arrow_bars':
+      return compileHorizontalBars(slide, slot, locale, true);
+    case 'chart_line':
+      return compileLineOrArea(slide, slot, locale, false);
+    case 'chart_area':
+      return compileLineOrArea(slide, slot, locale, true);
+    case 'chart_waterfall':
+      return compileWaterfall(slide, slot, locale);
+    case 'chart_pie':
+      return compilePieOrDonut(slide, slot, locale, false);
+    case 'slicechart':
+      return compilePieOrDonut(slide, slot, locale, true);
+    case 'radial_bar_chart':
+    case 'compare_radial_bars':
+      return compileRadialBars(slide, slot, locale);
+    case 'xygraph':
+      return compileScatter(slide, slot, locale);
+    case 'compare_circles':
+      return compileProportionalCircles(slide, slot, locale);
+    case 'visual_percentage':
+    case 'compare_vertical_pictograph':
+      return compilePictograph(slide, slot, locale);
+    case 'heatmap':
+      return compileHeatmap(slide, slot, locale);
+    case 'radar':
+      return compileRadar(slide, slot, locale);
+    case 'boxplot':
+      return compileBoxplot(slide, slot, locale);
+    case 'histogram':
+      return compileHistogram(slide, slot, locale);
+    case 'wordCloud':
+      return compileWordCloud(slide, slot);
+    case 'world_map':
+      return compileWorldMap(slide, slot, locale);
+    default:
+      return undefined;
+  }
+}

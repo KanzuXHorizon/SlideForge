@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { measureText } from '../../packages/design-tokens/dist/index.js';
 import { planSlide } from '../../packages/layout/dist/index.js';
 import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
+import { contrastRatio, inspectSceneQuality } from '../../packages/quality/dist/index.js';
 
 test('font metrics distinguish wide glyphs and Vietnamese combining marks', () => {
   assert.ok(measureText('WWWW', 56, 700).width > measureText('iiii', 56, 700).width);
@@ -44,4 +45,36 @@ test('text geometry flags collisions and unsafe edges', () => {
     { code: 'TEXT_COLLISION', mark: 1, other: 0 },
     { code: 'TEXT_OUTSIDE_SAFE_AREA', mark: 2 },
   ]);
+});
+
+test('quality diagnostics reject low contrast, micro-text, and colliding shapes while permitting allowlisted overlaps', () => {
+  assert.ok(contrastRatio('#0B2545', '#F8F9FA') >= 14);
+  assert.ok(contrastRatio('#CCCCCC', '#FFFFFF') < 2);
+  const badScene = {
+    width: 1920,
+    height: 1080,
+    background: '#FFFFFF',
+    title: 'Negative quality',
+    marks: [
+      { kind: 'text', x: 80, y: 140, text: 'Micro', fill: '#CCCCCC', size: 12, textRole: 'heading', bounds: { x: 80, y: 120, width: 60, height: 14 } },
+      { kind: 'ellipse', x: 300, y: 300, width: 100, height: 100, fill: '#155B98', targetId: 'circle' },
+      { kind: 'text', x: 320, y: 350, text: 'Collide', fill: '#0B2545', size: 24, textRole: 'chart', targetId: 'label', bounds: { x: 320, y: 330, width: 80, height: 24 } },
+    ],
+  };
+  const issues = inspectSceneQuality(badScene).map((d) => d.code);
+  assert.ok(issues.includes('TYPOGRAPHY_FLOOR'));
+  assert.ok(issues.includes('CONTRAST_FAILURE'));
+  assert.ok(issues.includes('TEXT_COLLISION'));
+
+  const allowlistedScene = {
+    width: 1920,
+    height: 1080,
+    background: '#FFFFFF',
+    title: 'Allowlisted Venn',
+    marks: [
+      { kind: 'ellipse', x: 300, y: 300, width: 120, height: 120, fill: '#155B98', allowOverlapGroup: 'venn', targetId: 'c1' },
+      { kind: 'text', x: 320, y: 360, text: 'Set A', fill: '#0B2545', size: 24, textRole: 'chart', allowOverlapGroup: 'venn', targetId: 't1', bounds: { x: 320, y: 340, width: 70, height: 24 } },
+    ],
+  };
+  assert.deepEqual(inspectSceneQuality(allowlistedScene), []);
 });

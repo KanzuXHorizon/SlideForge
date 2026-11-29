@@ -1,17 +1,20 @@
 import type { TemplateChoice } from '@slideforge/contracts';
+import { extensionTemplates, legacyTemplates, referenceTemplates, type TemplateDefinition } from './catalog.js';
 
-export const templateRegistry = [
-  { id: 'standard', label: 'Text and chart', maxItems: 0, tone: 'paper' },
-  { id: 'cover', label: 'Cover', maxItems: 0, tone: 'navy' },
-  { id: 'list', label: 'List', maxItems: 8, tone: 'paper' },
-  { id: 'cards', label: 'Cards', maxItems: 8, tone: 'paper' },
-  { id: 'icon-grid', label: 'Icon grid', maxItems: 6, tone: 'paper' },
-  { id: 'process', label: 'Process', maxItems: 6, tone: 'paper' },
-  { id: 'dashboard', label: 'Dashboard', maxItems: 3, tone: 'paper' },
-] as const satisfies ReadonlyArray<{ id: TemplateChoice['id']; label: string; maxItems: number; tone: 'paper' | 'navy' }>;
+export type { TemplateArchetype, TemplateDefinition, TemplateRole } from './catalog.js';
+export { extensionTemplates, legacyTemplates, referenceTemplates } from './catalog.js';
+export { sampleSlideForTemplate } from './fixtures.js';
 
-export function describeTemplate(id: TemplateChoice['id']) {
-  const found = templateRegistry.find((entry) => entry.id === id);
-  if (!found) throw new Error('Missing registered template.');
+export const templateRegistry: ReadonlyArray<TemplateDefinition> = [
+  ...legacyTemplates,
+  ...referenceTemplates,
+  ...extensionTemplates,
+];
+
+const byId = new Map<TemplateChoice['id'], TemplateDefinition>(templateRegistry.map((entry) => [entry.id, entry]));
+
+export function describeTemplate(id: TemplateChoice['id']): TemplateDefinition {
+  const found = byId.get(id);
+  if (!found) throw new Error(`Missing registered template: ${id}`);
   return found;
 }
