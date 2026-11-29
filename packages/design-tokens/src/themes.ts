@@ -1,0 +1,280 @@
+export type SlideThemeId =
+  | 'academic-professional'
+  | 'editorial-premium'
+  | 'modern-technology'
+  | 'scientific-research'
+  | 'minimal-swiss'
+  | 'dark-professional';
+
+export type SlideHeaderStyle =
+  | 'accent-bar'
+  | 'editorial-rule'
+  | 'clean-pill'
+  | 'scientific-rule'
+  | 'swiss-index'
+  | 'dark-accent';
+
+export type SlideSurfaceStyle = 'bordered' | 'open' | 'elevated' | 'swiss-sharp';
+
+export type SlideThemeSpec = {
+  id: SlideThemeId;
+  name: string;
+  description: string;
+  isDark: boolean;
+  background: string;
+  surface: string;
+  surfaceAlt: string;
+  border: string;
+  grid: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  accentSoft: string;
+  onAccent: string;
+  positive: string;
+  negative: string;
+  coverBg: string;
+  coverInk: string;
+  coverMuted: string;
+  coverAccent: string;
+  headerStyle: SlideHeaderStyle;
+  surfaceStyle: SlideSurfaceStyle;
+  radius: number;
+  series: readonly [string, string, string, string, string, string];
+};
+
+export const uiTokens = {
+  light: {
+    background: '#F7F8FA',
+    surface: '#FFFFFF',
+    ink: '#142536',
+    muted: '#526273',
+    border: '#D7DEE6',
+    accent: '#155B98',
+    accentInk: '#FFFFFF',
+    danger: '#B42318',
+    success: '#166534',
+    focus: '#155B98',
+  },
+  dark: {
+    background: '#101722',
+    surface: '#182333',
+    ink: '#F2F5FA',
+    muted: '#B6C3D2',
+    border: '#435268',
+    accent: '#87C7FF',
+    accentInk: '#102030',
+    danger: '#FF9B96',
+    success: '#91D5A2',
+    focus: '#87C7FF',
+  },
+} as const;
+
+export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
+  'academic-professional': {
+    id: 'academic-professional',
+    name: 'Academic Professional',
+    description: 'Structured scholarly paper canvas with measured navy ink and terracotta accent.',
+    isDark: false,
+    background: '#F8F9FA',
+    surface: '#EEF2F6',
+    surfaceAlt: '#E2E8F0',
+    border: '#CBD5E1',
+    grid: '#CBD5E1',
+    ink: '#0B2545',
+    muted: '#475569',
+    accent: '#A83C08',
+    accentSoft: '#F5E3D7',
+    onAccent: '#FFFFFF',
+    positive: '#166534',
+    negative: '#A83C08',
+    coverBg: '#192C48',
+    coverInk: '#FFFFFF',
+    coverMuted: '#D9E4F1',
+    coverAccent: '#F29F67',
+    headerStyle: 'accent-bar',
+    surfaceStyle: 'bordered',
+    radius: 12,
+    series: ['#A83C08', '#155B98', '#166534', '#6D28D9', '#0F766E', '#9F1239'],
+  },
+  'editorial-premium': {
+    id: 'editorial-premium',
+    name: 'Editorial Premium',
+    description: 'Warm ivory editorial spread with hairline rules and unboxed whitespace.',
+    isDark: false,
+    background: '#FAF7F2',
+    surface: '#F2ECE1',
+    surfaceAlt: '#E8DFD0',
+    border: '#D6CFC2',
+    grid: '#DCD5C9',
+    ink: '#1C1917',
+    muted: '#57534E',
+    accent: '#9A3412',
+    accentSoft: '#F5E1D4',
+    onAccent: '#FFFFFF',
+    positive: '#3F6212',
+    negative: '#9A3412',
+    coverBg: '#292524',
+    coverInk: '#FAF7F2',
+    coverMuted: '#D6D3D1',
+    coverAccent: '#F59E0B',
+    headerStyle: 'editorial-rule',
+    surfaceStyle: 'open',
+    radius: 6,
+    series: ['#9A3412', '#1E3A5F', '#3F6212', '#7C2D12', '#475569', '#831843'],
+  },
+  'modern-technology': {
+    id: 'modern-technology',
+    name: 'Modern Technology',
+    description: 'Crisp high-contrast slate surfaces with cobalt pill headers and soft rounded geometry.',
+    isDark: false,
+    background: '#F8FAFC',
+    surface: '#EFF6FF',
+    surfaceAlt: '#DBEAFE',
+    border: '#BFDBFE',
+    grid: '#CBD5E1',
+    ink: '#0F172A',
+    muted: '#475569',
+    accent: '#1D4ED8',
+    accentSoft: '#DBEAFE',
+    onAccent: '#FFFFFF',
+    positive: '#0F766E',
+    negative: '#BE123C',
+    coverBg: '#0F172A',
+    coverInk: '#F8FAFC',
+    coverMuted: '#CBD5E1',
+    coverAccent: '#38BDF8',
+    headerStyle: 'clean-pill',
+    surfaceStyle: 'elevated',
+    radius: 16,
+    series: ['#1D4ED8', '#0369A1', '#0F766E', '#6D28D9', '#B45309', '#BE123C'],
+  },
+  'scientific-research': {
+    id: 'scientific-research',
+    name: 'Scientific Research',
+    description: 'Clinical white precision grid with teal anchors and publication-grade data density.',
+    isDark: false,
+    background: '#FFFFFF',
+    surface: '#F1F5F9',
+    surfaceAlt: '#E2E8F0',
+    border: '#CBD5E1',
+    grid: '#CBD5E1',
+    ink: '#0F172A',
+    muted: '#475569',
+    accent: '#0F766E',
+    accentSoft: '#CCFBF1',
+    onAccent: '#FFFFFF',
+    positive: '#0F766E',
+    negative: '#BE123C',
+    coverBg: '#134E4A',
+    coverInk: '#FFFFFF',
+    coverMuted: '#CCFBF1',
+    coverAccent: '#5EEAD4',
+    headerStyle: 'scientific-rule',
+    surfaceStyle: 'open',
+    radius: 4,
+    series: ['#0F766E', '#1D4ED8', '#B45309', '#6D28D9', '#334155', '#BE123C'],
+  },
+  'minimal-swiss': {
+    id: 'minimal-swiss',
+    name: 'Minimal Swiss',
+    description: 'Zero-radius modernist grid with stark ink borders, uppercase index tags, and vermilion accent.',
+    isDark: false,
+    background: '#F5F5F4',
+    surface: '#E7E5E4',
+    surfaceAlt: '#D6D3D1',
+    border: '#171717',
+    grid: '#A8A29E',
+    ink: '#0A0A0A',
+    muted: '#44403C',
+    accent: '#B91C1C',
+    accentSoft: '#FEE2E2',
+    onAccent: '#FFFFFF',
+    positive: '#166534',
+    negative: '#B91C1C',
+    coverBg: '#0A0A0A',
+    coverInk: '#F5F5F4',
+    coverMuted: '#D6D3D1',
+    coverAccent: '#EF4444',
+    headerStyle: 'swiss-index',
+    surfaceStyle: 'swiss-sharp',
+    radius: 0,
+    series: ['#B91C1C', '#171717', '#1D4ED8', '#525252', '#0F766E', '#A16207'],
+  },
+  'dark-professional': {
+    id: 'dark-professional',
+    name: 'Dark Professional',
+    description: 'Obsidian presentation stage with luminous amber/cyan data series for projection halls.',
+    isDark: true,
+    background: '#0B1220',
+    surface: '#141F33',
+    surfaceAlt: '#1E293B',
+    border: '#334155',
+    grid: '#334155',
+    ink: '#F1F5F9',
+    muted: '#94A3B8',
+    accent: '#F59E0B',
+    accentSoft: '#451A03',
+    onAccent: '#0B1220',
+    positive: '#34D399',
+    negative: '#FB7185',
+    coverBg: '#060B14',
+    coverInk: '#F8FAFC',
+    coverMuted: '#CBD5E1',
+    coverAccent: '#38BDF8',
+    headerStyle: 'dark-accent',
+    surfaceStyle: 'elevated',
+    radius: 14,
+    series: ['#38BDF8', '#F59E0B', '#34D399', '#A78BFA', '#FB7185', '#FBBF24'],
+  },
+};
+
+export const slideThemeList: ReadonlyArray<SlideThemeSpec> = Object.values(slideThemes);
+
+const legacyThemeAlias: Record<string, SlideThemeId> = {
+  'academic-paper': 'academic-professional',
+  'seminar-navy': 'editorial-premium',
+  'clean-slate': 'scientific-research',
+};
+
+function parseHex(hex: string): [number, number, number] | undefined {
+  const clean = hex.trim().replace(/^#/u, '');
+  if (!/^[0-9a-f]{6}$/iu.test(clean)) return undefined;
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+export function wcagContrastRatio(foregroundHex: string, backgroundHex: string): number {
+  const fg = parseHex(foregroundHex);
+  const bg = parseHex(backgroundHex);
+  if (!fg || !bg) return 21;
+  const lum = (rgb: [number, number, number]) => {
+    const ch = (v: number) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2]);
+  };
+  const l1 = lum(fg);
+  const l2 = lum(bg);
+  return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
+}
+
+export function resolveSlideTheme(theme?: { id?: string; accent?: string; background?: string }): SlideThemeSpec {
+  const mappedId = theme?.id ? (legacyThemeAlias[theme.id] ?? theme.id) : 'academic-professional';
+  const base = (mappedId in slideThemes ? slideThemes[mappedId as SlideThemeId] : slideThemes['academic-professional']);
+  if (!theme?.accent && !theme?.background) return base;
+  const bg = theme.background ?? base.background;
+  const accent = theme.accent ?? base.accent;
+  const safeAccent = wcagContrastRatio(accent, bg) >= 3.0 ? accent : base.accent;
+  const safeOnAccent = wcagContrastRatio('#FFFFFF', safeAccent) >= 4.5 ? '#FFFFFF' : '#0B1220';
+  return {
+    ...base,
+    background: bg,
+    accent: safeAccent,
+    onAccent: safeOnAccent,
+  };
+}

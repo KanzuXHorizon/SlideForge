@@ -1,0 +1,33 @@
+# SlideForge Product Polish & Design Engineering Plan
+
+- **Baseline Commit**: `c24f584e9cd7ea5271cbb618e25631a7b27d2b09`
+- **Environment**: Windows 11 x64 (`win32`), Node `v22.23.0`, pnpm `10.29.2`, Chromium `151.0.7922.34`
+- **Audit Command**: `node scripts/polish-audit.mjs --tag baseline` (`artifacts/polish/baseline/audit.json`)
+
+## 1. Honest Baseline Findings (Observed from Full-Size 1920x1080 Renders & Code Audit)
+
+| Area | Observed Defect / Gap | Root Cause | Evidence |
+|---|---|---|---|
+| **Theme System** | `themes-comparison.png` shows 3 identical slides across `academic-paper`, `seminar-navy`, and `clean-slate` | `compileSlide` hardcodes `#192c48` / `#f8fafc` and ignores `deck.theme`; only 3 stub theme records exist | `artifacts/polish/baseline/themes-comparison.png`, `packages/service/src/compile.ts` |
+| **Chart Readability** | In `chart_column-en-US.png`, bar labels `42` and `-14` collide inside dark `#A83C08` bars (low contrast); no gridlines or unit ticks; oversized outer rounded border | `labelY` clamps inside `plot` rect over bars (`Math.max(plot.y + 20, by - 8)`) instead of reserving headroom above/below bars | `artifacts/polish/baseline/slides/chart_column-en-US.png`, `packages/visuals/src/charts.ts` |
+| **KPI & Card Proportions** | `big-numbers-en-US.png` has 70% dead vertical space inside tall rounded cards, separating metric (`y+140`) from footer (`y+h-36`) | Cards stretch blindly to full `slot.height` with fixed top/bottom offsets | `artifacts/polish/baseline/slides/big-numbers-en-US.png`, `packages/visuals/src/widgets.ts` |
+| **Cover & Visual Hierarchy** | `title-en-US.png` places a small title at top-left on flat navy with 75% empty space; every slide forces the identical top-left orange accent bar | `compileSlide` forces identical header bar and single cover geometry regardless of theme/content | `artifacts/polish/baseline/slides/title-en-US.png`, `packages/layout/src/index.ts` |
+| **Gallery Fixtures** | 168/168 baseline renders start with `Sample:` / `Mẫu:` and generic `Measured academic layout...` copy | `packages/templates/src/fixtures.ts` uses synthetic `Sample: <id>` boilerplate | `artifacts/polish/baseline/audit.json` |
+| **Studio UX** | No searchable template gallery with theme switcher, no command palette (`Ctrl+K`), no direct canvas click/drag/inline selection, no Design Critique / Story Audit / Presentation Preflight panels, no Import Workflow picker | `apps/studio/src/` exposes raw form controls in a single stacked inspector without progressive disclosure | `apps/studio/src/editor.tsx`, `apps/studio/src/template-panel.tsx` |
+| **RAW Import Fidelity** | `readRawDeck` extracts flat `title`/`body`/`rows` + `reference` blob, leaving `slide.template` as default `standard`, ignoring theme colors on render, and lacking explicit `preserve-design` / `smart-redesign` / `visual-reference` modes | `packages/importer/src/raw.ts` was scoped only to baseline semantic extraction | `packages/importer/src/raw.ts` |
+
+## 2. Prioritized Polish Backlog
+
+| Priority | Slice | Scope & Modules | Measurable Acceptance |
+|---|---|---|---|
+| **P0** | **6-Theme & 14-Role Design System** | `packages/design-tokens` (`themes.ts`, `typography.ts`, `index.ts`) | 6 distinct themes (`academic-professional`, `editorial-premium`, `modern-technology`, `scientific-research`, `minimal-swiss`, `dark-professional`) with distinct header/surface/radius/series tokens + 14 typography roles; all WCAG AA contrast tests pass |
+| **P0** | **Theme-Aware Smart Composition & Visuals** | `packages/layout`, `packages/visuals`, `packages/service/src/compile.ts`, `packages/templates/src/fixtures.ts` | Zero `Sample:`/`Mẫu:` gallery boilerplate; 6 distinct theme renders in `themes-comparison.png`; fix chart bar label headroom & gridlines; eliminate dead space in KPI/cover/diagram cards; support editorial split, asymmetric, and impact compositions |
+| **P0** | **Studio UX, Gallery, Canvas & Theme Switcher** | `apps/studio` (`editor.tsx`, `template-panel.tsx`, `theme-panel.tsx`, `command-palette.tsx`, `studio.css`) | Searchable visual template gallery, live 6-theme switcher, `Ctrl+K` command palette, canvas click-to-select & direct drag/edit controls, progressive disclosure, EN/VI + Axe WCAG AA clean |
+| **P1** | **Design Intelligence, Story Audit & Preflight** | `packages/quality` (`critique.ts`, `preflight.ts`), `packages/service`, `packages/mcp`, `apps/studio` | Actionable visual critique + one-click variant repair, before/after SVG diff, story/repetition audit, presentation preflight (fonts/contrast/notes/export readiness) |
+| **P1** | **Beautiful.ai RAW 3-Workflow Import** | `packages/importer/src/raw.ts`, `packages/service`, `apps/studio/src/import-panel.tsx`, `packages/mcp` | Support `preserve-design`, `smart-redesign`, and `visual-reference` modes; map `template_id` (`title`, `textlist`, `chart_line`, `step_chevrons`, `textBoxGrid`, `textgrid_vertical_icons`, `dashboard`), `SmartItem[]`, `visualData`, theme colors, and notes; verify editability across all 18 slides |
+| **P2** | **Motion, Presenter, Export & Final Audit** | `packages/exporter`, `packages/motion`, `scripts/polish-audit.mjs`, `harness/reviews/` | Verify `<p:timing>`/`<p:transition>`/HTML replay/presenter/a11y/MCP parity, capture before/after polish comparisons, and pass `pnpm verify` + `pnpm release:verify` on clean commit |
+
+## 3. Decision Ledger
+- **D-01**: Keep UI chrome tokens (`uiTokens.light`, `uiTokens.dark`) separate from slide theme tokens (`slideThemes`) inside `@slideforge/design-tokens` while sharing contrast utilities.
+- **D-02**: Extend `themeSchema` in `@slideforge/contracts` with optional `headerStyle`, `surfaceStyle`, `radius`, `ink`, `muted`, `series` (keeping `{ id, name, accent?, background? }` backwards-compatible for existing MCP/API callers).
+- **D-03**: Preserve every existing test assertion and requirement threshold while upgrading visual quality and UX.

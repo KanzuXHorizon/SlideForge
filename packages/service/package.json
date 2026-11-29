@@ -11,6 +11,7 @@
   "dependencies": {
     "@slideforge/i18n": "workspace:*",
     "@slideforge/assets": "workspace:*",
+    "@slideforge/design-tokens": "workspace:*",
     "@slideforge/templates": "workspace:*",
     "@slideforge/visuals": "workspace:*",
     "@slideforge/quality": "workspace:*",

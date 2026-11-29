@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
+import { slideThemeList } from '@slideforge/design-tokens';
 import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, StudioError } from '@slideforge/contracts';
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
@@ -23,12 +24,6 @@ const motionTargets = new Set([
   'calculator', 'calendar', 'kanban', 'tasks', 'equation', 'code', 'research',
   'citations', 'bilingual', 'poster', 'quote',
 ]);
-
-const builtInThemes = [
-  { id: 'academic-paper', name: 'Academic Paper', accent: '#A83C08', background: '#F8F9FA' },
-  { id: 'seminar-navy', name: 'Seminar Navy', accent: '#155B98', background: '#192C48' },
-  { id: 'clean-slate', name: 'Clean Slate', accent: '#166534', background: '#F7F8FA' },
-] as const;
 
 const builtInIcons = [
   { id: 'circle', label: 'Circle marker', style: 'geometric', keywords: ['bullet', 'point', 'status', 'dot'] },
@@ -249,7 +244,9 @@ export class Studio {
 
   listThemes(deckId?: string) {
     const custom = deckId ? (this.get(deckId).theme ? [this.get(deckId).theme!] : []) : [];
-    return [...builtInThemes, ...custom];
+    const seen = new Set(slideThemeList.map((t) => t.id as string));
+    const extras = custom.filter((t) => !seen.has(t.id));
+    return [...slideThemeList, ...extras];
   }
 
   listAssets(deckId?: string) {

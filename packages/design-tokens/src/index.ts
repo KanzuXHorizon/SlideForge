@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { create } from 'fontkit';
 
+export { resolveSlideTheme, slideThemeList, slideThemes, uiTokens, wcagContrastRatio } from './themes.js';
+export type { SlideHeaderStyle, SlideSurfaceStyle, SlideThemeId, SlideThemeSpec } from './themes.js';
+export { typographyRoles } from './typography.js';
+export type { TypographyRole, TypographyToken } from './typography.js';
+
 export type FontWeight = 400 | 600 | 700;
 type Measure = { width: number; height: number; top: number; bottom: number; left: number; advance: number; missing: boolean };
 const weights: FontWeight[] = [400, 600, 700];

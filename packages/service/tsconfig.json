@@ -12,6 +12,7 @@
   "references": [
     { "path": "../i18n" },
     { "path": "../assets" },
+    { "path": "../design-tokens" },
     { "path": "../templates" },
     { "path": "../visuals" },
     { "path": "../quality" },
