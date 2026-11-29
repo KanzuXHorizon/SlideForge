@@ -144,11 +144,23 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  packages/motion:
+    dependencies:
+      '@slideforge/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@slideforge/scene':
+        specifier: workspace:*
+        version: link:../scene
+
   packages/renderer:
     dependencies:
       '@slideforge/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
+      '@slideforge/motion':
+        specifier: workspace:*
+        version: link:../motion
       '@slideforge/scene':
         specifier: workspace:*
         version: link:../scene
@@ -172,6 +184,9 @@ importers:
       '@slideforge/model':
         specifier: workspace:*
         version: link:../model
+      '@slideforge/motion':
+        specifier: workspace:*
+        version: link:../motion
       '@slideforge/renderer':
         specifier: workspace:*
         version: link:../renderer

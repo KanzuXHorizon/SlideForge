@@ -10,6 +10,7 @@
     "src"
   ],
   "references": [
+    { "path": "../motion" },
     { "path": "../importer" },
     { "path": "../exporter" },
     {

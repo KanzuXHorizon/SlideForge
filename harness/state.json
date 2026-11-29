@@ -15,7 +15,7 @@
     "G9": "pending"
   },
   "lastVerifiedCommit": "6965943",
-  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md", "harness/reviews/raw-import.md", "harness/reviews/measured-layout.md"],
+  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md", "harness/reviews/raw-import.md", "harness/reviews/measured-layout.md", "harness/reviews/motion-slice.md"],
   "blockers": [],
-  "nextAction": "Implement deterministic motion tracks, stage validation and frame rendering. Expand layout archetypes and hit testing, and continue closing G0/G1 verification gaps."
+  "nextAction": "Expand first-wave layout archetypes and slide management, then compose presenter scenes with revision-bound sessions. Retain G0–G2 verification gaps in the ledger."
 }

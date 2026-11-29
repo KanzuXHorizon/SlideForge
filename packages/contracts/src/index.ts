@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { motionTimelineSchema, transitionSchema } from './motion.js';
+export { easingSchema, motionTimelineSchema, transitionSchema } from './motion.js';
+export type { Easing, MotionTimeline, MotionTrack, MotionProperty, Transition } from './motion.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -55,6 +58,8 @@ const slideSchema = z.strictObject({
   rows,
   notes: notes.optional(),
   reference: referenceContent.optional(),
+  motion: motionTimelineSchema.optional(),
+  transition: transitionSchema.optional(),
 });
 
 export const deckSchema = z.strictObject({
@@ -86,6 +91,8 @@ const slideCommand = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('updateText'), slideId: entityId, title: slideTitle, body: slideBody }),
   z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows }),
   z.strictObject({ operation: z.literal('updateNotes'), slideId: entityId, notes }),
+  z.strictObject({ operation: z.literal('updateMotion'), slideId: entityId, motion: motionTimelineSchema }),
+  z.strictObject({ operation: z.literal('setTransition'), slideId: entityId, transition: transitionSchema }),
 ]);
 
 const revisionGuard = { deckId: entityId, expectedRevision: z.number().int().positive(), requestId };

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Command, Deck, HistoryState, Slide } from '@slideforge/contracts';
 import { execute, getHistory, svgUrl } from './client';
+import { MotionPanel } from './motion-panel';
 
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
@@ -71,6 +72,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [error, setError] = useState('');
   const [history, setHistory] = useState<HistoryState>();
   const [historyError, setHistoryError] = useState('');
+  const [frameTime, setFrameTime] = useState<number>();
   const { id, revision } = deck;
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +89,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const slide = deck.slides[selected] ?? deck.slides[0];
   if (!slide) return <p role="alert">This presentation has no slides.</p>;
   const slideId = slide.id;
+  const frameQuery = frameTime === undefined ? '' : `&t=${frameTime}`;
 
   async function submit(commands: Extract<Command, { operation: 'batch_commands' }>['commands']) {
     if (busy) return;
@@ -117,13 +120,13 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     </header>
     <main className="editor">
       <nav className="rail" aria-label="Slides">
-        {deck.slides.map((item, index) => <button type="button" key={item.id} className="thumbnail" disabled={busy || (dirty && index !== selected)} aria-current={index === selected ? 'true' : undefined} onClick={() => setSelected(index)}>
+        {deck.slides.map((item, index) => <button type="button" key={item.id} className="thumbnail" disabled={busy || (dirty && index !== selected)} aria-current={index === selected ? 'true' : undefined} onClick={() => { setSelected(index); setFrameTime(undefined); }}>
           <img src={`${svgUrl(deck.id, item.id)}?v=${deck.revision}`} alt="" />
           <span>{index + 1}. {item.title || 'Blank slide'}</span>
         </button>)}
       </nav>
       <section className="canvas" aria-label="Canvas">
-        <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}`} alt="Slide preview" />
+        <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${frameQuery}`} alt="Slide preview" />
       </section>
       <aside className="inspector-panel">
         {historyError && <p className="problem" role="alert">{historyError}</p>}
@@ -136,6 +139,8 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
             return submit(commands);
           }} />
+        <MotionPanel key={slideId} slide={slide} disabled={busy || dirty} time={frameTime} seek={setFrameTime}
+          save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
       </aside>
     </main>
   </>;

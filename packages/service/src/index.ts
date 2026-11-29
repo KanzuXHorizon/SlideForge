@@ -5,10 +5,13 @@ import { encodeNativeDeck } from '@slideforge/exporter';
 import { readNativeBundle, readRawDeck } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
+import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
 import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { compileSlide } from './compile.js';
+
+const motionTargets = new Set(['title', 'body', 'chart', 'artwork']);
 
 export { StudioError };
 export { writeDatabaseSnapshot } from '@slideforge/storage';
@@ -73,7 +76,9 @@ export class Studio {
         throw new StudioError('invalid', 'The edit batch contains a history command.');
       }
       deck = editDeck(current, batch);
-      const changed = new Set(batch.filter((item) => item.operation !== 'updateNotes').map(({ slideId }) => slideId));
+      for (const item of batch) if (item.operation === 'updateMotion') this.validateMotion(item.motion);
+      const changed = new Set(batch.filter((item) =>
+        item.operation === 'updateText' || item.operation === 'updateDataset').map(({ slideId }) => slideId));
       if (deck.slides.some((slide) => {
         if (!changed.has(slide.id)) return false;
         const plan = planSlide(slide);
@@ -127,6 +132,7 @@ export class Studio {
   }
 
   private commitImport(deck: Deck, assets: readonly AssetBlob[], fingerprint: string) {
+    for (const slide of deck.slides) if (slide.motion) this.validateMotion(slide.motion);
     return this.store.transaction(() => {
       const existing = this.store.receipt(fingerprint);
       if (existing?.fingerprint === fingerprint) return existing.deck;
@@ -137,17 +143,29 @@ export class Studio {
     });
   }
 
-  slideSvg(deckId: string, slideId: string) {
+  private validateMotion(motion: unknown) {
+    try {
+      return planTimeline(motion, motionTargets);
+    } catch (error) {
+      if (!(error instanceof MotionError)) throw error;
+      throw new StudioError('invalid', error.message);
+    }
+  }
+
+  slideSvg(deckId: string, slideId: string, frame?: { timeMs: number; reduced: boolean }) {
     const deck = this.get(deckId);
     const slide = deck.slides.find(({ id }) => id === slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
     const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
+    const animated = slide.motion && frame
+      ? evaluateTimeline(this.validateMotion(slide.motion), frame.timeMs, new Map(), frame.reduced ? 'reduced' : 'full')
+      : undefined;
     return renderSvg(compileSlide(slide), (sha256) => {
       const descriptor = images.get(sha256);
       if (!descriptor) return;
       const { bytes } = this.store.asset(descriptor);
       return { mime: descriptor.mime, base64: Buffer.from(bytes).toString('base64') };
-    });
+    }, animated);
   }
 
   close() {

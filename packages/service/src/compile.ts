@@ -29,7 +29,7 @@ function chart(slide: Slide, top: number): Mark[] {
     if (value !== 0) {
       marks.push({
         kind: 'rect', x: Math.min(end, baseline), y: y + 8, width: Math.abs(end - baseline),
-        height: height - 16, radius: 6, fill: value > 0 ? accent : muted,
+        height: height - 16, radius: 6, fill: value > 0 ? accent : muted, barBase: baseline,
       });
     }
     marks.push(
@@ -37,7 +37,7 @@ function chart(slide: Slide, top: number): Mark[] {
       { kind: 'text', ...positionText((Math.abs(value) < 0.001 && value !== 0 ? scientific : number).format(value), 1808, textBaseline, 26, 400, 'end'), fill: ink },
     );
   });
-  return marks;
+  return marks.map((mark) => ({ ...mark, targetId: 'chart' }));
 }
 
 export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide)): Scene {
@@ -46,8 +46,8 @@ export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = 
   if (title.length || body.length || slide.rows.length) {
     marks.push({ kind: 'rect', x: 80, y: 80, width: 104, height: 8, radius: 4, fill: accent });
   }
-  for (const line of title) marks.push({ ...line, kind: 'text', fill: ink });
-  for (const line of body) marks.push({ ...line, kind: 'text', fill: muted });
+  for (const line of title) marks.push({ ...line, kind: 'text', fill: ink, targetId: 'title' });
+  for (const line of body) marks.push({ ...line, kind: 'text', fill: muted, targetId: 'body' });
   marks.push(...chart(slide, chartTop));
   const images = slide.reference?.images?.slice(0, 4) ?? [];
   const artworkTop = slide.rows.length
@@ -57,7 +57,7 @@ export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = 
   if (images.length > 0 && artworkHeight >= 100) {
     const width = Math.min(560, (1760 - (images.length - 1) * 24) / images.length);
     images.forEach((assetSha256, index) => marks.push({
-      kind: 'image', assetSha256, x: 80 + index * (width + 24), y: artworkTop, width, height: artworkHeight,
+      kind: 'image', targetId: 'artwork', assetSha256, x: 80 + index * (width + 24), y: artworkTop, width, height: artworkHeight,
     }));
   }
   return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background: '#f8fafc', marks };

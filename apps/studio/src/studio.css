@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 a { color: inherit; }
-button, input, textarea { font: inherit; }
+button, input, textarea, select { font: inherit; }
 :focus-visible { outline: 3px solid #2e64a5; outline-offset: 2px; }
 button:disabled { opacity: .5; cursor: default; }
 button, .primary { cursor: pointer; }
@@ -41,7 +41,7 @@ button, .primary { cursor: pointer; }
 .inspector-panel { padding: 22px 18px; border-left: 1px solid var(--line); }
 .inspector h2 { font-size: 17px; margin: 0 0 16px; }
 label { display: grid; gap: 6px; font-weight: 630; }
-input, textarea { display: block; width: 100%; padding: 8px; border: 1px solid #a0afbe; border-radius: 6px; min-width: 0; background: #fff; color: inherit; }
+input, textarea, select { display: block; width: 100%; padding: 8px; border: 1px solid #a0afbe; border-radius: 6px; min-width: 0; background: #fff; color: inherit; }
 textarea { resize: vertical; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .inspector-fields { display: grid; gap: 20px; }
@@ -51,6 +51,11 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chart-form th:last-child { width: 29px; }
 .notes summary { font-weight: 650; cursor: pointer; }
 .notes textarea { margin-top: 8px; }
+.motion-details { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
+.motion-details summary { font-weight: 650; cursor: pointer; margin-bottom: 12px; }
+.motion-fields { display: grid; gap: 10px; }
+.motion-tracks { padding-left: 18px; }
+.motion-tracks li { margin-bottom: 8px; }
 .remove { background: #fff; border: 1px solid var(--line); border-radius: 5px; color: #713320; width: 27px; height: 34px; }
 .problem { background: #ffeee6; color: #713320; padding: 12px; border-radius: 7px; margin-top: 0; }
 .presenter { height: 100dvh; display: grid; place-items: center; background: #0b101a; color: #fff; }

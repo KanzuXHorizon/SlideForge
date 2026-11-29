@@ -25,3 +25,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - `pnpm test` exited 0 with 15 tests including measured Inter layout and negative collisions. `pnpm test:e2e` exited 0 and exercised real font loading and glyph bounds at 1920×1080. `pnpm test:import` exited 0 with eight tests, and `pnpm test:raw-visual` exited 0 with refreshed private comparisons. See `harness/reviews/measured-layout.md`.
 - The WSL Linux x64 checkout at `6965943` passed frozen install and eight public integration tests. Full Linux browser and clean release remain open.
+## Deterministic motion checkpoint
+
+- `pnpm test:motion` exited 0 with five targeted tests. `pnpm build`, `pnpm typecheck` and `pnpm test:e2e` exited 0. The Playwright journey saved motion, reloaded, sought to explicit samples, and captured three 1080p frames. See `harness/reviews/motion-slice.md`.
+- Motion preview operates in the editor. Full transitions, performer timeline controls, and presenter/offline/PPTX playback are pending.

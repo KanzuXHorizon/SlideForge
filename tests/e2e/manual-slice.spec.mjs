@@ -90,6 +90,37 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     await expect(page.getByLabel('Slide title')).toHaveValue('Kết quả thực địa');
     await page.getByText('Speaker notes', { exact: true }).click();
     await expect(page.getByLabel('Private speaker notes')).toHaveValue('Presenter-only reminder');
+    await page.getByText('Motion preview', { exact: true }).click();
+    await page.getByRole('button', { name: 'Add animation' }).click();
+    await expect(page.getByText('Title · opacity · 400 ms')).toBeVisible();
+    await page.reload();
+    await page.getByText('Motion preview', { exact: true }).click();
+    const seek = page.getByRole('slider', { name: 'Preview time' });
+    await seek.press('Home');
+    await expect(page.getByRole('img', { name: 'Slide preview' })).toHaveAttribute('src', /&t=0$/);
+    await seek.press('End');
+    await expect(page.getByRole('img', { name: 'Slide preview' })).toHaveAttribute('src', /&t=400$/);
+
+    const sample = await page.context().newPage();
+    try {
+      await sample.setViewportSize({ width: 1920, height: 1080 });
+      mkdirSync('artifacts/motion-slice', { recursive: true });
+      for (const [time, opacity] of [[0, '0'], [200, '0.5'], [400, '1']]) {
+        const frame = new URL(previewPath, page.url());
+        frame.searchParams.set('t', String(time));
+        await sample.goto(frame.href);
+        await expect(sample.locator('g[opacity]').first()).toHaveAttribute('opacity', opacity);
+        await sample.evaluate(() => document.fonts.ready);
+        await sample.screenshot({ path: `artifacts/motion-slice/frame-${time}.png` });
+      }
+      const reduced = new URL(previewPath, page.url());
+      reduced.searchParams.set('t', '0');
+      reduced.searchParams.set('reduced', '1');
+      await sample.goto(reduced.href);
+      await expect(sample.locator('g[opacity]').first()).toHaveAttribute('opacity', '1');
+    } finally {
+      await sample.close();
+    }
   } finally {
     if (child.exitCode === null) {
       const stopped = once(child, 'exit');

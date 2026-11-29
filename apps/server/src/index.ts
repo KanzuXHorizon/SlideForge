@@ -110,7 +110,13 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     const [, deckId, slideId] = slidePath.exec(path) ?? [];
     if (deckId && slideId) {
       response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'");
-      return respond(response, 200, 'image/svg+xml; charset=utf-8', studio.slideSvg(deckId, slideId));
+      const params = new URLSearchParams(request.url?.split('?')[1]);
+      const t = params.get('t');
+      if (t !== null && (!/^\d{1,6}$/u.test(t) || Number(t) > 120_000)) {
+        throw new StudioError('invalid', 'Frame time must be an integer from 0 to 120000 ms.');
+      }
+      const frame = t === null ? undefined : { timeMs: Number(t), reduced: params.get('reduced') === '1' };
+      return respond(response, 200, 'image/svg+xml; charset=utf-8', studio.slideSvg(deckId, slideId, frame));
     }
   }
   return json(response, 404, { error: 'Page not found.' });

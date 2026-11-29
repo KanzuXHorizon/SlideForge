@@ -9,6 +9,7 @@
     }
   },
   "dependencies": {
+    "@slideforge/motion": "workspace:*",
     "@slideforge/design-tokens": "workspace:*",
     "@slideforge/scene": "workspace:*"
   }

@@ -21,6 +21,12 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       case 'updateNotes':
         slide.notes = command.notes;
         break;
+      case 'updateMotion':
+        slide.motion = command.motion;
+        break;
+      case 'setTransition':
+        slide.transition = command.transition;
+        break;
     }
   }
   return draft;
