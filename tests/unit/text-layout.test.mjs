@@ -193,3 +193,29 @@ test('shared Cartesian axes label each gridline at its data position and keep mi
     assert.deepEqual(inspectSceneQuality(scene), []);
   }
 });
+
+test('waterfall connects cumulative levels and distinguishes starting and final amounts from changes', () => {
+  const slide = {
+    title: 'Variance bridge', body: '', template: { id: 'chart_waterfall' },
+    rows: [{ label: 'Opening', value: 10 }, { label: 'Intake', value: 6 }, { label: 'Exits', value: -16 }],
+  };
+  const scene = compileSlide(slide);
+  const markers = scene.marks.filter((mark) => mark.kind === 'text' && mark.targetId === 'chart');
+  const bars = scene.marks.filter((mark) => mark.kind === 'rect' && mark.barBaseY !== undefined);
+  const connectors = scene.marks.filter((mark) => mark.kind === 'line' && mark.targetId === 'chart' && mark.strokeWidth === 1.5);
+  assert.equal(bars.length, 3, 'a zero total must not draw a fake non-zero bar');
+  assert.equal(connectors.length, 3);
+  assert.equal(connectors[0].y1, bars[0].y);
+  assert.ok(Math.abs(connectors[0].x1 - (bars[0].x + bars[0].width)) < 1e-6);
+  assert.ok(Math.abs(connectors[0].x2 - bars[1].x) < 1e-6);
+  assert.equal(connectors[1].y1, bars[1].y);
+  assert.ok(Math.abs(connectors[2].y1 - (bars[2].y + bars[2].height)) < 1e-6);
+  assert.ok(connectors.every((line) => line.y1 === line.y2 && line.x1 < line.x2));
+  assert.ok(markers.some(({ text }) => text === '+6'));
+  assert.ok(markers.some(({ text }) => text === '−16'));
+  assert.ok(markers.some(({ text }) => text === 'Total'));
+  assert.notEqual(bars[0].fill, bars[1].fill);
+  assert.notEqual(bars[0].fill, bars[2].fill);
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  assert.ok(!compileSlide({ ...slide, rows: [] }).marks.some(({ targetId }) => targetId === 'chart'));
+});

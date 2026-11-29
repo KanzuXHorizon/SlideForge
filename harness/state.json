@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Resume with cumulative waterfall connectors and start/total semantics. Reproduce against the underlying scene and run pnpm test:visual and pnpm test:export.",
+  "nextAction": "Resume with directed flowchart edge routing and labeled decision branches. Reproduce against the underlying scene and run pnpm test:visual and pnpm test:mcp.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Shared measured vertical ticks for column, line and area charts",
-    "evidence": "harness/reviews/design-overhaul-chart-axis.md"
+    "lastVerifiedSlice": "Waterfall cumulative connectors and opening/final amount styling",
+    "evidence": "harness/reviews/design-overhaul-waterfall.md"
   }
 }

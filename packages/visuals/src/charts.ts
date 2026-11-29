@@ -193,43 +193,53 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
 }
 
 function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const rows = slide.rows.length ? slide.rows : [{ label: 'Start', value: 100 }, { label: 'Add', value: 40 }, { label: 'Drop', value: -30 }];
-  const total = rows.reduce((sum, r) => sum + r.value, 0);
-  const steps: Array<{ label: string; start: number; end: number; value: number; isTotal?: boolean }> = [];
+  if (!slide.rows.length) return [];
+  const steps: Array<{ label: string; start: number; end: number; value: number; role: 'opening' | 'change' | 'total' }> = [];
   let running = 0;
-  for (const r of rows) {
-    steps.push({ label: r.label, start: running, end: running + r.value, value: r.value });
-    running += r.value;
+  for (const [index, { label, value }] of slide.rows.entries()) {
+    steps.push({ label, start: running, end: running + value, value, role: index === 0 ? 'opening' : 'change' });
+    running += value;
   }
-  steps.push({ label: locale === 'vi-VN' ? 'Tổng' : 'Total', start: 0, end: total, value: total, isTotal: true });
+  steps.push({ label: locale === 'vi-VN' ? 'Tổng' : 'Total', start: 0, end: running, value: running, role: 'total' });
 
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
-  const plot: Rect = { x: slot.x + 110, y: slot.y + 54, width: slot.width - 150, height: slot.height - 126 };
-  const drawTop = plot.y + 36;
-  const drawHeight = Math.max(80, plot.height - 44);
   const boundsVals = steps.flatMap((s) => [s.start, s.end, 0]);
-  const min = Math.min(...boundsVals);
-  const max = Math.max(...boundsVals);
-  const span = max - min || 1;
-  const toY = (v: number) => drawTop + drawHeight * ((max - v) / span);
-  const zeroY = toY(0);
-  marks.push({ kind: 'line', x1: plot.x, y1: zeroY, x2: plot.x + plot.width, y2: zeroY, stroke: theme.ink, strokeWidth: 2, targetId: 'chart' });
-  const colW = plot.width / steps.length;
-  const barW = Math.min(110, colW - 28);
+  const axis = verticalValueAxis(slot, slot.y + 82, Math.max(80, slot.height - 192),
+    Math.min(...boundsVals), Math.max(...boundsVals), locale, theme, bg);
+  marks.push(...axis.marks);
+  const colW = axis.width / steps.length;
+  const barW = Math.min(110, colW * 0.58);
+  const center = (index: number) => axis.x + (index + 0.5) * colW;
+  for (const [index, step] of steps.slice(0, -1).entries()) {
+    const y = axis.position(step.end);
+    marks.push({
+      kind: 'line', x1: center(index) + barW / 2, y1: y,
+      x2: center(index + 1) - barW / 2, y2: y, stroke: theme.muted, strokeWidth: 1.5, targetId: 'chart',
+    });
+  }
   steps.forEach((step, idx) => {
-    const cx = plot.x + idx * colW + colW / 2;
-    const y1 = toY(step.start);
-    const y2 = toY(step.end);
+    const cx = center(idx);
+    const y1 = axis.position(step.start);
+    const y2 = axis.position(step.end);
     const top = Math.min(y1, y2);
-    const height = Math.max(4, Math.abs(y2 - y1));
-    const fill = step.isTotal ? theme.accent : step.value >= 0 ? theme.positive : theme.negative;
-    marks.push({ kind: 'rect', x: cx - barW / 2, y: top, width: barW, height, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 6, fill, targetId: 'chart' });
-    marks.push(makeText(formatNum(locale, step.value), cx, top - 10, 22, {
+    const height = Math.abs(y2 - y1);
+    const isChange = step.role === 'change';
+    const fill = isChange ? theme.series[step.value < 0 ? 1 : 0]! : theme.ink;
+    if (height > 0) {
+      marks.push({ kind: 'rect', x: cx - barW / 2, y: top, width: barW, height, barBaseY: y1,
+        radius: isChange && theme.surfaceStyle !== 'swiss-sharp' ? 4 : 0, fill, targetId: 'chart' });
+    } else {
+      marks.push({ kind: 'line', x1: cx - barW / 2, y1, x2: cx + barW / 2, y2,
+        stroke: fill, strokeWidth: 3, targetId: 'chart' });
+    }
+    const sign = step.value < 0 ? '−' : isChange && step.value > 0 ? '+' : '';
+    const labelY = step.value < 0 ? Math.max(y1, y2) + 26 : top - 10;
+    marks.push(makeText(sign + formatNum(locale, Math.abs(step.value)), cx, labelY, 22, {
       align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
-    marks.push(makeText(step.label, cx, plot.y + plot.height + 34, 22, {
-      align: 'middle', weight: 600, maxWidth: colW - 8, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+    marks.push(makeText(step.label, cx, slot.y + slot.height - 36, 22, {
+      align: 'middle', weight: isChange ? 600 : 700, maxWidth: colW - 8, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
   });
   return marks;

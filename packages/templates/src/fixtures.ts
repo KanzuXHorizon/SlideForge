@@ -658,10 +658,10 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
       return {
         ...common,
         rows: [
-          { label: 'Start', value: 100 },
-          { label: 'Gain', value: 45 },
-          { label: 'Loss', value: -25 },
-          { label: 'Adjust', value: 15 },
+          { label: locale === 'vi-VN' ? 'Đầu kỳ' : 'Opening', value: 100 },
+          { label: locale === 'vi-VN' ? 'Bổ sung' : 'Intake', value: 45 },
+          { label: locale === 'vi-VN' ? 'Rút ra' : 'Exits', value: -25 },
+          { label: locale === 'vi-VN' ? 'Điều chỉnh' : 'Adjustment', value: 15 },
         ],
       };
     case 'chart_pie':

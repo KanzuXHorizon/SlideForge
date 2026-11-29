@@ -66,3 +66,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Column, line and area charts now position data and tick labels on a shared vertical scale. A mixed-sign VI fixture verifies one label per gridline, a visible zero baseline, symmetrical bars and preservation of missing values.
 - Build, typecheck, lint, architecture, visual, export and Studio browser checks passed. Inspected the EN grouped columns and VI line render at 1920×1080. See `harness/reviews/design-overhaul-chart-axis.md` for hashes and current limitations.
+
+## Waterfall chart checkpoint
+
+- The scene now shows true cumulative connectors, signed changes and a calculated final balance. Empty datasets produce no fabricated steps. The EN and VI 1920×1080 views were inspected.
+- Visual, export, motion, typecheck, lint and architecture tests passed. See `harness/reviews/design-overhaul-waterfall.md`. Next reproduce flowchart branching and missing connector direction.
