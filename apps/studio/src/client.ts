@@ -1,5 +1,51 @@
-import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, PresentationAction, PresenterSnapshot, TemplateListing, TranslationStatus } from '@slideforge/contracts';
+import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, PresentationAction, PresenterSnapshot, TemplateListing, TranslationStatus } from '@slideforge/contracts';
 import type { ExportRequest, LocalExport } from '@slideforge/contracts';
+
+export type ThemeListing = {
+  id: string;
+  name: string;
+  description: string;
+  isDark: boolean;
+  background: string;
+  surface: string;
+  ink: string;
+  accent: string;
+  headerStyle: string;
+  surfaceStyle: string;
+  series: readonly string[];
+};
+
+export type CritiqueData = {
+  score: number;
+  metrics: {
+    projectionWords: number;
+    textMarks: number;
+    shapeMarks: number;
+    contrastFailures: number;
+    overflowIssues: number;
+    whitespaceRatio: number;
+  };
+  issues: Array<{ severity: 'error' | 'warning' | 'info'; code: string; message: string; suggestion?: string }>;
+  recommendedVariants: Array<'default' | 'split-left' | 'split-right'>;
+};
+
+export type PreflightData = {
+  deckId: string;
+  revision: number;
+  ready: boolean;
+  overallScore: number;
+  blockingCount: number;
+  warningCount: number;
+  storyAudit: {
+    templateDiversity: number;
+    maxConsecutiveSameTemplate: number;
+    hasCoverSlide: boolean;
+    notesCoverage: number;
+    slidesAudited: number;
+  };
+  slideCritiques: Array<{ slideId: string; title: string; templateId: string; critique: CritiqueData }>;
+  deckFindings: Array<{ severity: 'error' | 'warning' | 'info'; code: string; message: string; slideIds?: string[] }>;
+};
 
 export function deckUrl(id: string) { return `/deck/${id}`; }
 export function svgUrl(deck: string, slide: string) { return `/api/decks/${deck}/slides/${slide}/svg`; }
@@ -18,10 +64,19 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 export function execute(command: Command) { return request<Deck>('/api/commands', command); }
 export function listDecks() { return request<DeckSummary[]>('/api/decks'); }
 export function listTemplates() { return request<TemplateListing[]>('/api/templates'); }
+export function listThemes() { return request<ThemeListing[]>('/api/themes'); }
 export function getDeck(id: string) { return request<Deck>(`/api/decks/${id}`); }
 export function getHistory(id: string) { return request<HistoryState>(`/api/decks/${id}/history`); }
 export function getTranslation(deck: string, slide: string) {
   return request<TranslationStatus>(`/api/decks/${deck}/slides/${slide}/translation`);
+}
+export function getDeckPreflight(deck: string, locale?: LocaleTag) {
+  const qs = locale ? `?locale=${locale}` : '';
+  return request<PreflightData>(`/api/decks/${deck}/preflight${qs}`);
+}
+export function getSlideCritique(deck: string, slide: string, locale?: LocaleTag) {
+  const qs = locale ? `?locale=${locale}` : '';
+  return request<CritiqueData>(`/api/decks/${deck}/slides/${slide}/critique${qs}`);
 }
 export function getPresentation(id: string) { return request<string[]>(`/api/present/${id}`); }
 export function generateOutline(outline: GenerationRequest) { return request<GenerationResult>('/api/generate', outline); }

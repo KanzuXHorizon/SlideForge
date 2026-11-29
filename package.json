@@ -13,7 +13,7 @@
     "typecheck": "tsc -b apps/server apps/cli apps/mcp-server && tsc -p tsconfig.studio.json",
     "lint": "eslint apps packages tests scripts",
     "test": "pnpm build && node --test tests/integration/manual-slice.test.mjs tests/integration/recovery.test.mjs tests/integration/backup.test.mjs tests/integration/native.test.mjs tests/integration/archive.test.mjs tests/integration/assets.test.mjs tests/unit/text-layout.test.mjs tests/unit/motion.test.mjs tests/unit/design-tokens.test.mjs",
-    "test:e2e": "playwright test tests/e2e/manual-slice.spec.mjs tests/e2e/slide-management.spec.mjs",
+    "test:e2e": "playwright test tests/e2e/manual-slice.spec.mjs tests/e2e/slide-management.spec.mjs tests/e2e/studio-polish.spec.mjs",
     "test:presenter": "playwright test tests/e2e/presenter.spec.mjs",
     "test:i18n": "node --test tests/i18n/localization.test.mjs && playwright test tests/e2e/localization.spec.mjs",
     "test:storage": "node --test tests/integration/recovery.test.mjs tests/integration/backup.test.mjs",

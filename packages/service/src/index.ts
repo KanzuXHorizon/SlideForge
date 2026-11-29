@@ -5,6 +5,7 @@ import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSche
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
+import type { RawImportMode } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
@@ -407,9 +408,10 @@ export class Studio {
     return this.commitImport(deck, assets, fingerprint);
   }
 
-  async importRaw(bytes: Buffer) {
-    const { deck, assets, report } = await readRawDeck(bytes);
-    const fingerprint = 'raw-' + createHash('sha256').update(bytes).digest('hex');
+  async importRaw(bytes: Buffer, options: { mode?: RawImportMode } = {}) {
+    const mode = options.mode ?? 'preserve-design';
+    const { deck, assets, report } = await readRawDeck(bytes, { mode });
+    const fingerprint = `raw-${mode}-` + createHash('sha256').update(bytes).digest('hex');
     return { deck: this.commitImport(deck, assets, fingerprint), report };
   }
 

@@ -85,3 +85,59 @@ test('reference import uses explicit source order and extracts inert text and nu
   raw.presentation.slideRefs.first = 0;
   await assert.rejects(readRawDeck(await pack(raw)), { code: 'ZIP_INVALID' });
 });
+
+test('reference import supports preserve-design, smart-redesign, and visual-reference workflows', async () => {
+  const thumbSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="#192C48"/></svg>';
+  const raw = {
+    presentation: {
+      name: 'Three-mode reference deck',
+      slideRefs: { cover: 0, chart: 1, points: 2 },
+      theme_colors: { accent: '#0284C7', background: '#F8FAFC' },
+    },
+    slides: {
+      cover: { template_id: 'title', states: [{ primary: { text: { blocks: [{ html: '<p>Cover Title</p>' }] } } }] },
+      chart: {
+        template_id: 'chart_line',
+        states: [{
+          header: { text: { blocks: [{ html: 'Latency Trajectory' }] } },
+          primary: { items: [{ childElement: { chartData: { xAxis: { categories: ['T1', 'T2'] }, series: [{ name: 'Latency', data: [12, 18] }] } } }] },
+        }],
+      },
+      points: {
+        template_id: 'textlist',
+        states: [{
+          header: { text: { blocks: [{ html: 'Key Findings' }] } },
+          primary: { items: [
+            { childElement: { text: 'First pillar\nVerified metric stability' } },
+            { childElement: { text: 'Second pillar\nCross-locale parity' } },
+          ] },
+        }],
+      },
+    },
+  };
+  const archive = await zip([
+    { name: 'data.json', data: JSON.stringify(raw) },
+    { name: 'thumbnails/cover.svg', data: thumbSvg },
+    { name: 'thumbnails/chart.svg', data: thumbSvg },
+  ]);
+
+  const preserved = await readRawDeck(archive, { mode: 'preserve-design' });
+  assert.equal(preserved.report.mode, 'preserve-design');
+  assert.equal(preserved.report.thumbnailsAttached, 0);
+  assert.equal(preserved.deck.slides[0].template, undefined);
+
+  const redesigned = await readRawDeck(archive, { mode: 'smart-redesign' });
+  assert.equal(redesigned.report.mode, 'smart-redesign');
+  assert.equal(redesigned.deck.theme?.id, 'academic-professional');
+  assert.equal(redesigned.deck.slides[0].template?.id, 'title');
+  assert.equal(redesigned.deck.slides[1].template?.id, 'chart_line');
+  assert.ok(redesigned.deck.slides[1].visualData?.series?.length);
+  assert.equal(redesigned.deck.slides[2].template?.id, 'textlist');
+  assert.equal(redesigned.deck.slides[2].items?.length, 2);
+
+  const visualRef = await readRawDeck(archive, { mode: 'visual-reference' });
+  assert.equal(visualRef.report.mode, 'visual-reference');
+  assert.equal(visualRef.report.thumbnailsAttached, 2);
+  assert.ok((visualRef.deck.slides[0].reference?.images?.length ?? 0) >= 1);
+  assert.ok(visualRef.deck.assets?.length >= 1);
+});

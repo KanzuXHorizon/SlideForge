@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Command, Deck, HistoryState, LocaleTag, Slide } from '@slideforge/contracts';
-import { execute, getHistory, svgUrl } from './client';
+import { execute, getHistory, listThemes, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
+import { ThemePanel } from './theme-panel';
+import { PreflightPanel } from './preflight-panel';
+import { buildPaletteThemes, CommandPalette, type PaletteAction } from './command-palette';
 import { SlideNavigator } from './slide-navigator';
 import type { NavigationMode } from './slide-navigator';
 import { LocaleSwitcher, useLocale } from './locale';
@@ -87,6 +90,9 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [history, setHistory] = useState<HistoryState>();
   const [historyError, setHistoryError] = useState('');
   const [frameTime, setFrameTime] = useState<number>();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteThemes, setPaletteThemes] = useState<ThemeListing[]>([]);
+  const [canvasHint, setCanvasHint] = useState<string>('');
   const { id, revision } = deck;
   useEffect(() => {
     let cancelled = false;
@@ -100,6 +106,22 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     });
     return () => { cancelled = true; };
   }, [id, revision]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!paletteOpen || paletteThemes.length > 0) return;
+    listThemes().then(setPaletteThemes).catch(() => undefined);
+  }, [paletteOpen, paletteThemes.length]);
+
   const activeSlides = deck.slides.filter(({ trashed }) => !trashed);
   const slide = activeSlides.find(({ id }) => id === selected) ?? activeSlides[0];
   if (!slide) return <p role="alert">This presentation has no slides.</p>;
@@ -126,11 +148,52 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
 
   const hasDraft = dirty || templateDirty || translationDirty || shapeDirty;
   const historyUnavailable = busy || hasDraft || history?.revision !== revision;
+
+  const paletteActions: PaletteAction[] = [
+    {
+      id: 'add-slide',
+      label: t('New slide'),
+      category: t('Slides'),
+      run: () => void submit([{ operation: 'addSlide', slideId: crypto.randomUUID(), afterId: slideId }]),
+    },
+    {
+      id: 'dup-slide',
+      label: t('Duplicate slide'),
+      category: t('Slides'),
+      run: () => void submit([{ operation: 'duplicateSlide', slideId, newSlideId: crypto.randomUUID() }]),
+    },
+    {
+      id: 'layout-default',
+      label: `${t('Layout variant')}: ${t('Default')}`,
+      category: t('Layout variant'),
+      run: () => void submit([{ operation: 'setSlideLayout', slideId, layout: 'default' }]),
+    },
+    {
+      id: 'layout-left',
+      label: `${t('Layout variant')}: ${t('Split left')}`,
+      category: t('Layout variant'),
+      run: () => void submit([{ operation: 'setSlideLayout', slideId, layout: 'split-left' }]),
+    },
+    {
+      id: 'layout-right',
+      label: `${t('Layout variant')}: ${t('Split right')}`,
+      category: t('Layout variant'),
+      run: () => void submit([{ operation: 'setSlideLayout', slideId, layout: 'split-right' }]),
+    },
+    ...buildPaletteThemes(paletteThemes, (theme) => void submit([{
+      operation: 'applyTheme',
+      theme: { id: theme.id, name: theme.name, accent: theme.accent, background: theme.background },
+    }])),
+  ];
+
   return <>
     <header className="topbar editor-bar">
       {brand}
       <h1>{deck.title}</h1>
       <span className="save-state" role="status" aria-label={t("Save status")}>{t(busy ? 'Saving…' : hasDraft || error ? 'Unsaved' : 'Saved')}</span>
+      <button type="button" className="secondary kbd-trigger" onClick={() => setPaletteOpen(true)} title={t('Command palette')}>
+        Ctrl+K
+      </button>
       <div className="history-controls" role="group" aria-label={t("Edit history")}>
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>{t("Undo")}</button>
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>{t("Redo")}</button>
@@ -143,7 +206,23 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
       <SlideNavigator deck={deck} active={activeSlides} selected={slideId} mode={mode} setMode={setMode} disabled={busy || hasDraft}
         select={(value) => { setSelected(value); setFrameTime(undefined); }} submit={submit} />
       <section className="canvas" aria-label={t("Canvas")} hidden={mode === 'grid'}>
-        <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${localeQuery}${frameQuery}`} alt={t("Slide preview")} />
+        <img
+          src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${localeQuery}${frameQuery}`}
+          alt={t("Slide preview")}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const sx = Math.round(((event.clientX - rect.left) / Math.max(1, rect.width)) * 1920);
+            const sy = Math.round(((event.clientY - rect.top) / Math.max(1, rect.height)) * 1080);
+            const hitShape = slide.shapes?.slice().reverse().find((sh) =>
+              sx >= sh.geometry.x && sx <= sh.geometry.x + sh.geometry.width &&
+              sy >= sh.geometry.y && sy <= sh.geometry.y + sh.geometry.height);
+            setCanvasHint(hitShape ? `${hitShape.shape} (${sx}, ${sy})` : `${sx}, ${sy}`);
+            if (!hitShape && sy < 280) {
+              document.querySelector<HTMLInputElement>('.inspector input')?.focus();
+            }
+          }}
+        />
+        {canvasHint && <span className="canvas-coords" role="status">{canvasHint}</span>}
       </section>
       <aside className="inspector-panel">
         {historyError && <p className="problem" role="alert">{historyError}</p>}
@@ -156,8 +235,11 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
             return submit(commands);
           }} />
+        <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />
         <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty || translationDirty || shapeDirty} onDirty={setTemplateDirty}
           save={(template, items) => submit([{ operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items }])} />
+        <PreflightPanel deck={deck} slide={slide} previewLocale={previewLocale} disabled={busy || hasDraft}
+          selectSlide={(id) => { setSelected(id); setFrameTime(undefined); }} submit={submit} />
         <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
           save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
         <TranslationPanel key={`translation:${slideId}:${deck.revision}`} deckId={deck.id} slide={slide}
@@ -168,5 +250,6 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
           editing={shapeDirty} onDirty={setShapeDirty} submit={submit} />
       </aside>
     </main>
+    <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
   </>;
 }

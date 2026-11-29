@@ -137,7 +137,12 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     if (request.headers['content-type'] !== 'application/octet-stream') return json(response, 400, { error: 'Use a binary presentation file.' });
     const bytes = await readBody(request, maxArchiveBytes);
     if (importKind === 'native') return json(response, 200, { deck: await studio.importNative(bytes), report: null });
-    return json(response, 200, importKind === 'pptx' ? await studio.importPptx(bytes) : await studio.importRaw(bytes));
+    if (importKind === 'pptx') return json(response, 200, await studio.importPptx(bytes));
+    const modeParam = new URLSearchParams(request.url?.split('?')[1]).get('mode');
+    if (modeParam !== null && modeParam !== 'preserve-design' && modeParam !== 'smart-redesign' && modeParam !== 'visual-reference') {
+      throw new StudioError('invalid', 'Unsupported RAW import workflow mode.');
+    }
+    return json(response, 200, await studio.importRaw(bytes, { mode: modeParam ?? 'preserve-design' }));
   }
   const [, sessionId, sessionCommand] = sessionPath.exec(path) ?? [];
   if (method === 'POST' && (path === '/api/presentation-sessions' || sessionId)) {

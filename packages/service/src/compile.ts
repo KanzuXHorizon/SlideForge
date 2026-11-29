@@ -62,17 +62,23 @@ function headerChrome(
   }
 }
 
-function linkedStatMarks(slide: Slide, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+function linkedStatMarks(
+  slide: Slide,
+  locale: LocaleTag,
+  theme: SlideThemeSpec,
+  occupiedTextMaxX: number,
+  bodyBottomY: number,
+): Mark[] {
   const stats = slide.linkedStats?.slice(0, 3) ?? [];
   if (!stats.length) return [];
   const marks: Mark[] = [];
-  const pillW = 200;
+  const pillW = 240;
   const gap = 14;
   const totalW = stats.length * pillW + (stats.length - 1) * gap;
   const startX = 1840 - totalW;
+  const py = startX > occupiedTextMaxX + 24 ? 102 : Math.max(102, Math.min(248, bodyBottomY + 14));
   stats.forEach((stat, idx) => {
     const px = startX + idx * (pillW + gap);
-    const py = 44;
     let raw = 0;
     if (stat.mode === 'sum') {
       raw = slide.rows.reduce((s, r) => s + r.value, 0);
@@ -82,23 +88,24 @@ function linkedStatMarks(slide: Slide, locale: LocaleTag, theme: SlideThemeSpec)
       raw = slide.rows[stat.rowIndex]?.value ?? 0;
     }
     const formatted = formatValue(locale, Number.isInteger(raw) ? raw : Math.round(raw * 10) / 10);
+    const pillFill = theme.surface;
     marks.push({
       kind: 'rect',
       x: px,
       y: py,
       width: pillW,
-      height: 44,
+      height: 46,
       radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10,
-      fill: theme.surface,
+      fill: pillFill,
       stroke: theme.border,
       strokeWidth: 1,
       targetId: 'linked-stat:' + stat.id,
     });
     marks.push({
       kind: 'text',
-      ...positionText(`${stat.label}: ${formatted}`, px + 14, py + 29, 18, 600),
+      ...positionText(`${stat.label}: ${formatted}`, px + 14, py + 31, 20, 600),
       fill: theme.accent,
-      backgroundFill: theme.surface,
+      backgroundFill: pillFill,
       textRole: 'chart',
       targetId: 'linked-stat:' + stat.id,
     });
@@ -180,7 +187,10 @@ export function compileSlide(
     marks.push(...headerChrome(coverHeader, cover, headerX, headerWidth, theme));
   }
   if (!cover) {
-    marks.push(...linkedStatMarks(slide, locale, theme));
+    const occupiedMaxX = Math.max(0, ...[...title, ...body].map((m) => m.bounds.x + m.bounds.width));
+    const lastText = body.at(-1) ?? title.at(-1);
+    const bodyBottomY = lastText ? lastText.bounds.y + lastText.bounds.height : 160;
+    marks.push(...linkedStatMarks(slide, locale, theme, occupiedMaxX, bodyBottomY));
   }
   for (const line of title) {
     marks.push({

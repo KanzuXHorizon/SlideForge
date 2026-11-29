@@ -4,6 +4,18 @@ import type { Slide, SmartItem, TemplateChoice, TemplateListing } from '@slidefo
 import { listTemplates } from './client';
 import { useLocale } from './locale';
 
+type CategoryKey = 'all' | 'chart' | 'diagram' | 'kpi' | 'editorial' | 'planning' | 'academic';
+
+function classifyTemplate(tpl: TemplateListing): Exclude<CategoryKey, 'all'> {
+  const id = tpl.id;
+  if (/chart|line|area|bar|pie|slice|radial|xygraph|heatmap|radar|boxplot|histogram|world_map|wordCloud|compare|visual_percentage/iu.test(id)) return 'chart';
+  if (/diagram|venn|swot|pyramid|funnel|target|chevron|circular|hub_and_spoke|flow|timeline|cycle|connection|orgchart|journey|sequence|gears|puzzle|architecture|process|step_boxes/iu.test(id)) return 'diagram';
+  if (/big-numbers|action-number|table|dashboard|thermometer|countdown|timer|roi_calculator/iu.test(id)) return 'kpi';
+  if (/gantt|calendar|kanban|task/iu.test(id)) return 'planning';
+  if (/math|code|research|citation|bilingual|academic-poster/iu.test(id)) return 'academic';
+  return 'editorial';
+}
+
 export function TemplatePanel({ slide, disabled, onDirty, save }: {
   slide: Slide;
   disabled: boolean;
@@ -15,6 +27,8 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   const [config, setConfig] = useState<TemplateChoice>(initial);
   const [items, setItems] = useState(slide.items ?? []);
   const [options, setOptions] = useState<TemplateListing[]>();
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<CategoryKey>('all');
   const [loadError, setLoadError] = useState(false);
   const [open, setOpen] = useState(false);
   const current = options?.find(({ id }) => id === config.id);
@@ -42,31 +56,73 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
     setItems((previous) => previous.map((item) => item.id === id ? { ...item, [property]: value } : item));
   }
 
+  function selectTemplate(id: TemplateListing['id']) {
+    setConfig(id === 'list' || id === 'textlist' ? { id, columns: 1, marker: 'bullet' } : { id });
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (current && dirty && !overLimit && !disabled) await save(config, items);
   }
 
+  const query = search.trim().toLowerCase();
+  const filteredOptions = (options ?? []).filter((opt) => {
+    if (category !== 'all' && classifyTemplate(opt) !== category) return false;
+    if (!query) return true;
+    return opt.label.toLowerCase().includes(query) || opt.id.toLowerCase().includes(query) || (opt.capability ?? '').toLowerCase().includes(query);
+  });
+  const selectOptions = filteredOptions.some((o) => o.id === config.id) || !current
+    ? filteredOptions
+    : [current, ...filteredOptions];
+
   return <details className="motion-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>{t("Template and content groups")}</summary>
+    <summary>{t('Template and content groups')}</summary>
     {loadError && <p role="alert">Could not load the template catalog.</p>}
-    {!options && open && !loadError && <p>{t("Loading templates…")}</p>}
+    {!options && open && !loadError && <p>{t('Loading templates…')}</p>}
     {options && <form onSubmit={submit}>
       <fieldset disabled={disabled} className="motion-fields">
-        <label>{t("Slide template")}<select value={config.id} onChange={(event) => {
+        <label>{t('Search templates')}
+          <input type="search" value={search} placeholder={t('Search templates')} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <div className="template-categories" role="group" aria-label={t('Search templates')}>
+          {([
+            { id: 'all', label: 'All categories' },
+            { id: 'chart', label: 'Charts' },
+            { id: 'diagram', label: 'Diagrams' },
+            { id: 'kpi', label: 'KPI & Data' },
+            { id: 'editorial', label: 'Editorial' },
+            { id: 'planning', label: 'Planning' },
+            { id: 'academic', label: 'Academic' },
+          ] as const).map((cat) => (
+            <button key={cat.id} type="button" className="cat-chip" aria-pressed={category === cat.id}
+              onClick={() => setCategory(cat.id)}>
+              {t(cat.label)}
+            </button>
+          ))}
+        </div>
+        <label>{t('Slide template')}<select value={config.id} onChange={(event) => {
           const next = options.find(({ id }) => id === event.target.value);
-          if (next) setConfig(next.id === 'list' || next.id === 'textlist' ? { id: next.id, columns: 1, marker: 'bullet' } : { id: next.id });
+          if (next) selectTemplate(next.id);
         }}>
-          {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          {selectOptions.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select></label>
+        <div className="template-gallery">
+          {filteredOptions.slice(0, 12).map((opt) => (
+            <button key={opt.id} type="button" className={`tpl-card${config.id === opt.id ? ' active' : ''}`}
+              aria-pressed={config.id === opt.id} onClick={() => selectTemplate(opt.id)}>
+              <strong>{opt.label}</strong>
+              <small>{opt.capability ?? opt.id}</small>
+            </button>
+          ))}
+        </div>
         {(config.id === 'list' || config.id === 'textlist') && <>
-          <label>{t("Columns")}<input type="number" required min={1} max={3} value={config.columns}
+          <label>{t('Columns')}<input type="number" required min={1} max={3} value={config.columns}
             onChange={(event) => setConfig({ ...config, columns: Number(event.target.value) })} /></label>
-          <label>{t("List marker")}<select value={config.marker} onChange={(event) => {
+          <label>{t('List marker')}<select value={config.marker} onChange={(event) => {
             const value = event.target.value;
             if (value === 'bullet' || value === 'number' || value === 'check') setConfig({ ...config, marker: value });
           }}>
-            <option value="bullet">{t("Bullet")}</option><option value="number">{t("Number")}</option><option value="check">{t("Check")}</option>
+            <option value="bullet">{t('Bullet')}</option><option value="number">{t('Number')}</option><option value="check">{t('Check')}</option>
           </select></label>
         </>}
         {overLimit && <p className="problem">This template supports up to {current?.maxItems} groups. Remove groups or choose a different template.</p>}
@@ -81,12 +137,12 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
             if (icon === 'circle' || icon === 'check' || icon === 'diamond') {
               setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, icon } : entry));
             }
-          }}><option value="circle">Circle</option><option value="check">{t("Check")}</option><option value="diamond">Diamond</option></select></label>}
+          }}><option value="circle">Circle</option><option value="check">{t('Check')}</option><option value="diamond">Diamond</option></select></label>}
           <button type="button" className="secondary" onClick={() => setItems((previous) => previous.filter(({ id }) => id !== item.id))}>Remove group {index + 1}</button>
         </fieldset>)}
         {current && current.maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= current.maxItems}
-          onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>{t("Add group")}</button>}
-        <button className="secondary" disabled={!dirty || !current || overLimit}>{t("Apply template")}</button>
+          onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>{t('Add group')}</button>}
+        <button className="secondary" disabled={!dirty || !current || overLimit}>{t('Apply template')}</button>
       </fieldset>
     </form>}
   </details>;
