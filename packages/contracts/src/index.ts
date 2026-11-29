@@ -25,7 +25,14 @@ export const deckSchema = z.strictObject({
   revision: z.number().int().positive(),
   title: deckTitle,
   slides: z.array(slideSchema).min(1).max(200),
+}).refine(({ slides }) => new Set(slides.map(({ id }) => id)).size === slides.length, 'Slide identities must be unique.');
+
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+export const nativeManifestSchema = z.strictObject({
+  format: z.literal('slideforge'), version: z.literal(1), deckSha256: sha256, provenanceSha256: sha256,
 });
+export const nativeProvenanceSchema = z.strictObject({ version: z.literal(1), generator: z.literal('SlideForge') });
+export type NativeManifest = z.infer<typeof nativeManifestSchema>;
 
 const slideCommand = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('updateText'), slideId: entityId, title: slideTitle, body: slideBody }),

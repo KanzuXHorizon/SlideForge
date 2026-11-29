@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { commandSchema, StudioError } from '@slideforge/contracts';
 import type { Command, Deck, HistoryState, SlideCommand } from '@slideforge/contracts';
+import { encodeNativeDeck } from '@slideforge/exporter';
+import { readNativeDeck } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { renderSvg } from '@slideforge/renderer';
@@ -9,6 +11,7 @@ import { compileSlide } from './compile.js';
 
 export { StudioError };
 export { writeDatabaseSnapshot } from '@slideforge/storage';
+export { maxArchiveBytes } from '@slideforge/importer';
 
 export class Studio {
   private readonly store: DeckStore;
@@ -98,6 +101,22 @@ export class Studio {
 
   list() {
     return this.store.list();
+  }
+
+  encodeNative(id: string) {
+    return encodeNativeDeck(this.get(id));
+  }
+
+  async importNative(bytes: Buffer) {
+    const deck = await readNativeDeck(bytes);
+    const fingerprint = 'native-' + createHash('sha256').update(bytes).digest('hex');
+    return this.store.transaction(() => {
+      const existing = this.store.receipt(fingerprint);
+      if (existing?.fingerprint === fingerprint) return existing.deck;
+      if (this.store.get(deck.id) || existing) throw new StudioError('conflict', 'A deck with this identity already exists.');
+      this.store.append(deck, fingerprint, fingerprint, { cursor: deck.revision, parent: null, redo: null });
+      return deck;
+    });
   }
 
   slideSvg(deckId: string, slideId: string) {

@@ -9,6 +9,8 @@
     }
   },
   "dependencies": {
+    "@slideforge/importer": "workspace:*",
+    "@slideforge/exporter": "workspace:*",
     "@slideforge/contracts": "workspace:*",
     "@slideforge/model": "workspace:*",
     "@slideforge/layout": "workspace:*",

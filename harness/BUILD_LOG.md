@@ -13,3 +13,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - The clean Windows checkout at `5b76413` passed `pnpm install --frozen-lockfile`, lint, typecheck, architecture, integration and Chromium. The checkout was clean after verification.
 - `pnpm test` exited 0 with four tests, including legacy migration, history after reopen, foreign database isolation and CLI WAL backup/recovery. `pnpm test:e2e` exited 0 with editor Undo and Redo across reload. See `harness/reviews/storage-recovery.md`.
 - Next implement secure ZIP intake, native format and semantic RAW adapters. G1 is open. Linux and full product gates are still pending.
+## Native archive and ZIP intake checkpoint
+
+- `pnpm build`, `pnpm test:import` (five tests), `pnpm lint`, `pnpm test:architecture` and `pnpm audit --prod` exited 0. The native CLI roundtrip and all three originals passed the checks described in `harness/reviews/native-archive.md`.
+- Next map ordered semantic content and source assets from RAW, with private thumbnail comparisons and native roundtrip. G1 stays open.

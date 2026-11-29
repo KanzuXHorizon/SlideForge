@@ -15,7 +15,7 @@
     "G9": "pending"
   },
   "lastVerifiedCommit": "5b76413",
-  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md"],
+  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md"],
   "blockers": [],
-  "nextAction": "Implement and exercise safe ZIP validation, native format roundtrip and the local RAW semantic adapter. Re-run G0 and G1 tests."
+  "nextAction": "Implement the local RAW semantic adapter, safe assets and thumbnail evidence. Re-run G0 and G1 tests."
 }

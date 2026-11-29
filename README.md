@@ -10,6 +10,8 @@ Run `pnpm doctor`, `pnpm lint`, `pnpm typecheck`, `pnpm test:architecture` and `
 
 Undo and redo use persisted slide revisions. After building, `pnpm local-data backup <database> <new-file>` creates a validated local snapshot. Use `pnpm local-data restore <snapshot> <new-file>` to recover to a new file, then open it with `SLIDEFORGE_DB`. The destination filesystem needs to support hard links.
 
+Use `pnpm local-data export-native <database> <deck-id> <new-file.slideforge>` to export the supported editable deck data. Use `pnpm local-data import-native <database> <file.slideforge>` to import it. The deck ID appears in the editor URL. The native package contains a deck snapshot. For revision history, use the SQLite backup command.
+
 ## First run (Vietnamese)
 1. Extract this ZIP into a NEW project folder (e.g. `D:\Projects\SlideForge`). Keep the folder structure. Install/update Codex using its official instructions; confirm it supports Goals. Install a supported Node.js LTS (Node 22 or newer if verified compatible); run `node scripts/preflight.mjs` and `node scripts/audit-kit.mjs` from root. Preflight checks kit contents and original ZIP hashes; it is NOT a product test.
 2. Open this directory in Codex, initialize git only after reading `.gitignore`, keep all `fixtures/private` data local. Do not upload the ZIP/repo containing private originals. `GOAL.md` is the canonical Goal; the separately delivered GOAL prompt file has identical text. Paste its one-line `/goal ...` command in a Goal-capable Codex surface (or paste the objective without `/goal` in an existing Goal field). Do not run `/goal` in PowerShell.
