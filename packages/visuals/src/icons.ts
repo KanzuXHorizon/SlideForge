@@ -12,6 +12,39 @@ const iconTags = JSON.parse(
   readFileSync(new URL(import.meta.resolve('lucide-static/tags.json')), 'utf8'),
 ) as Record<string, string[]>;
 
+const EN_SYNONYMS: Record<string, string[]> = {
+  homework: ['book-open', 'graduation-cap', 'pen-line'],
+  study: ['book-open', 'graduation-cap', 'brain'],
+  message: ['message-square', 'mail', 'send'],
+  messages: ['message-square', 'messages-square', 'mail'],
+  english: ['languages', 'book-a', 'globe'],
+  language: ['languages', 'globe'],
+  review: ['clipboard-check', 'check-circle-2', 'list-checks'],
+  checklist: ['clipboard-check', 'list-checks', 'check-square'],
+  bag: ['backpack', 'briefcase', 'shopping-bag'],
+  backpack: ['backpack', 'briefcase'],
+  overload: ['layers', 'files', 'inbox'],
+  too_much: ['layers', 'files', 'alert-triangle'],
+  fast: ['gauge', 'zap', 'timer'],
+  speed: ['gauge', 'zap', 'fast-forward'],
+  nervous: ['alert-circle', 'activity', 'heart-pulse'],
+  feedback: ['message-circle', 'users', 'speech'],
+  teacher: ['graduation-cap', 'users', 'presentation'],
+  focus: ['target', 'crosshair', 'focus'],
+  clarity: ['lightbulb', 'sparkles', 'eye'],
+  idea: ['lightbulb', 'sparkles'],
+  presentation: ['presentation', 'monitor', 'mic'],
+  speak: ['mic', 'message-circle', 'volume-2'],
+  compare: ['scale', 'columns-2', 'git-compare'],
+  metric: ['bar-chart-3', 'trending-up', 'gauge'],
+  growth: ['trending-up', 'arrow-up-right', 'line-chart'],
+  security: ['shield', 'lock', 'key-round'],
+  data: ['database', 'bar-chart-3', 'table'],
+  process: ['workflow', 'git-branch', 'arrow-right'],
+  time: ['clock', 'calendar', 'hourglass'],
+  team: ['users', 'user-check', 'handshake'],
+};
+
 const VI_SYNONYMS: Record<string, string[]> = {
   'cơ sở dữ liệu': ['database', 'hard-drive', 'storage'],
   'dữ liệu': ['database', 'bar-chart-3', 'table'],
@@ -30,6 +63,11 @@ const VI_SYNONYMS: Record<string, string[]> = {
   'cột mốc': ['flag', 'milestone'],
   'hàng đợi': ['layers', 'list-ordered'],
   'dịch vụ': ['cog', 'box', 'plug'],
+  'học tập': ['book-open', 'graduation-cap'],
+  'tập trung': ['target', 'crosshair'],
+  'ý tưởng': ['lightbulb', 'sparkles'],
+  'trình bày': ['presentation', 'mic'],
+  'so sánh': ['scale', 'columns-2'],
 };
 
 const ROLE_ICON_MAP: Record<string, string> = {
@@ -76,6 +114,8 @@ export type IconRenderOptions = {
   allowOverlapGroup?: string;
 };
 
+export const iconCount = Object.keys(iconNodes).length;
+
 export function resolveRoleIcon(role?: string): string {
   if (!role) return 'box';
   return ROLE_ICON_MAP[role] ?? 'box';
@@ -97,6 +137,12 @@ export function searchIcons(query: string, locale: LocaleTag = 'en-US', limit = 
     return Object.keys(iconNodes).slice(0, limit).map((id) => getIconMeta(id)!);
   }
   const boosted = new Set<string>();
+  for (const [phrase, targets] of Object.entries(EN_SYNONYMS)) {
+    const key = phrase.replaceAll('_', ' ');
+    if (key.includes(normalized) || normalized.includes(key)) {
+      for (const id of targets) boosted.add(id);
+    }
+  }
   if (locale === 'vi-VN' || !/^[\u0020-\u007e]+$/u.test(normalized)) {
     for (const [phrase, targets] of Object.entries(VI_SYNONYMS)) {
       if (phrase.includes(normalized) || normalized.includes(phrase)) {

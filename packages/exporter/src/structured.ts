@@ -16,6 +16,9 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
   const transitions = views.some(({ slide }) => slide.transition?.type !== undefined && slide.transition.type !== 'cut');
   if (format === 'pptx') {
     diagnostics.push('PPTX_VIEWER_UNVERIFIED', 'PPTX_FONTS_NOT_EMBEDDED', 'PPTX_NATIVE_CHART_STYLE_MAY_DIFFER');
+    if (views.some(({ scene }) => scene.marks.some((m) => m.kind === 'path' || m.allowOverlapGroup === 'icon'))) {
+      diagnostics.push('PPTX_ICONS_EMBEDDED_SVG');
+    }
     if (views.some(({ slide }) => waterfallUsesShapes(slide))) diagnostics.push('PPTX_WATERFALL_EDITABLE_SHAPES');
     if (animated) diagnostics.push('PPTX_TRACKS_STATIC');
     if (transitions) diagnostics.push('PPTX_TRANSITION_SPEED_APPROXIMATED');

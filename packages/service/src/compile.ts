@@ -1,10 +1,17 @@
-import type { LocaleTag, Slide } from '@slideforge/contracts';
+import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
 import { formatValue } from '@slideforge/i18n';
 import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
 import { compileVisualTemplate } from '@slideforge/visuals';
 import { compileGroups } from './groups.js';
+
+export type CompileContext = {
+  index?: number;
+  total?: number;
+  brand?: NonNullable<Deck['theme']>['brand'];
+  master?: NonNullable<Deck['theme']>['master'];
+};
 
 const groupOrLegacyChartTemplates = new Set([
   'standard', 'list', 'textlist', 'agenda', 'cards', 'textBoxGrid',
@@ -18,6 +25,7 @@ function headerChrome(
   headerWidth: number,
   theme: SlideThemeSpec,
   titleTop?: number,
+  isStatement = false,
 ): Mark[] {
   if (cover && coverHeader) {
     const accent = theme.coverAccent;
@@ -80,7 +88,7 @@ function headerChrome(
       ];
     case 'swiss-index':
       return [
-        { kind: 'rect', x: 52, y: 108, width: 8, height: 52, radius: 0, fill: theme.accent },
+        ...(isStatement ? [] : [{ kind: 'rect' as const, x: 52, y: 108, width: 8, height: 52, radius: 0, fill: theme.accent }]),
         { kind: 'rect', x: headerX, y: 76, width: headerWidth, height: 2, radius: 0, fill: theme.ink },
         { kind: 'rect', x: headerX, y: 76, width: 24, height: 10, radius: 0, fill: theme.accent },
       ];
@@ -216,38 +224,131 @@ export function compileSlide(
   slide: Slide,
   plan?: ReturnType<typeof planSlide>,
   locale: LocaleTag = 'en-US',
-  deckTheme?: { id?: string; accent?: string; background?: string },
+  deckTheme?: { id?: string; accent?: string; background?: string; brand?: NonNullable<Deck['theme']>['brand']; master?: NonNullable<Deck['theme']>['master'] },
+  context: CompileContext = {},
 ): Scene {
   const theme = resolveSlideTheme(deckTheme);
   const resolvedPlan = plan ?? planSlide(slide, theme.displayFont);
-  const { title, body, chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = resolvedPlan;
-  const cover = tone === 'navy';
-  const coverHeader = 'coverArtwork' in resolvedPlan || (title[0]?.y ?? 0) > 250;
+  const { title, body, subtitle = [], chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = resolvedPlan;
+  const templateId = slide.template?.id ?? 'standard';
+  const fullBleedPhoto = templateId === 'image' && slide.layout === 'photo-full-bleed';
+  const cover = tone === 'navy' && !(templateId === 'headline2' && (slide.layout === 'light' || slide.layout === 'manifesto'));
+  const coverHeader = 'coverArtwork' in resolvedPlan || ((title[0]?.y ?? 0) > 250 && templateId !== 'headline2' && !fullBleedPhoto);
   const background = cover ? theme.coverBg : theme.background;
+  const brand = context.brand ?? deckTheme?.brand;
+  const master = context.master ?? deckTheme?.master;
+  const slideKind = (templateId === 'title' || templateId === 'cover')
+    ? 'cover'
+    : templateId === 'section'
+      ? 'divider'
+      : (templateId === 'headline2' || templateId === 'user_testimonial')
+        ? 'statement'
+        : (fullBleedPhoto || slide.layout === 'photo-split-left' || slide.layout === 'photo-split-right')
+          ? 'photo'
+          : 'content';
+  const suppressed = Boolean(slideKind !== 'content' && master?.suppressOn?.includes(slideKind));
+  const override = slide.visualData?.masterOverride;
+  const headerStyle = override?.headerStyle ?? (
+    override?.hideHeader || suppressed || master?.header?.show === false || slide.layout === 'manifesto' || fullBleedPhoto
+      ? 'none'
+      : (master?.header?.style ?? 'theme')
+  );
+  const hideFooter = Boolean(override?.hideFooter || suppressed);
+  const hideLogo = Boolean(override?.hideLogo || suppressed || brand?.logoPlacement === 'none');
   const marks: Mark[] = [];
-  for (const { id, geometry, fill, shape } of slide.shapes ?? []) {
+
+  if (fullBleedPhoto) {
+    const bgAsset = slide.visualData?.mediaMeta?.assetSha256 ?? slide.reference?.images?.[0];
+    if (bgAsset) {
+      marks.push({ kind: 'image', x: 0, y: 0, width: 1920, height: 1080, fit: 'cover', assetSha256: bgAsset, targetId: 'artwork' });
+    } else {
+      marks.push({ kind: 'rect', x: 0, y: 0, width: 1920, height: 1080, fill: '#0B1220', targetId: 'artwork' });
+    }
+    const overlayMode = slide.visualData?.mediaMeta?.overlay ?? 'gradient-left';
+    if (overlayMode !== 'none') {
+      marks.push({
+        kind: 'rect', x: 0, y: 0, width: 1920, height: 1080, fill: '#0B1220',
+        gradient: overlayMode === 'gradient-bottom'
+          ? { from: '#0B1220', to: '#0B1220', direction: 'vertical', fromOpacity: 0.18, toOpacity: 0.84 }
+          : overlayMode === 'dark-scrim'
+            ? { from: '#0B1220', to: '#0B1220', direction: 'horizontal', fromOpacity: 0.62, toOpacity: 0.62 }
+            : { from: '#0B1220', to: '#0B1220', direction: 'horizontal', fromOpacity: 0.82, toOpacity: 0.22 },
+        targetId: 'artwork',
+      });
+    }
+  }
+
+  for (const { id, geometry, fill, shape, text, assetSha256, crop } of slide.shapes ?? []) {
     const targetId = 'shape:' + id;
-    marks.push(shape === 'ellipse'
-      ? { kind: 'ellipse', ...geometry, fill, targetId }
-      : { kind: 'rect', ...geometry, radius: shape === 'rounded' ? 18 : 0, fill, targetId });
+    if (shape === 'image' && assetSha256) {
+      marks.push({
+        kind: 'image',
+        ...geometry,
+        assetSha256,
+        ...(crop ? {
+          crop: {
+            x: geometry.x + crop.x * geometry.width,
+            y: geometry.y + crop.y * geometry.height,
+            width: crop.width * geometry.width,
+            height: crop.height * geometry.height,
+          },
+        } : {}),
+        targetId,
+      });
+    } else if (shape === 'text' && text?.trim()) {
+      const fontSize = Math.min(72, Math.max(22, Math.round(geometry.height * 0.58)));
+      marks.push({
+        kind: 'text',
+        ...positionText(text.trim(), geometry.x, geometry.y + fontSize, fontSize, 700),
+        fill,
+        backgroundFill: background,
+        textRole: 'chart',
+        targetId,
+      });
+    } else {
+      marks.push(shape === 'ellipse'
+        ? { kind: 'ellipse', ...geometry, fill, targetId }
+        : { kind: 'rect', ...geometry, radius: shape === 'rounded' ? 18 : 0, fill, targetId });
+    }
+  }
+  if (!suppressed && master?.header?.showProgress && context.total && context.total > 1) {
+    const pct = Math.max(0.05, Math.min(1, ((context.index ?? 0) + 1) / context.total));
+    marks.push({ kind: 'rect', x: 0, y: 0, width: Math.round(1920 * pct), height: 4, radius: 0, fill: theme.accent, targetId: 'master-progress' });
   }
   if (title.length || body.length || slide.rows.length) {
-    marks.push(...headerChrome(coverHeader, cover, headerX, headerWidth, theme,
-      'coverTop' in resolvedPlan ? resolvedPlan.coverTop : undefined));
+    if (headerStyle === 'minimal') {
+      marks.push({ kind: 'rect', x: headerX, y: 74, width: 72, height: 3, radius: 0, fill: cover ? theme.coverAccent : theme.accent, targetId: 'master-header' });
+    } else if (headerStyle === 'theme') {
+      marks.push(...headerChrome(coverHeader, cover, headerX, headerWidth, theme,
+        'coverTop' in resolvedPlan ? resolvedPlan.coverTop : undefined, templateId === 'headline2'));
+    }
   }
-  if (!cover) {
+  if (!suppressed && master?.header?.label?.trim() && !cover && !fullBleedPhoto && slide.layout !== 'manifesto' && headerStyle !== 'none') {
+    marks.push({
+      kind: 'text',
+      ...positionText(master.header.label.trim(), headerX, 104, 20, 600),
+      fill: theme.muted,
+      backgroundFill: background,
+      textRole: 'reference',
+      targetId: 'master-header',
+    });
+  }
+  if (!cover && !fullBleedPhoto) {
     const occupiedMaxX = Math.max(0, ...[...title, ...body].map((m) => m.bounds.x + m.bounds.width));
     const lastText = body.at(-1) ?? title.at(-1);
     const bodyBottomY = lastText ? lastText.bounds.y + lastText.bounds.height : 160;
     marks.push(...linkedStatMarks(slide, locale, theme, occupiedMaxX, bodyBottomY));
   }
+  const textInk = fullBleedPhoto ? '#FFFFFF' : (cover ? theme.coverInk : theme.ink);
+  const textMuted = fullBleedPhoto ? '#E2E8F0' : (cover ? theme.coverMuted : theme.muted);
+  const textBg = fullBleedPhoto ? '#0B1220' : background;
   for (const line of title) {
     marks.push({
       ...line,
       kind: 'text',
-      fill: cover ? theme.coverInk : theme.ink,
-      backgroundFill: background,
-      textRole: coverHeader ? 'cover' : 'heading',
+      fill: textInk,
+      backgroundFill: textBg,
+      textRole: coverHeader || fullBleedPhoto ? 'cover' : 'heading',
       targetId: 'title',
     });
   }
@@ -255,14 +356,23 @@ export function compileSlide(
     marks.push({
       ...line,
       kind: 'text',
-      fill: cover ? theme.coverMuted : theme.muted,
-      backgroundFill: background,
+      fill: textMuted,
+      backgroundFill: textBg,
       textRole: 'body',
       targetId: 'body',
     });
   }
+  for (const line of subtitle) {
+    marks.push({
+      ...line,
+      kind: 'text',
+      fill: fullBleedPhoto ? '#93C5FD' : (cover ? theme.coverAccent : theme.accent),
+      backgroundFill: textBg,
+      textRole: 'chart',
+      targetId: 'title',
+    });
+  }
 
-  const templateId = slide.template?.id ?? 'standard';
   if ('coverDetails' in resolvedPlan && resolvedPlan.coverDetails && resolvedPlan.coverArtwork) {
     for (const item of resolvedPlan.coverDetails) {
       marks.push(...item.title.map((line): Mark => ({ ...line, kind: 'text', fill: theme.coverInk,
@@ -279,14 +389,17 @@ export function compileSlide(
       }
     }
     marks.push(...resolvedPlan.coverArtwork.map((image): Mark => ({ ...image, kind: 'image', targetId: 'artwork' })));
+  } else if (fullBleedPhoto) {
+    // Full-bleed image and overlay scrim already emitted above.
   } else if (groupOrLegacyChartTemplates.has(templateId)) {
-    marks.push(...compileGroups(groups, theme));
+    marks.push(...compileGroups(groups, theme, slide.layout));
     marks.push(...chart(slide, chartTop, locale, theme));
   } else {
     marks.push(...compileVisualTemplate(slide, contentSlot, locale, theme));
   }
 
-  const images = 'coverArtwork' in resolvedPlan ? [] : slide.reference?.images?.slice(0, 4) ?? [];
+  const mediaHandlesImages = new Set(['image', 'textgrid_photos', 'collage']).has(templateId);
+  const images = ('coverArtwork' in resolvedPlan || mediaHandlesImages) ? [] : slide.reference?.images?.slice(0, 4) ?? [];
   const artworkTop = slide.rows.length && groupOrLegacyChartTemplates.has(templateId)
     ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)
     : Math.max(320, chartTop);
@@ -296,6 +409,63 @@ export function compileSlide(
     images.forEach((assetSha256, index) => marks.push({
       kind: 'image', targetId: 'artwork', assetSha256, x: 80 + index * (width + 24), y: artworkTop, width, height: artworkHeight,
     }));
+  }
+
+  const darkSurface = cover || theme.isDark || fullBleedPhoto;
+  const logoSha = darkSurface ? (brand?.darkLogoSha256 ?? brand?.primaryLogoSha256) : brand?.primaryLogoSha256;
+  const logoPlacement = brand?.logoPlacement ?? 'top-right';
+  const logoH = brand?.logoMaxHeight ?? 44;
+  const logoW = Math.round(logoH * 3);
+  if (logoSha && !hideLogo && logoPlacement !== 'none') {
+    const lx = logoPlacement === 'bottom-left' ? 80 : 1840 - logoW;
+    const ly = logoPlacement === 'top-right' ? 88 : 996 - logoH;
+    marks.push({ kind: 'image', assetSha256: logoSha, x: lx, y: ly, width: logoW, height: logoH, fit: 'contain', targetId: 'brand-logo' });
+  }
+
+  if (!hideFooter) {
+    const explicitFooter = slide.visualData?.footer?.trim();
+    const leftText = explicitFooter || master?.footer?.left?.trim() || '';
+    const centerText = master?.footer?.center?.trim() || '';
+    const slideNum = master?.footer?.showSlideNumber && context.index !== undefined
+      ? (master.footer.showTotalSlides && context.total ? `${context.index + 1} / ${context.total}` : `${context.index + 1}`)
+      : '';
+    const rightText = [master?.footer?.right?.trim(), slideNum].filter(Boolean).join(' · ');
+    const footerSize = explicitFooter && !centerText && !rightText ? 28 : 22;
+    const footerBg = fullBleedPhoto ? '#0B1220' : background;
+    const footerInk = fullBleedPhoto ? '#E2E8F0' : (cover ? theme.coverMuted : theme.muted);
+    const leftOffset = logoSha && !hideLogo && logoPlacement === 'bottom-left' ? logoW + 24 : 0;
+    const rightOffset = logoSha && !hideLogo && logoPlacement === 'bottom-right' ? logoW + 24 : 0;
+    if (leftText) {
+      marks.push({
+        kind: 'text',
+        ...positionText(leftText, Math.max(96, headerX) + leftOffset, 986, footerSize, 600),
+        fill: footerInk,
+        backgroundFill: footerBg,
+        textRole: 'reference',
+        targetId: 'footer',
+      });
+    }
+    if (centerText) {
+      marks.push({
+        kind: 'text',
+        ...positionText(centerText, 960, 986, footerSize, 400, 'middle' as 'start' | 'end'),
+        fill: footerInk,
+        backgroundFill: footerBg,
+        textRole: 'reference',
+        targetId: 'footer',
+      });
+    }
+    if (rightText) {
+      marks.push({
+        kind: 'text',
+        ...positionText(rightText, 1840 - rightOffset, 986, footerSize, 600, 'end'),
+        tabularNums: true,
+        fill: footerInk,
+        backgroundFill: footerBg,
+        textRole: 'reference',
+        targetId: 'footer',
+      });
+    }
   }
   return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background, marks };
 }

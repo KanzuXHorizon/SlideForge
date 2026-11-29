@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import JSZip from 'jszip';
 import { measureText } from '../../packages/design-tokens/dist/index.js';
 import { planSlide } from '../../packages/layout/dist/index.js';
 import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
 import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDesign } from '../../packages/quality/dist/index.js';
+import { Studio } from '../../packages/service/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
 import { getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from '../../packages/visuals/dist/index.js';
@@ -589,4 +591,329 @@ test('flowchart and architecture diagrams render semantic node roles, icons, and
   assert.deepEqual(inspectSceneQuality(archScene), []);
   assert.ok(archScene.marks.some((m) => m.kind === 'text' && m.text === 'RPC'), 'architecture edge label rendered');
   assert.ok(archScene.marks.some((m) => m.kind === 'path' && m.allowOverlapGroup === 'icon'), 'architecture node icons rendered');
+});
+
+test('visualData.footer renders inside safe margins with accessible contrast', () => {
+  const slide = {
+    title: 'Less Is More',
+    body: '',
+    template: { id: 'cards' },
+    rows: [],
+    items: [
+      { id: 'a', title: 'A', body: 'Option A' },
+      { id: 'b', title: 'B', body: 'Option B' },
+    ],
+    visualData: { footer: 'Nguyễn Thái Hảo | SE220990' },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US', { id: 'minimal-swiss', accent: '#141414', background: '#FAF7F0' });
+  const footerMark = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'footer');
+  assert.ok(footerMark && footerMark.kind === 'text');
+  assert.equal(footerMark.text, 'Nguyễn Thái Hảo | SE220990');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});
+
+test('Studio.searchIcons exposes Lucide icons across EN and VI concept queries', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const hw = studio.searchIcons('homework', 5, 'en-US');
+    assert.ok(hw.some((i) => i.id === 'book-open'));
+    const vi = studio.searchIcons('học tập', 5, 'vi-VN');
+    assert.ok(vi.some((i) => i.id === 'book-open'));
+    assert.ok(studio.iconCount() >= 2000);
+  } finally {
+    studio.close();
+  }
+});
+
+test('semantic icon-grid, stackDiagram before-after/compare-neutral, headline2 light, and icon-above flow render cleanly', () => {
+  const iconSlide = {
+    title: 'Too much. Too fast.',
+    body: '',
+    template: { id: 'textgrid_vertical_icons' },
+    rows: [],
+    items: [
+      { id: '1', icon: 'layers', title: 'Many facts', body: 'Too much detail at once.' },
+      { id: '2', icon: 'gauge', title: 'Too fast', body: 'Rushed past key points.' },
+      { id: '3', icon: 'users', title: 'Feedback', body: 'Slow down and look up.' },
+    ],
+    visualData: { subtitle: 'A good talk is about what people understand.' },
+  };
+  const iconScene = compileSlide(iconSlide, undefined, 'en-US', { id: 'minimal-swiss' });
+  assert.deepEqual(inspectSceneQuality(iconScene), []);
+  assert.ok(iconScene.marks.some((m) => m.kind === 'path' && m.allowOverlapGroup === 'icon'));
+  assert.ok(iconScene.marks.some((m) => m.kind === 'text' && m.text.includes('what people understand')));
+
+  const neutralAb = {
+    title: 'Less Is More',
+    body: '',
+    template: { id: 'stackDiagram' },
+    layout: 'compare-neutral',
+    rows: [],
+    items: [
+      { id: 'a', badge: 'A', title: 'Option A', body: 'When you study, choose one task and finish it before you start another one.' },
+      { id: 'b', badge: 'B', title: 'Option B', body: 'Finish one task before starting another.' },
+    ],
+    visualData: { subtitle: 'Which one is easier to read, A or B?' },
+  };
+  const abScene = compileSlide(neutralAb, undefined, 'en-US', { id: 'minimal-swiss' });
+  assert.deepEqual(inspectSceneQuality(abScene), []);
+  const abRects = abScene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.width > 600);
+  assert.equal(abRects.length, 2);
+  assert.equal(abRects[0].fill, abRects[1].fill, 'Neutral A/B panels must have equal unbiased fill');
+
+  const beforeAfter = {
+    title: 'Keep what matters',
+    body: '',
+    template: { id: 'stackDiagram' },
+    layout: 'before-after',
+    rows: [],
+    items: [
+      { id: 'b', badge: 'BEFORE', icon: 'file-text', title: 'Too many words', body: 'Long text walls distract listeners.' },
+      { id: 'a', badge: 'AFTER', icon: 'lightbulb', title: 'One clear idea', body: 'One visual leaves time to speak clearly.' },
+    ],
+  };
+  const baScene = compileSlide(beforeAfter, undefined, 'en-US', { id: 'minimal-swiss' });
+  assert.deepEqual(inspectSceneQuality(baScene), []);
+  assert.ok(baScene.marks.some((m) => m.kind === 'polygon' && m.points.length === 3), 'Directional arrow rendered');
+
+  const closing = {
+    title: 'Do less. Do it better.',
+    body: 'Keep what is important and do it well.',
+    template: { id: 'headline2' },
+    layout: 'light',
+    rows: [],
+    items: [
+      { id: 's1', title: 'Study', body: 'One task at a time.' },
+      { id: 's2', title: 'Present', body: 'One clear idea.' },
+    ],
+    visualData: { subtitle: 'TAKEAWAY' },
+  };
+  const closingScene = compileSlide(closing, undefined, 'en-US', { id: 'minimal-swiss' });
+  assert.deepEqual(inspectSceneQuality(closingScene), []);
+  assert.equal(closingScene.background, '#F5F5F4');
+
+  const flow = {
+    title: 'One task at a time',
+    body: '',
+    template: { id: 'flow_chart' },
+    rows: [],
+    visualData: {
+      diagram: {
+        nodes: [
+          { id: 'n1', label: 'Homework', sublabel: 'Focus now', icon: 'book-open', variant: 'icon-above', status: 'active' },
+          { id: 'n2', label: 'Messages', sublabel: 'Set aside', icon: 'message-square', variant: 'icon-above', status: 'planned' },
+        ],
+        edges: [{ from: 'n1', to: 'n2' }],
+      },
+    },
+  };
+  const flowScene = compileSlide(flow, undefined, 'en-US', { id: 'minimal-swiss' });
+  assert.deepEqual(inspectSceneQuality(flowScene), []);
+  assert.ok(flowScene.marks.some((m) => m.kind === 'path' && m.allowOverlapGroup === 'icon'));
+});
+
+test('PPTX export embeds crisp SVG icon clusters and triangle arrowheads instead of placeholder rects', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const deck = studio.execute({ operation: 'createDeck', title: 'Icon PPTX', requestId: 'c1' });
+    const slideId = deck.slides[0].id;
+    const updated = studio.execute({
+      operation: 'batch_commands',
+      deckId: deck.id,
+      expectedRevision: 1,
+      requestId: 'e1',
+      commands: [
+        { operation: 'switchTemplate', slideId, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId, layout: 'before-after' },
+        { operation: 'updateText', slideId, title: 'Keep what matters', body: '' },
+        {
+          operation: 'updateSmartItems',
+          slideId,
+          items: [
+            { id: '00000000-0000-4000-8000-000000000011', badge: 'BEFORE', icon: 'file-text', title: 'Too many words', body: 'Dense paragraphs.' },
+            { id: '00000000-0000-4000-8000-000000000012', badge: 'AFTER', icon: 'lightbulb', title: 'One clear idea', body: 'Clear focal point.' },
+          ],
+        },
+      ],
+    });
+    const out = await studio.exportDeck({ deckId: updated.id, expectedRevision: updated.revision, format: 'pptx' });
+    assert.ok(out.fidelity.diagnostics.includes('PPTX_ICONS_EMBEDDED_SVG'));
+    const zip = await JSZip.loadAsync(out.bytes);
+    const slideXml = await zip.file('ppt/slides/slide1.xml').async('string');
+    assert.match(slideXml, /prst="triangle"/);
+    const mediaFiles = Object.keys(zip.files).filter((f) => f.startsWith('ppt/media/'));
+    assert.ok(mediaFiles.some((f) => f.endsWith('.svg')), `Expected embedded SVG icon in ppt/media/, got: ${mediaFiles.join(', ')}`);
+  } finally {
+    studio.close();
+  }
+});
+
+test('Brand Kit, Slide Master, adaptive archetypes, Dumbbell/table visuals, rubric, and PPTX scrim/cover export cleanly', async () => {
+  const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const studio = new Studio(':memory:');
+  try {
+    const asset = studio.importLocalAsset(PNG_1X1);
+    const deck = studio.execute({ operation: 'createDeck', title: 'V2 System Check', requestId: 'c-v2' });
+    const s1 = deck.slides[0].id;
+    const s2 = '00000000-0000-4000-8000-000000000022';
+    const s3 = '00000000-0000-4000-8000-000000000023';
+    const s4 = '00000000-0000-4000-8000-000000000024';
+    const s5 = '00000000-0000-4000-8000-000000000025';
+    const s6 = '00000000-0000-4000-8000-000000000026';
+    const s7 = '00000000-0000-4000-8000-000000000027';
+
+    const updated = studio.execute({
+      operation: 'batch_commands',
+      deckId: deck.id,
+      expectedRevision: 1,
+      requestId: 'b-v2',
+      commands: [
+        {
+          operation: 'applyTheme',
+          theme: {
+            id: 'modern-technology',
+            name: 'V2 Corp',
+            accent: '#0F766E',
+            brand: { organization: 'Northstar', primaryLogoSha256: asset.sha256, logoPlacement: 'bottom-right', logoMaxHeight: 36 },
+            master: {
+              header: { label: 'SYSTEM BRIEF', style: 'minimal', showProgress: true },
+              footer: { left: 'Northstar Telemetry', center: 'Confidential', showSlideNumber: true, showTotalSlides: true },
+              suppressOn: ['cover', 'divider'],
+            },
+          },
+        },
+        { operation: 'switchTemplate', slideId: s1, template: { id: 'image' } },
+        { operation: 'setSlideLayout', slideId: s1, layout: 'photo-full-bleed' },
+        { operation: 'updateText', slideId: s1, title: 'Design Systems That Scale', body: 'Adaptive hierarchy across every screen.' },
+        { operation: 'updateVisualData', slideId: s1, visualData: { mediaMeta: { assetSha256: asset.sha256, fit: 'cover', overlay: 'gradient-left' } } },
+        { operation: 'updateNotes', slideId: s1, notes: 'Opening speaker notes stay private.' },
+
+        { operation: 'addSlide', slideId: s2, template: { id: 'textBoxGrid' } },
+        { operation: 'setSlideLayout', slideId: s2, layout: 'bento' },
+        { operation: 'updateText', slideId: s2, title: 'Bento feature layout', body: '' },
+        {
+          operation: 'updateSmartItems', slideId: s2, items: [
+            { id: '10000000-0000-4000-8000-000000000001', icon: 'zap', state: 'active', accentColor: '#0F766E', title: 'Fast edge reads', body: 'Sub-200ms local cache.' },
+            { id: '10000000-0000-4000-8000-000000000002', icon: 'shield', accentColor: '#0369A1', title: 'Zero trust', body: 'Signed tokens.' },
+            { id: '10000000-0000-4000-8000-000000000003', icon: 'layers', accentColor: '#D97706', title: 'Unified IR', body: 'Single scene authority.' },
+          ],
+        },
+
+        { operation: 'addSlide', slideId: s3, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId: s3, layout: 'priority-focus' },
+        { operation: 'updateText', slideId: s3, title: 'Focus one goal at a time', body: '' },
+        {
+          operation: 'updateSmartItems', slideId: s3, items: [
+            { id: '10000000-0000-4000-8000-000000000011', state: 'active', icon: 'target', title: 'Ship core slice', body: 'End-to-end verified path.' },
+            { id: '10000000-0000-4000-8000-000000000012', icon: 'bell-off', title: 'Defer extras', body: 'Revisit in Q2.' },
+            { id: '10000000-0000-4000-8000-000000000013', icon: 'inbox', title: 'Batch notifications', body: 'Twice daily.' },
+          ],
+        },
+
+        { operation: 'addSlide', slideId: s4, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId: s4, layout: 'visual-before-after' },
+        { operation: 'updateText', slideId: s4, title: 'From text wall to focal clarity', body: '' },
+        {
+          operation: 'updateSmartItems', slideId: s4, items: [
+            { id: '10000000-0000-4000-8000-000000000021', badge: 'BEFORE', title: 'Cluttered prose', body: 'Twelve dense lines compete.' },
+            { id: '10000000-0000-4000-8000-000000000022', badge: 'AFTER', icon: 'sparkles', title: 'Single focal point', body: 'Audience tracks immediately.' },
+          ],
+        },
+        { operation: 'updateVisualData', slideId: s4, visualData: { visualComparison: { beforeLines: 8, afterHeadline: 'One Idea', afterIcon: 'sparkles' } } },
+
+        { operation: 'addSlide', slideId: s5, template: { id: 'compare_horizontal_bars' } },
+        { operation: 'updateText', slideId: s5, title: 'Latency fell in every cluster', body: '' },
+        {
+          operation: 'updateVisualData', slideId: s5, visualData: {
+            valueUnit: 'ms',
+            sourceLabel: 'Telemetry Q3',
+            categories: ['US-East', 'EU-West', 'AP-South'],
+            series: [
+              { name: 'Before', values: [310, 290, 340] },
+              { name: 'After', values: [180, 170, 195] },
+            ],
+          },
+        },
+
+        { operation: 'addSlide', slideId: s6, template: { id: 'table-v2' } },
+        { operation: 'updateText', slideId: s6, title: 'Quarterly cost breakdown', body: '' },
+        {
+          operation: 'updateVisualData', slideId: s6, visualData: {
+            sourceLabel: 'Finance Ledger Q3',
+            table: {
+              headers: ['Unit', 'Budget', 'Actual', 'Variance'],
+              rows: [
+                ['Compute', 120, 108, '-10%'],
+                ['Storage', 80, 74, '-8%'],
+                ['Total', 200, 182, '-9%'],
+              ],
+              align: ['left', 'right', 'right', 'right'],
+              highlightRow: 0,
+              summaryRow: true,
+            },
+          },
+        },
+
+        { operation: 'addSlide', slideId: s7, template: { id: 'headline2' } },
+        { operation: 'setSlideLayout', slideId: s7, layout: 'manifesto' },
+        { operation: 'updateText', slideId: s7, title: 'Ship less. Make it unmistakable.', body: 'Focused design raises signal-to-noise.' },
+        { operation: 'updateVisualData', slideId: s7, visualData: { masterOverride: { hideHeader: true } } },
+      ],
+    });
+
+    const validation = studio.validateDeck(updated.id, updated.revision, ['en-US']);
+    assert.equal(validation.ok, true, JSON.stringify(validation));
+
+    const preflight = studio.preflightDeck(updated.id, updated.revision, 'en-US');
+    assert.equal(preflight.ready, true, JSON.stringify(preflight.deckFindings));
+    assert.equal(preflight.compositionFingerprints.length, 7);
+    assert.equal(preflight.rubric.method, 'deterministic-and-heuristic');
+    assert.equal(preflight.rubric.humanVisualReviewRequired, true);
+    assert.ok(preflight.rubric.total >= 80, `Expected strong rubric total >=80, got ${preflight.rubric.total}`);
+    assert.ok(!preflight.deckFindings.some((f) => f.code === 'CARD_MONOCULTURE' || f.code === 'MONOTONOUS_COMPOSITION_FINGERPRINT'));
+
+    const svg1 = studio.slideSvg(updated.id, s1, undefined, 'en-US');
+    assert.match(svg1, /<linearGradient/);
+    const svg2 = studio.slideSvg(updated.id, s2, undefined, 'en-US');
+    assert.match(svg2, /2 \/ 7/);
+    assert.match(svg2, /SYSTEM BRIEF/);
+
+    const pptx = await studio.exportDeck({ deckId: updated.id, expectedRevision: updated.revision, format: 'pptx' });
+    const zip = await JSZip.loadAsync(pptx.bytes);
+    const slide1Xml = await zip.file('ppt/slides/slide1.xml').async('string');
+    assert.match(slide1Xml, /<p:pic>/);
+    const slide5Xml = await zip.file('ppt/slides/slide5.xml').async('string');
+    assert.match(slide5Xml, /US-East/);
+  } finally {
+    studio.close();
+  }
+});
+
+test('auditDeckPreflight detects CARD_MONOCULTURE and MONOTONOUS_COMPOSITION_FINGERPRINT on repetitive card decks', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const deck = studio.execute({ operation: 'createDeck', title: 'Monoculture Check', requestId: 'c-mono' });
+    const s1 = deck.slides[0].id;
+    const cmds = [{ operation: 'switchTemplate', slideId: s1, template: { id: 'title' } }, { operation: 'updateText', slideId: s1, title: 'Opening', body: 'Deck start' }];
+    for (let i = 1; i <= 4; i++) {
+      const sid = `00000000-0000-4000-8000-00000000009${i}`;
+      cmds.push(
+        { operation: 'addSlide', slideId: sid, template: { id: 'cards' } },
+        { operation: 'updateText', slideId: sid, title: `Point ${i} headline`, body: '' },
+        {
+          operation: 'updateSmartItems', slideId: sid, items: [
+            { id: `20000000-0000-4000-8000-000000000${i}01`, title: 'A', body: 'First column point.' },
+            { id: `20000000-0000-4000-8000-000000000${i}02`, title: 'B', body: 'Second column point.' },
+            { id: `20000000-0000-4000-8000-000000000${i}03`, title: 'C', body: 'Third column point.' },
+          ],
+        },
+      );
+    }
+    const updated = studio.execute({ operation: 'batch_commands', deckId: deck.id, expectedRevision: 1, requestId: 'b-mono', commands: cmds });
+    const preflight = studio.preflightDeck(updated.id, updated.revision, 'en-US');
+    assert.ok(preflight.deckFindings.some((f) => f.code === 'CARD_MONOCULTURE'));
+    assert.ok(preflight.deckFindings.some((f) => f.code === 'MONOTONOUS_COMPOSITION_FINGERPRINT'));
+  } finally {
+    studio.close();
+  }
 });

@@ -8,7 +8,8 @@ import { compileWidgetOrAcademicTemplate, evaluateCalculator } from './widgets.j
 
 export type { DataValidationIssue } from './charts.js';
 export type { IconMetadata, IconRenderOptions } from './icons.js';
-export { getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from './icons.js';
+export { getIconMeta, iconCount, iconMarks, resolveRoleIcon, searchIcons } from './icons.js';
+export { contrastTextFor } from './shared.js';
 export { evaluateCalculator, validateChartData, validateDiagramGraph };
 
 export function compileVisualTemplate(

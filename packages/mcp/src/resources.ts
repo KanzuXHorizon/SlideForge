@@ -1,14 +1,54 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { localeTagSchema, templateChoiceSchema } from '@slideforge/contracts';
 import type { Studio } from '@slideforge/service';
 import { deckInput, getDeck, slideInput } from './helpers.js';
 
-const builtInSkills: Record<string, string> = {
+const legacySkills: Record<string, string> = {
   'academic-deck': 'Structure an academic presentation with explicit questions, methods, sample counts, limitations and sources.',
   'slide-review': 'Inspect 1080p SVG frames for typography floors, contrast ratios, zero unintended overlap and speaker-note privacy.',
   'motion-timeline': 'Use deterministic onEnter/onClick stages, bounded durations and reduced-motion fallbacks.',
 };
+
+const skillGuides = new Set([
+  'presentation-planning', 'design-principles', 'layout-selection', 'typography',
+  'themes-and-colors', 'brand-and-masters', 'component-catalog', 'diagrams-and-flows', 'icons', 'charts',
+  'images-and-assets', 'speaker-notes', 'visual-quality', 'export-fidelity', 'anti-patterns',
+]);
+
+function skillDir(): string {
+  const fromDist = resolve(dirname(fileURLToPath(import.meta.url)), '../../../skills/slideforge/slide-authoring');
+  if (existsSync(fromDist)) return fromDist;
+  return resolve(process.cwd(), 'skills/slideforge/slide-authoring');
+}
+
+function readSkillResource(name: string): { mimeType: string; text: string } | undefined {
+  const dir = skillDir();
+  if (name === 'slide-authoring') {
+    const file = join(dir, 'SKILL.md');
+    if (existsSync(file)) return { mimeType: 'text/markdown', text: readFileSync(file, 'utf8') };
+  }
+  if (skillGuides.has(name)) {
+    const file = join(dir, `${name}.md`);
+    if (existsSync(file)) return { mimeType: 'text/markdown', text: readFileSync(file, 'utf8') };
+  }
+  if (name === 'examples') {
+    const file = join(dir, 'examples', 'README.md');
+    if (existsSync(file)) return { mimeType: 'text/markdown', text: readFileSync(file, 'utf8') };
+  }
+  if (name.startsWith('example-') && /^example-[a-z0-9-]+$/u.test(name)) {
+    const slug = name.slice('example-'.length);
+    const file = join(dir, 'examples', `${slug}.json`);
+    if (existsSync(file)) return { mimeType: 'application/json', text: readFileSync(file, 'utf8') };
+  }
+  if (name in legacySkills) {
+    return { mimeType: 'text/plain', text: legacySkills[name]! };
+  }
+  return undefined;
+}
 
 export function registerResourcesAndPrompts(server: McpServer, studio: Studio) {
   server.registerResource('slide-frame',
@@ -59,12 +99,12 @@ export function registerResourcesAndPrompts(server: McpServer, studio: Studio) {
 
   server.registerResource('skill-guide',
     new ResourceTemplate('slideforge://skills/{name}', { list: undefined }),
-    { description: 'SlideForge authoring and verification skill guidance.', mimeType: 'text/plain' },
+    { description: 'SlideForge authoring and verification skill guidance (use slide-authoring or sub-guide names).', mimeType: 'text/markdown' },
     (uri, match) => {
       const name = String(match.name);
-      const guide = builtInSkills[name];
-      if (!guide) throw new Error('Skill not found.');
-      return { contents: [{ uri: uri.href, mimeType: 'text/plain', text: guide }] };
+      const resource = readSkillResource(name);
+      if (!resource) throw new Error('Skill not found.');
+      return { contents: [{ uri: uri.href, mimeType: resource.mimeType, text: resource.text }] };
     });
 
   server.registerPrompt('create-academic-deck', {

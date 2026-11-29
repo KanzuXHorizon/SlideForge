@@ -1,0 +1,20 @@
+{
+  "theme": { "id": "academic-professional", "name": "Academic Professional" },
+  "locale": "en-US",
+  "template": { "id": "chart_waterfall" },
+  "layout": "default",
+  "title": "Annual lab grant allocation bridge",
+  "body": "Synthetic budget bridge illustrating opening grant, adjustments, interim subtotal, and net balance.",
+  "visualData": {
+    "valueUnit": "k USD",
+    "sourceLabel": "Synthetic illustrative budget",
+    "waterfall": [
+      { "kind": "opening", "label": "Opening Grant", "value": 240 },
+      { "kind": "change", "label": "Equipment", "value": -65 },
+      { "kind": "change", "label": "Partner Match", "value": 45 },
+      { "kind": "subtotal", "label": "Mid-Year Balance" },
+      { "kind": "change", "label": "Fieldwork", "value": -30 },
+      { "kind": "total", "label": "Closing Balance" }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+# Diagrams, Nodes & Connector Routing
+
+Choose diagram types by the actual relationship in the source material—never turn unordered ideas into fake causal arrows.
+
+## 1. Semantic Diagram Mapping
+
+| Relationship | Template | When NOT to Use |
+|---|---|---|
+| Branching / decision / focus flow | `flow_chart` | Unconnected bullet points |
+| Technical service / data topology | `architecture` | Business timeline |
+| Before → After transformation | `stackDiagram` (`layout: "before-after"`) | >2 equal steps |
+| Neutral 2-option comparison | `stackDiagram` (`layout: "compare-neutral"`) | Sequential workflow |
+| Linear multi-step phases | `step_chevrons` / `sequence` | Branching conditions |
+| Chronological milestones | `timeline` / `gantt_chart` | Non-temporal ideas |
+| Feedback loop / recurring cycle | `cycle_diagram` / `step_circular` | One-way pipeline |
+| Declared set overlap | `vennDiagram` (explicit `visualData.venn.intersections`) | >3 sets or unstated overlap |
+| Parent–child hierarchy | `orgchart` / `pyramid` | Network mesh |
+| Central core + satellites | `hub_and_spoke` | Linear sequence |
+
+## 2. Node Roles, Variants & Status (`update_diagram` / `visualData.diagram`)
+
+Each node supports:
+- `id`: `^[A-Za-z0-9:_-]{1,64}$`
+- `label`: concise node title (`<=120` chars)
+- `sublabel`: concise clarifying cue (`<=400` chars; kept short for clean 2-line wrapping)
+- `role`: `'start' | 'step' | 'process' | 'decision' | 'hub' | 'spoke' | 'end' | 'person' | 'actor' | 'service' | 'database' | 'storage' | 'api' | 'server' | 'queue' | 'document' | 'module' | 'component' | 'state' | 'milestone' | 'external' | 'input' | 'output'`
+  - `decision` renders an accent diamond (must have >=2 distinct labeled outgoing edges or `validate_slide` flags `INCOMPLETE_DECISION_BRANCHES`).
+  - `database` / `storage` renders a cylinder shape.
+  - `start` / `end` renders a high-contrast pill capsule.
+- `icon`: any valid Lucide ID (e.g. `"book-open"`, `"server"`, `"shield"`).
+- `variant`: use `'icon-above'` for spacious conceptual/process cards (<=5 ranks, 1 row) with centered icon badge, bold label, and status sublabel; `'icon-leading'` or `'service-card'` for architecture topologies.
+- `status`: `'active' | 'done' | 'planned' | 'milestone'` — highlights the active focus node cleanly with accent stroke and badge fill while keeping planned/queued nodes calm.
+
+## 3. Connector & Routing Hygiene
+
+- Every edge (`{ from, to, label? }`) must reference existing node IDs (`MISSING_NODE` / `INVALID_DIAGRAM_EDGE`).
+- Keep `sublabel` short (`2–6` words) on `icon-above` nodes so text never truncates.
+- If a sequence is illustrative rather than mandatory (e.g. "pick one task at a time"), state that clearly in `visualData.subtitle` and node `sublabel`s (`Focus now` vs `Set aside`).

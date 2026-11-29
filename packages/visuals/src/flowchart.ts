@@ -43,15 +43,16 @@ function placeNodes(columns: Node[][], slot: Rect) {
   // Reserve a gutter above the nodes for backward and rank-skipping connections.
   const columnWidth = (slot.width - 48) / columns.length;
   const widestColumn = Math.max(...columns.map((column) => column.length));
-  const rowHeight = Math.min(190, (slot.height - 100) / widestColumn);
-  const nodeWidth = Math.min(268, columnWidth * 0.52);
-  const nodeHeight = Math.min(106, rowHeight * 0.76);
+  const spaciousIcons = columns.length <= 5 && widestColumn === 1 && columns.flat().some((n) => n.variant === 'icon-above');
+  const rowHeight = Math.min(spaciousIcons ? 280 : 190, (slot.height - 100) / widestColumn);
+  const nodeWidth = Math.min(spaciousIcons ? 288 : 268, columnWidth * (spaciousIcons ? 0.78 : 0.52));
+  const nodeHeight = Math.min(spaciousIcons ? 232 : 106, rowHeight * (spaciousIcons ? 0.84 : 0.76));
   for (const [rank, column] of columns.entries()) {
     for (const [row, node] of column.entries()) {
       positions.set(node.id, {
         rank, width: nodeWidth, height: nodeHeight,
         x: slot.x + 24 + (rank + 0.5) * columnWidth - nodeWidth / 2,
-        y: slot.y + (slot.height + 36) / 2 + (row - (column.length - 1) / 2) * rowHeight - nodeHeight / 2,
+        y: slot.y + (slot.height + (spaciousIcons ? 0 : 36)) / 2 + (row - (column.length - 1) / 2) * rowHeight - nodeHeight / 2,
       });
     }
   }
@@ -101,14 +102,51 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
   const decision = node.role === 'decision' || node.variant === 'decision';
   const terminal = node.role === 'start' || node.role === 'end';
   const database = node.role === 'database' || node.role === 'storage' || node.variant === 'database';
+  const iconAbove = node.variant === 'icon-above' && box.height >= 150 && !decision && !database && !terminal;
   const sharp = theme.surfaceStyle === 'swiss-sharp';
-  const fill = decision ? theme.accent : terminal ? theme.ink : theme.surface;
+  const active = node.status === 'active';
+  const done = node.status === 'done';
+  const fill = decision ? theme.accent : terminal ? theme.ink : active ? theme.background : theme.surface;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   const shapes: Mark[] = [];
   let textCenterX = x;
   let textCenterY = y;
   let maxWidth = decision ? box.width * 0.62 : box.width - 24;
+
+  if (iconAbove) {
+    const stroke = active ? theme.accent : done ? theme.positive : theme.border;
+    shapes.push({
+      kind: 'rect', x: box.x, y: box.y, width: box.width, height: box.height, fill,
+      radius: sharp ? 0 : 12, stroke, strokeWidth: active ? 3 : 1.5, targetId,
+    });
+    if (active) {
+      shapes.push({ kind: 'rect', x: box.x, y: box.y, width: box.width, height: 6, radius: 0, fill: theme.accent, targetId });
+    }
+    const iconId = node.icon ?? resolveRoleIcon(node.role);
+    const badgeSize = 56;
+    const badgeFill = active ? theme.accent : theme.accentSoft;
+    const badgeInk = active ? contrastTextFor(badgeFill) : theme.accent;
+    shapes.push({
+      kind: 'ellipse', x: x - badgeSize / 2, y: box.y + 24, width: badgeSize, height: badgeSize,
+      fill: badgeFill, targetId, allowOverlapGroup: 'icon',
+    });
+    shapes.push(...iconMarks(iconId, x - 15, box.y + 37, 30, {
+      color: badgeInk, strokeWidth: 2, targetId, allowOverlapGroup: 'icon',
+    }));
+    const titleLines = wrapTextLines(node.label, x, box.y + 118, box.width - 28, 25, 32, 2, {
+      align: 'middle', weight: 700, fill: theme.ink, backgroundFill: fill, targetId,
+    });
+    shapes.push(...titleLines);
+    if (node.sublabel?.trim()) {
+      const lastTitle = titleLines.at(-1);
+      const subY = (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : box.y + 118) + 38;
+      shapes.push(...wrapTextLines(node.sublabel.trim(), x, subY, box.width - 28, 20, 26, 2, {
+        align: 'middle', weight: active ? 700 : 400, fill: active ? theme.accent : theme.muted, backgroundFill: fill, targetId,
+      }));
+    }
+    return shapes;
+  }
 
   if (decision) {
     shapes.push({ kind: 'polygon', points: [[x, box.y], [box.x + box.width, y], [x, box.y + box.height], [box.x, y]], fill, targetId });

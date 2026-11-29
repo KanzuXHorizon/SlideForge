@@ -1,6 +1,7 @@
 import type { LocaleTag, Slide, VisualData } from '@slideforge/contracts';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileFlowchart, semanticNodeMarks } from './flowchart.js';
+import { iconMarks } from './icons.js';
 import { compileVenn } from './venn.js';
 import {
   contrastTextFor,
@@ -176,6 +177,9 @@ function compileChevrons(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
       fill, targetId: 'diagram',
     });
     marks.push(makeText(`${idx + 1}. ${item.title}`, x + 36, y + 84, 24, { weight: 700, fill: txtFill, maxWidth: w - 64, backgroundFill: fill, targetId: 'diagram' }));
+    if (item.icon) {
+      marks.push(...iconMarks(item.icon, x + 36, y + 26, 28, { color: txtFill, strokeWidth: 2, targetId: 'diagram', allowOverlapGroup: 'icon' }));
+    }
     marks.push(...wrapTextLines(item.body, x + 36, y + 132, w - 64, 22, 30, 3, { fill: txtFill, backgroundFill: fill, targetId: 'diagram' }));
   });
   return marks;
@@ -317,9 +321,9 @@ function compileTimeline(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
     const above = idx % 2 === 0;
     const color = theme.series[idx % theme.series.length]!;
     marks.push({ kind: 'ellipse', x: cx - 18, y: cy - 18, width: 36, height: 36, fill: color, stroke: bg, strokeWidth: 4, targetId: 'diagram' });
-    const ty = above ? cy - 118 : cy + 68;
+    const ty = above ? cy - 128 : cy + 68;
     marks.push(makeText(item.title, cx, ty, 24, { align: 'middle', weight: 700, maxWidth: stepW - 12, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
-    marks.push(makeText(item.body, cx, ty + 34, 20, { align: 'middle', fill: theme.muted, maxWidth: stepW - 12, backgroundFill: bg, targetId: 'diagram' }));
+    marks.push(...wrapTextLines(item.body, cx, ty + 34, stepW - 12, 20, 28, 2, { align: 'middle', fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
   });
   return marks;
 }
@@ -351,6 +355,237 @@ function compileGearsOrPuzzle(slide: Slide, slot: Rect, locale: LocaleTag, isGea
 function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, variant: 'stack' | 'journey' | 'connection' | 'sequence', theme: SlideThemeSpec): Mark[] {
   const items = itemsOf(slide, 3, locale).slice(0, 4);
   const marks: Mark[] = [];
+  if (variant === 'stack' && slide.layout === 'visual-before-after' && items.length >= 2) {
+    const pair = items.slice(0, 2);
+    const vi = locale === 'vi-VN';
+    const arrowGap = 96;
+    const w = (slot.width - arrowGap) / 2;
+    const h = Math.min(520, slot.height - 24);
+    const py = slot.y + Math.max(0, Math.round((slot.height - h) * 0.35));
+    const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
+    const beforeLinesCount = slide.visualData?.visualComparison?.beforeLines ?? 8;
+    const afterHeadline = slide.visualData?.visualComparison?.afterHeadline ?? (vi ? 'Một thông điệp trọng tâm' : 'One Focused Message');
+    const afterIcon = slide.visualData?.visualComparison?.afterIcon ?? pair[1]?.icon ?? 'sparkles';
+    pair.forEach((item, idx) => {
+      const isAfter = idx === 1;
+      const x = slot.x + idx * (w + arrowGap);
+      const cardFill = isAfter ? theme.background : theme.surface;
+      const cardStroke = isAfter ? theme.accent : theme.border;
+      marks.push({
+        kind: 'rect', x, y: py, width: w, height: h, radius, fill: cardFill, stroke: cardStroke,
+        strokeWidth: isAfter ? 3 : 1.5, targetId: 'diagram',
+      });
+      // Miniature 16:9 slide frame sized so caption & body fit cleanly inside the outer card
+      const maxMiniW = w - 72;
+      const maxMiniH = Math.max(180, h - 188);
+      const miniH = Math.min(Math.round(maxMiniW * 9 / 16), maxMiniH);
+      const miniW = Math.round(miniH * 16 / 9);
+      const miniX = x + Math.round((w - miniW) / 2);
+      const miniY = py + 28;
+      const miniBg = isAfter ? theme.background : theme.surfaceAlt;
+      marks.push({
+        kind: 'rect', x: miniX, y: miniY, width: miniW, height: miniH,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12,
+        fill: miniBg, stroke: isAfter ? theme.accent : theme.border, strokeWidth: isAfter ? 2 : 1.25,
+        targetId: 'diagram',
+      });
+      if (!isAfter) {
+        // Cluttered wall-of-text miniature mockup
+        marks.push({ kind: 'rect', x: miniX + 24, y: miniY + 24, width: miniW * 0.56, height: 14, radius: 4, fill: theme.ink, opacity: 0.72, targetId: 'diagram' });
+        marks.push({ kind: 'rect', x: miniX + 24, y: miniY + 46, width: miniW * 0.42, height: 8, radius: 3, fill: theme.muted, opacity: 0.6, targetId: 'diagram' });
+        const lineRows = Math.min(10, Math.max(4, beforeLinesCount));
+        const usableH = miniH - 90;
+        const stepY = usableH / lineRows;
+        for (let r = 0; r < lineRows; r++) {
+          const lw = miniW - 48 - ((r % 3) * 44);
+          marks.push({
+            kind: 'rect',
+            x: miniX + 24,
+            y: miniY + 72 + r * stepY,
+            width: Math.max(80, lw),
+            height: Math.max(6, Math.min(11, stepY * 0.48)),
+            radius: 3,
+            fill: theme.muted,
+            opacity: r % 2 === 0 ? 0.58 : 0.42,
+            targetId: 'diagram',
+          });
+        }
+      } else {
+        // Serene, focused single-idea miniature mockup
+        const haloR = 46;
+        const cx = miniX + miniW / 2;
+        const cy = miniY + miniH * 0.42;
+        marks.push({
+          kind: 'ellipse', x: cx - haloR, y: cy - haloR, width: haloR * 2, height: haloR * 2,
+          fill: theme.accentSoft, stroke: theme.accent, strokeWidth: 2, targetId: 'diagram', allowOverlapGroup: 'icon',
+        });
+        marks.push(...iconMarks(afterIcon, cx - 22, cy - 22, 44, {
+          color: theme.accent, strokeWidth: 2.25, targetId: 'diagram', allowOverlapGroup: 'icon',
+        }));
+        marks.push(makeText(afterHeadline, cx, miniY + miniH - 42, 24, {
+          align: 'middle', weight: 700, fill: theme.ink, maxWidth: miniW - 48, backgroundFill: miniBg, targetId: 'diagram', textRole: 'chart',
+        }));
+      }
+      const badgeLabel = item.badge?.trim() || (isAfter ? (vi ? 'SAU' : 'AFTER') : (vi ? 'TRƯỚC' : 'BEFORE'));
+      const captionY = miniY + miniH + 46;
+      marks.push(...wrapTextLines(`${badgeLabel}: ${item.title}`, x + 36, captionY, w - 72, 30, 40, 2, {
+        weight: 700, fill: isAfter ? theme.accent : theme.ink, backgroundFill: cardFill, targetId: 'diagram', textRole: 'body',
+      }));
+      if (item.body.trim()) {
+        marks.push(...wrapTextLines(item.body, x + 36, captionY + 56, w - 72, 26, 36, 2, {
+          fill: isAfter ? theme.ink : theme.muted, backgroundFill: cardFill, targetId: 'diagram', textRole: 'chart',
+        }));
+      }
+    });
+    const ax1 = slot.x + w + 18;
+    const ax2 = slot.x + w + arrowGap - 22;
+    const ay = py + h * 0.42;
+    marks.push({ kind: 'line', x1: ax1, y1: ay, x2: ax2 - 12, y2: ay, stroke: theme.accent, strokeWidth: 4, targetId: 'diagram' });
+    marks.push({ kind: 'polygon', points: [[ax2, ay], [ax2 - 18, ay - 11], [ax2 - 18, ay + 11]], fill: theme.accent, targetId: 'diagram' });
+    return marks;
+  }
+  if (variant === 'stack' && slide.layout === 'priority-focus' && items.length >= 2) {
+    const vi = locale === 'vi-VN';
+    const focusIdx = Math.max(0, items.findIndex((i) => i.state === 'active'));
+    const focusItem = items[focusIdx] ?? items[0]!;
+    const rest = items.filter((_, i) => i !== focusIdx);
+    const gap = 36;
+    const leftW = Math.round((slot.width - gap) * 0.52);
+    const rightW = slot.width - gap - leftW;
+    const rightX = slot.x + leftW + gap;
+    const boxH = Math.min(480, slot.height - 24);
+    const boxY = slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.32));
+    const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
+    const insetX = Math.min(12, Math.floor(radius * 0.6));
+    const focusFill = theme.background;
+    const cardAccent = focusItem.accentColor ?? theme.accent;
+    marks.push({
+      kind: 'rect', x: slot.x, y: boxY, width: leftW, height: boxH, radius,
+      fill: focusFill, stroke: cardAccent, strokeWidth: 3, targetId: 'diagram',
+    });
+    marks.push({
+      kind: 'rect', x: slot.x + insetX, y: boxY, width: Math.max(24, leftW - insetX * 2), height: 6, radius: 0,
+      fill: cardAccent, targetId: 'diagram',
+    });
+    const focusBadge = focusItem.badge?.trim() || (vi ? 'TRỌNG TÂM DUY NHẤT' : 'PRIMARY FOCUS');
+    marks.push({
+      kind: 'rect', x: slot.x + 36, y: boxY + 38, width: 220, height: 36,
+      radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 18,
+      fill: cardAccent, targetId: 'diagram',
+    });
+    marks.push(makeText(focusBadge, slot.x + 146, boxY + 63, 20, {
+      align: 'middle', weight: 700, fill: contrastTextFor(cardAccent), maxWidth: 200, backgroundFill: cardAccent, targetId: 'diagram', textRole: 'chart',
+    }));
+    if (focusItem.icon) {
+      marks.push(...iconMarks(focusItem.icon, slot.x + leftW - 92, boxY + 34, 48, {
+        color: cardAccent, strokeWidth: 2.25, targetId: 'diagram', allowOverlapGroup: 'icon',
+      }));
+    }
+    const focusTitleLines = wrapTextLines(focusItem.title, slot.x + 36, boxY + 142, leftW - 72, 38, 48, 2, {
+      weight: 700, fill: theme.ink, backgroundFill: focusFill, targetId: 'diagram', textRole: 'body',
+    });
+    marks.push(...focusTitleLines);
+    const lastFT = focusTitleLines.at(-1);
+    const focusBodyY = (lastFT && lastFT.kind === 'text' ? lastFT.y : boxY + 142) + 54;
+    if (focusItem.body.trim()) {
+      marks.push(...wrapTextLines(focusItem.body, slot.x + 36, focusBodyY, leftW - 72, 30, 42, 4, {
+        fill: theme.ink, backgroundFill: focusFill, targetId: 'diagram', textRole: 'body',
+      }));
+    }
+    // Secondary calm group on the right
+    marks.push(makeText(vi ? 'TẠM GÁC LẠI' : 'SET ASIDE FOR NOW', rightX, boxY + 26, 22, {
+      weight: 700, letterSpacing: 1.5, fill: theme.muted, maxWidth: rightW, backgroundFill: theme.background, targetId: 'diagram', textRole: 'chart',
+    }));
+    const listTop = boxY + 52;
+    const itemGap = 18;
+    const listH = Math.max(100, (boxH - 52 - itemGap * Math.max(0, rest.length - 1)) / Math.max(1, rest.length));
+    rest.slice(0, 4).forEach((item, ri) => {
+      const iy = listTop + ri * (listH + itemGap);
+      marks.push({
+        kind: 'rect', x: rightX, y: iy, width: rightW, height: listH,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : Math.min(12, radius),
+        fill: theme.surfaceAlt, stroke: theme.border, strokeWidth: 1.25, targetId: 'diagram',
+      });
+      if (item.icon) {
+        marks.push(...iconMarks(item.icon, rightX + 24, iy + Math.round((listH - 28) / 2), 28, {
+          color: theme.muted, strokeWidth: 1.85, targetId: 'diagram', allowOverlapGroup: 'icon',
+        }));
+      }
+      const tx = rightX + (item.icon ? 68 : 24);
+      marks.push(makeText(item.title, tx, iy + (item.body.trim() ? 42 : listH / 2 + 8), 28, {
+        weight: 600, fill: theme.ink, maxWidth: rightW - (item.icon ? 92 : 48), backgroundFill: theme.surfaceAlt, targetId: 'diagram', textRole: 'body',
+      }));
+      if (item.body.trim() && listH >= 104) {
+        marks.push(makeText(item.body, tx, iy + 82, 22, {
+          fill: theme.muted, maxWidth: rightW - (item.icon ? 92 : 48), backgroundFill: theme.surfaceAlt, targetId: 'diagram', textRole: 'chart',
+        }));
+      }
+    });
+    return marks;
+  }
+  if (variant === 'stack' && slide.layout === 'before-after' && items.length >= 2) {
+    const pair = items.slice(0, 2);
+    const arrowGap = 96;
+    const w = (slot.width - arrowGap) / 2;
+    const h = Math.min(480, slot.height - 24);
+    const py = slot.y + Math.max(0, Math.round((slot.height - h) * 0.35));
+    const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
+    const insetX = Math.min(12, Math.floor(radius * 0.6));
+    pair.forEach((item, idx) => {
+      const isAfter = idx === 1;
+      const x = slot.x + idx * (w + arrowGap);
+      const fill = isAfter ? theme.background : theme.surface;
+      const stroke = isAfter ? theme.accent : theme.border;
+      marks.push({
+        kind: 'rect', x, y: py, width: w, height: h, radius, fill, stroke,
+        strokeWidth: isAfter ? 3 : 1.5, targetId: 'diagram',
+      });
+      marks.push({
+        kind: 'rect', x: x + insetX, y: py, width: Math.max(24, w - insetX * 2), height: isAfter ? 6 : 3, radius: 0,
+        fill: item.accentColor ?? (isAfter ? theme.accent : theme.muted), targetId: 'diagram',
+      });
+      const badgeLabel = item.badge?.trim() || (isAfter ? (locale === 'vi-VN' ? 'SAU' : 'AFTER') : (locale === 'vi-VN' ? 'TRƯỚC' : 'BEFORE'));
+      const badgeFill = isAfter ? theme.accent : theme.surfaceAlt;
+      const badgeInk = contrastTextFor(badgeFill);
+      marks.push({
+        kind: 'rect', x: x + 36, y: py + 36, width: 120, height: 36,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 18,
+        fill: badgeFill, stroke: isAfter ? undefined : theme.border, strokeWidth: 1, targetId: 'diagram',
+      });
+      marks.push(makeText(badgeLabel, x + 96, py + 61, 20, {
+        align: 'middle', weight: 700, fill: badgeInk, backgroundFill: badgeFill, targetId: 'diagram',
+      }));
+      if (item.icon) {
+        const iconBoxFill = isAfter ? theme.accentSoft : theme.background;
+        marks.push({
+          kind: 'rect', x: x + w - 88, y: py + 32, width: 52, height: 52,
+          radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12,
+          fill: iconBoxFill, stroke: isAfter ? theme.accent : theme.border, strokeWidth: 1.5,
+          targetId: 'diagram', allowOverlapGroup: 'icon',
+        });
+        marks.push(...iconMarks(item.icon, x + w - 76, py + 44, 28, {
+          color: isAfter ? theme.accent : theme.muted,
+          strokeWidth: 2,
+          targetId: 'diagram',
+          allowOverlapGroup: 'icon',
+        }));
+      }
+      marks.push(...wrapTextLines(item.title, x + 36, py + 136, w - 72, 34, 44, 2, {
+        weight: 700, fill: theme.ink, backgroundFill: fill, targetId: 'diagram', textRole: 'body',
+      }));
+      if (item.body.trim()) {
+        marks.push(...wrapTextLines(item.body, x + 36, py + 236, w - 72, 28, 40, 4, {
+          fill: isAfter ? theme.ink : theme.muted, backgroundFill: fill, targetId: 'diagram', textRole: 'body',
+        }));
+      }
+    });
+    const ax1 = slot.x + w + 18;
+    const ax2 = slot.x + w + arrowGap - 22;
+    const ay = py + h / 2;
+    marks.push({ kind: 'line', x1: ax1, y1: ay, x2: ax2 - 12, y2: ay, stroke: theme.accent, strokeWidth: 4, targetId: 'diagram' });
+    marks.push({ kind: 'polygon', points: [[ax2, ay], [ax2 - 18, ay - 11], [ax2 - 18, ay + 11]], fill: theme.accent, targetId: 'diagram' });
+    return marks;
+  }
   if (variant === 'connection') {
     const leftW = slot.width * 0.44;
     const rowH = Math.min(112, (slot.height - 32) / items.length);
@@ -370,23 +605,132 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
     marks.push(makeText(slide.title || (locale === 'vi-VN' ? 'Mục tiêu thống nhất' : 'Unified Target'), tx + slot.width * 0.17, ty + 8, 26, { align: 'middle', weight: 700, fill: targetTxt, maxWidth: slot.width * 0.3, backgroundFill: targetFill, targetId: 'diagram' }));
     return marks;
   }
+  if (variant === 'stack' && slide.layout === 'compare-clean') {
+    const list = items.slice(0, 2);
+    const gap = 36;
+    const w = (slot.width - gap * Math.max(0, list.length - 1)) / Math.max(1, list.length);
+    const boxH = Math.min(400, slot.height - 24);
+    const boxY = slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.35));
+    const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
+    const insetX = Math.min(12, Math.floor(radius * 0.6));
+    list.forEach((item, idx) => {
+      const x = slot.x + idx * (w + gap);
+      const fill = theme.surface;
+      const barColor = item.accentColor ?? (idx === 0 ? theme.accent : theme.series[idx % theme.series.length]!);
+      marks.push(cardBox({ x, y: boxY, width: w, height: boxH }, theme, 'diagram', fill));
+      marks.push({
+        kind: 'rect',
+        x: x + insetX,
+        y: boxY,
+        width: Math.max(24, w - insetX * 2),
+        height: 5,
+        radius: 0,
+        fill: barColor,
+        targetId: 'diagram',
+      });
+      const badge = item.badge?.trim() ?? '';
+      let contentY = boxY + 56;
+      if (badge) {
+        const badgeW = Math.min(w - 72, Math.max(96, badge.length * 14 + 36));
+        marks.push({
+          kind: 'rect',
+          x: x + 36,
+          y: boxY + 34,
+          width: badgeW,
+          height: 38,
+          radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 19,
+          fill: theme.surfaceAlt,
+          stroke: barColor,
+          strokeWidth: 1.5,
+          targetId: 'diagram',
+        });
+        marks.push(makeText(badge, x + 36 + badgeW / 2, boxY + 60, 20, {
+          align: 'middle',
+          weight: 700,
+          fill: theme.ink,
+          maxWidth: badgeW - 16,
+          backgroundFill: theme.surfaceAlt,
+          targetId: 'diagram',
+          textRole: 'chart',
+        }));
+        contentY = boxY + 124;
+      }
+      if (item.icon) {
+        marks.push(...iconMarks(item.icon, x + w - 82, boxY + 32, 34, {
+          color: barColor,
+          strokeWidth: 2,
+          targetId: 'diagram',
+          allowOverlapGroup: 'icon',
+        }));
+      }
+      const titleText = item.title.trim();
+      const showTitle = Boolean(titleText) && titleText.toLowerCase() !== badge.toLowerCase();
+      if (showTitle) {
+        const titleLines = wrapTextLines(titleText, x + 36, contentY, w - 72, 34, 44, 2, {
+          weight: 700, fill: theme.ink, backgroundFill: fill, targetId: 'diagram', textRole: 'body',
+        });
+        marks.push(...titleLines);
+        const lastTitle = titleLines.at(-1);
+        contentY = (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : contentY) + 52;
+      }
+      if (item.body.trim()) {
+        marks.push(...wrapTextLines(item.body, x + 36, contentY, w - 72, 30, 44, 4, {
+          fill: theme.ink, backgroundFill: fill, targetId: 'diagram', textRole: 'body',
+        }));
+      }
+    });
+    return marks;
+  }
   const gap = 24;
-  const w = (slot.width - gap * (items.length - 1)) / items.length;
+  const compareNeutral = variant === 'stack' && slide.layout === 'compare-neutral';
+  const list = compareNeutral ? items.slice(0, 2) : items;
+  const w = (slot.width - gap * (list.length - 1)) / list.length;
   const baseBg = surfaceFill(theme);
-  items.forEach((item, idx) => {
+  const boxH = compareNeutral ? Math.min(340, slot.height - 24) : slot.height;
+  const boxY = compareNeutral ? slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.35)) : slot.y;
+  list.forEach((item, idx) => {
     const x = slot.x + idx * (w + gap);
-    const highlight = variant === 'stack' && idx === 1;
+    const highlight = variant === 'stack' && !compareNeutral && idx === 1;
     const fill = highlight ? theme.accent : baseBg;
     const txt = highlight ? contrastTextFor(theme.accent) : theme.ink;
     const subTxt = highlight ? txt : theme.muted;
-    marks.push(cardBox({ x, y: slot.y, width: w, height: slot.height }, theme, 'diagram', highlight ? theme.accent : undefined));
-    if (variant === 'sequence') {
-      marks.push({ kind: 'rect', x: x + 24, y: slot.y + 24, width: 52, height: 42, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill: theme.accent, targetId: 'diagram' });
-      marks.push(makeText(String(idx + 1), x + 50, slot.y + 53, 24, { align: 'middle', weight: 700, fill: theme.onAccent, backgroundFill: theme.accent, targetId: 'diagram' }));
+    marks.push(cardBox({ x, y: boxY, width: w, height: boxH }, theme, 'diagram', highlight ? theme.accent : compareNeutral ? theme.surface : undefined));
+    if (compareNeutral && item.badge?.trim()) {
+      const badgeFill = theme.surfaceAlt;
+      const badgeInk = contrastTextFor(badgeFill);
+      marks.push({
+        kind: 'rect', x: x + 32, y: boxY + 32, width: 52, height: 42,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10,
+        fill: badgeFill, stroke: theme.border, strokeWidth: 1.25, targetId: 'diagram',
+      });
+      marks.push(makeText(item.badge.trim(), x + 58, boxY + 61, 24, {
+        align: 'middle', weight: 700, fill: badgeInk, backgroundFill: badgeFill, targetId: 'diagram',
+      }));
+    } else if (variant === 'sequence') {
+      marks.push({ kind: 'rect', x: x + 24, y: boxY + 24, width: 52, height: 42, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill: theme.accent, targetId: 'diagram' });
+      marks.push(makeText(String(idx + 1), x + 50, boxY + 53, 24, { align: 'middle', weight: 700, fill: theme.onAccent, backgroundFill: theme.accent, targetId: 'diagram' }));
     }
-    const topOffset = variant === 'sequence' ? 104 : 56;
-    marks.push(makeText(item.title, x + 24, slot.y + topOffset, 28, { weight: 700, fill: txt, maxWidth: w - 48, backgroundFill: fill, targetId: 'diagram' }));
-    marks.push(...wrapTextLines(item.body, x + 24, slot.y + topOffset + 48, w - 48, 24, 34, 4, { fill: subTxt, backgroundFill: fill, targetId: 'diagram' }));
+    if (item.icon) {
+      const iconX = compareNeutral && item.badge ? x + w - 76 : x + 24;
+      marks.push(...iconMarks(item.icon, iconX, boxY + 30, 30, {
+        color: highlight ? txt : theme.accent,
+        strokeWidth: 2,
+        targetId: 'diagram',
+        allowOverlapGroup: 'icon',
+      }));
+    }
+    const topOffset = compareNeutral ? 124 : variant === 'sequence' || item.icon ? 104 : 56;
+    const titleSize = compareNeutral ? 32 : 28;
+    const titleLines = wrapTextLines(item.title, x + (compareNeutral ? 32 : 24), boxY + topOffset, w - (compareNeutral ? 64 : 48), titleSize, 42, 2, {
+      weight: 700, fill: txt, backgroundFill: compareNeutral ? theme.surface : fill, targetId: 'diagram', textRole: 'body',
+    });
+    marks.push(...titleLines);
+    const lastTitle = titleLines.at(-1);
+    const bodyY = (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : boxY + topOffset) + 52;
+    const bodySize = compareNeutral ? 32 : 24;
+    marks.push(...wrapTextLines(item.body, x + (compareNeutral ? 32 : 24), bodyY, w - (compareNeutral ? 64 : 48), bodySize, compareNeutral ? 44 : 34, 4, {
+      fill: compareNeutral ? theme.ink : subTxt, backgroundFill: compareNeutral ? theme.surface : fill, targetId: 'diagram', textRole: bodySize >= 28 ? 'body' : 'chart',
+    }));
   });
   return marks;
 }

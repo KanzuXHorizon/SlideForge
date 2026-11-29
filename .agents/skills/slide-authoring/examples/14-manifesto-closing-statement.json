@@ -1,0 +1,12 @@
+{
+  "theme": { "id": "editorial-premium", "name": "Editorial Manifesto" },
+  "locale": "en-US",
+  "template": { "id": "headline2" },
+  "layout": "manifesto",
+  "title": "Say less. Prove it cleanly.",
+  "body": "Every removed distraction increases audience comprehension.",
+  "visualData": {
+    "subtitle": "CLOSING PRINCIPLE",
+    "sourceLabel": "Adapted for SlideForge Editorial System"
+  }
+}

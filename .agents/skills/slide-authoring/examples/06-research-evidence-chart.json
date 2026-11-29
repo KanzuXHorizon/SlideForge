@@ -1,0 +1,23 @@
+{
+  "theme": { "id": "scientific-research", "name": "Scientific Research" },
+  "locale": "en-US",
+  "template": { "id": "chart_line" },
+  "layout": "split-left",
+  "title": "Recall drops steeply after slide overload",
+  "body": "Observed retention across quarterly seminar cohorts; Week 3 was unrecorded.",
+  "chartStyle": {
+    "showEndLabels": true,
+    "showLegend": false,
+    "focusSeriesIndex": 0,
+    "referenceLine": { "label": "Target floor", "value": 70 }
+  },
+  "visualData": {
+    "valueUnit": "%",
+    "sourceLabel": "Synthetic illustrative series (not empirical study data)",
+    "categories": ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5"],
+    "series": [
+      { "name": "Focused slides", "values": [88, 84, null, 79, 81] },
+      { "name": "Dense slides", "values": [76, 61, null, 48, 42] }
+    ]
+  }
+}

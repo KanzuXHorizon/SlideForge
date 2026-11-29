@@ -37,6 +37,22 @@ export function validateChartData(slide: Slide): DataValidationIssue[] {
   return issues;
 }
 
+function sourceAttributionMarks(slide: Slide, slot: Rect, theme: SlideThemeSpec, bg: string): Mark[] {
+  const source = slide.visualData?.sourceLabel?.trim();
+  if (!source || slot.width < 880) return [];
+  return [
+    makeText(source, slot.x + slot.width - 28, slot.y + 42, 20, {
+      align: 'end',
+      weight: 400,
+      maxWidth: Math.min(540, slot.width * 0.42),
+      fill: theme.muted,
+      backgroundFill: bg,
+      targetId: 'chart',
+      textRole: 'chart',
+    }),
+  ];
+}
+
 function legendMarks(
   series: ReadonlyArray<{ name: string; color?: string }>,
   x: number,
@@ -61,6 +77,7 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   marks.push(...legendMarks(series, slot.x + 36, slot.y + 42, theme, bg));
+  if (series.length <= 3) marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const min = Math.min(0, ...allVals);
   const max = Math.max(0, ...allVals);
@@ -100,6 +117,83 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
 function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rankedArrows: boolean, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
+  const unit = slide.visualData?.valueUnit ?? '';
+  const hasSource = Boolean(slide.visualData?.sourceLabel?.trim());
+
+  // 2-series comparison dumbbell chart
+  if (slide.template?.id === 'compare_horizontal_bars' && series.length >= 2) {
+    const s0 = series[0]!;
+    const s1 = series[1]!;
+    const c0 = s0.color ?? theme.muted;
+    const c1 = s1.color ?? theme.accent;
+    marks.push(...legendMarks([
+      { name: s0.name, color: c0 },
+      { name: s1.name, color: c1 },
+    ], slot.x + 36, slot.y + 42, theme, bg));
+    marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
+
+    const vals0 = s0.values.map((v) => v ?? 0);
+    const vals1 = s1.values.map((v) => v ?? 0);
+    const all = [...vals0, ...vals1];
+    const rawMin = Math.min(...all);
+    const rawMax = Math.max(...all);
+    const padSpan = Math.max(1, rawMax - rawMin) * 0.12;
+    const min = rawMin >= 0 ? Math.max(0, rawMin - padSpan) : rawMin - padSpan;
+    const max = rawMax + padSpan;
+    const span = max - min || 1;
+
+    const topY = slot.y + 88;
+    const barAreaX = slot.x + 280;
+    const barAreaW = slot.width - 490;
+    const rowH = Math.min(88, (slot.height - 116) / Math.max(1, categories.length));
+    const px = (v: number) => barAreaX + ((v - min) / span) * barAreaW;
+
+    categories.forEach((cat, idx) => {
+      const y = topY + idx * rowH;
+      const midY = y + rowH / 2;
+      const v0 = vals0[idx] ?? 0;
+      const v1 = vals1[idx] ?? 0;
+      const x0 = px(v0);
+      const x1 = px(v1);
+      marks.push(makeText(cat, slot.x + 28, midY + 8, 24, {
+        weight: 600, maxWidth: 236, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      }));
+      marks.push({
+        kind: 'line', x1: barAreaX, y1: midY, x2: barAreaX + barAreaW, y2: midY,
+        stroke: theme.border, strokeWidth: 1.5, targetId: 'chart',
+      });
+      marks.push({
+        kind: 'line', x1: x0, y1: midY, x2: x1, y2: midY,
+        stroke: c1, strokeWidth: 6, strokeLinecap: 'round', targetId: 'chart',
+      });
+      marks.push({
+        kind: 'ellipse', x: x0 - 11, y: midY - 11, width: 22, height: 22,
+        fill: bg, stroke: c0, strokeWidth: 3.5, targetId: 'chart',
+      });
+      marks.push({
+        kind: 'ellipse', x: x1 - 12, y: midY - 12, width: 24, height: 24,
+        fill: c1, stroke: bg, strokeWidth: 2, targetId: 'chart',
+      });
+      const v0Shift = x0 <= x1 ? -14 : 14;
+      const v1Shift = x1 >= x0 ? 14 : -14;
+      marks.push(makeText(formatMeasure(locale, v0, unit), x0 + v0Shift, midY - 14, 20, {
+        align: 'middle', weight: 600, tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'chart', textRole: 'chart',
+      }));
+      marks.push(makeText(formatMeasure(locale, v1, unit), x1 + v1Shift, midY - 14, 20, {
+        align: 'middle', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart', textRole: 'chart',
+      }));
+      const delta = v1 - v0;
+      const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
+      const deltaText = `${sign}${formatMeasure(locale, Math.abs(delta), unit)}`;
+      marks.push(makeText(deltaText, slot.x + slot.width - 28, midY + 8, 22, {
+        align: 'end', weight: 700, tabularNums: true, fill: delta >= 0 ? c1 : theme.muted, backgroundFill: bg, targetId: 'chart',
+      }));
+    });
+    return marks;
+  }
+
+  const topReserve = hasSource ? 52 : 24;
+  if (hasSource) marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
   const values = series[0]?.values.map((v) => v ?? 0) ?? [];
   const pairs = categories.map((label, i) => ({ label, value: values[i] ?? 0 }));
   if (rankedArrows) pairs.sort((a, b) => b.value - a.value);
@@ -109,10 +203,10 @@ function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rank
   const barAreaX = slot.x + 280;
   const barAreaW = slot.width - 440;
   const baseline = barAreaX + barAreaW * (-min / span);
-  const rowH = Math.min(82, (slot.height - 56) / Math.max(1, pairs.length));
-  marks.push({ kind: 'line', x1: baseline, y1: slot.y + 24, x2: baseline, y2: slot.y + 24 + rowH * pairs.length, stroke: theme.muted, strokeWidth: 2, targetId: 'chart' });
+  const rowH = Math.min(82, (slot.height - topReserve - 28) / Math.max(1, pairs.length));
+  marks.push({ kind: 'line', x1: baseline, y1: slot.y + topReserve, x2: baseline, y2: slot.y + topReserve + rowH * pairs.length, stroke: theme.muted, strokeWidth: 2, targetId: 'chart' });
   pairs.forEach((p, idx) => {
-    const y = slot.y + 28 + idx * rowH;
+    const y = slot.y + topReserve + 4 + idx * rowH;
     const center = y + rowH / 2 + 8;
     const w = (Math.abs(p.value) / span) * barAreaW;
     const bx = p.value >= 0 ? baseline : baseline - w;
@@ -152,6 +246,7 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
     ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? theme.series[index % theme.series.length]!,
   }));
   if (showLegend) marks.push(...legendMarks(coloredSeries, slot.x + 36, slot.y + 42, theme, bg));
+  if (!style?.showEndLabels && coloredSeries.length <= 3) marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
   if (reference) marks.push(makeText(`${reference.label} · ${formatMeasure(locale, reference.value, unit)}`,
     slot.x + 36, slot.y + (showLegend ? 80 : 42), 22,
     { weight: 600, maxWidth: slot.width - 72, fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
@@ -240,6 +335,7 @@ function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
   }
 
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
+  marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
   const boundsVals = steps.flatMap((s) => [s.start, s.end, 0]);
   const domain = [Math.min(...boundsVals), Math.max(...boundsVals)] as const;
   let axis = verticalValueAxis(slot, slot.y + 82, Math.max(80, slot.height - 192), ...domain, locale, theme, bg);

@@ -1,0 +1,47 @@
+{
+  "theme": {
+    "id": "modern-technology",
+    "name": "Acme Brand",
+    "accent": "#0F766E",
+    "brand": {
+      "organization": "Acme Research Labs",
+      "logoPlacement": "top-right",
+      "logoMaxHeight": 40,
+      "secondaryAccent": "#D97706"
+    },
+    "master": {
+      "header": { "label": "QUARTERLY PLATFORM REVIEW", "style": "minimal", "showProgress": true },
+      "footer": { "left": "Acme Research Labs", "center": "Engineering Brief", "showSlideNumber": true, "showTotalSlides": true },
+      "suppressOn": ["cover", "divider", "statement"]
+    }
+  },
+  "locale": "en-US",
+  "template": { "id": "textBoxGrid" },
+  "layout": "bento",
+  "title": "Latency dropped 42% after edge caching rolled out.",
+  "items": [
+    {
+      "id": "11111111-1111-4111-8111-111111111010",
+      "badge": "CORE WIN",
+      "icon": "zap",
+      "state": "active",
+      "accentColor": "#0F766E",
+      "title": "P95 API response cut from 310 ms to 180 ms",
+      "body": "Regional edge nodes serve verified read snapshots locally without crossing regions."
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111011",
+      "icon": "shield-check",
+      "accentColor": "#0369A1",
+      "title": "Zero stale writes",
+      "body": "Revision tags invalidate edge keys synchronously."
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111012",
+      "icon": "cpu",
+      "accentColor": "#D97706",
+      "title": "31% lower origin CPU",
+      "body": "Freed compute capacity absorbed Q3 traffic spikes cleanly."
+    }
+  ]
+}

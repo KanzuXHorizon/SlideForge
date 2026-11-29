@@ -14,6 +14,7 @@ import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
+import { iconCount, searchIcons as searchLucideIcons } from '@slideforge/visuals';
 import { Artifacts } from './artifacts.js';
 import { compileSlide } from './compile.js';
 import { JobManager } from './jobs.js';
@@ -25,12 +26,6 @@ const motionTargets = new Set([
   'calculator', 'calendar', 'kanban', 'tasks', 'equation', 'code', 'research',
   'citations', 'bilingual', 'poster', 'quote',
 ]);
-
-const builtInIcons = [
-  { id: 'circle', label: 'Circle marker', style: 'geometric', keywords: ['bullet', 'point', 'status', 'dot'] },
-  { id: 'check', label: 'Check mark', style: 'status', keywords: ['done', 'pass', 'verify', 'approve', 'complete'] },
-  { id: 'diamond', label: 'Diamond node', style: 'geometric', keywords: ['decision', 'milestone', 'highlight', 'key'] },
-] as const;
 
 export { ImageError, StudioError, ArchiveError };
 export { localeTagSchema } from '@slideforge/contracts';
@@ -114,6 +109,21 @@ export class Studio {
         item.operation === 'copySlidesAcrossDecks');
       const local = batch.filter((item) => item.operation !== 'copySlidesAcrossDecks');
       deck = local.length ? editDeck(current, local) : structuredClone(current);
+      const assetIndex = new Map((deck.assets ?? []).map((a) => [a.sha256, a]));
+      const attachLocal = (sha?: string) => {
+        if (sha && !assetIndex.has(sha)) {
+          const found = this.localAssets.get(sha);
+          if (found) assetIndex.set(found.sha256, found);
+        }
+      };
+      attachLocal(deck.theme?.brand?.primaryLogoSha256);
+      attachLocal(deck.theme?.brand?.darkLogoSha256);
+      for (const s of deck.slides) {
+        attachLocal(s.visualData?.mediaMeta?.assetSha256);
+        for (const sh of s.shapes ?? []) attachLocal(sh.assetSha256);
+        for (const hash of s.reference?.images ?? []) attachLocal(hash);
+      }
+      if (assetIndex.size > (deck.assets?.length ?? 0)) deck.assets = [...assetIndex.values()];
       for (const copy of crossDeck) {
         const sourceDeck = this.get(copy.sourceDeckId);
         const assetMap = new Map((deck.assets ?? []).map((a) => [a.sha256, a]));
@@ -259,11 +269,13 @@ export class Studio {
     return [...seen.values()];
   }
 
-  searchIcons(query = '', limit = 20) {
-    const q = query.trim().toLocaleLowerCase();
-    return builtInIcons.filter((icon) =>
-      !q || icon.id.includes(q) || icon.label.toLocaleLowerCase().includes(q) || icon.keywords.some((k) => k.includes(q)),
-    ).slice(0, Math.max(1, Math.min(limit, 50)));
+  searchIcons(query = '', limit = 20, locale: LocaleTag = 'en-US') {
+    const capped = Math.max(1, Math.min(limit, 50));
+    return searchLucideIcons(query, locale, capped);
+  }
+
+  iconCount() {
+    return iconCount;
   }
 
   importLocalAsset(bytes: Buffer) {
@@ -278,8 +290,19 @@ export class Studio {
     }
   }
 
-  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme']) {
-    const scene = compileSlide(slide, undefined, locale, deckTheme);
+  private slideContext(deck: Deck, slide: Slide) {
+    const visible = deck.slides.filter((s) => !s.trashed && !s.hidden);
+    const index = visible.findIndex((s) => s.id === slide.id);
+    return {
+      index: index >= 0 ? index : 0,
+      total: visible.length || 1,
+      brand: deck.theme?.brand,
+      master: deck.theme?.master,
+    };
+  }
+
+  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: { index?: number; total?: number }) {
+    const scene = compileSlide(slide, undefined, locale, deckTheme, context);
     return validateSlideQuality(slide, scene);
   }
 
@@ -289,7 +312,7 @@ export class Studio {
     const slides = deck.slides.filter((s) => !s.trashed).flatMap((slide) =>
       langs.map((locale) => {
         const localized = localizedSlide(deck, slide, locale);
-        return { slideId: slide.id, locale, ...this.inspectQuality(localized, locale, deck.theme) };
+        return { slideId: slide.id, locale, ...this.inspectQuality(localized, locale, deck.theme, this.slideContext(deck, slide)) };
       }),
     );
     return { deckId: deck.id, revision: deck.revision, ok: slides.every((s) => s.ok), slides };
@@ -301,7 +324,7 @@ export class Studio {
     if (!slide) throw new StudioError('missing', 'Slide not found.');
     const lang = locale ?? deck.sourceLocale ?? 'en-US';
     const localized = localizedSlide(deck, slide, lang);
-    const scene = compileSlide(localized, undefined, lang, deck.theme);
+    const scene = compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide));
     return critiqueSlideDesign(localized, scene, localizationAuditIssues(deck, slide, lang), lang);
   }
 
@@ -314,7 +337,7 @@ export class Studio {
         const localized = localizedSlide(deck, slide, lang);
         return {
           slide: localized,
-          scene: compileSlide(localized, undefined, lang, deck.theme),
+          scene: compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide)),
           issues: localizationAuditIssues(deck, slide, lang),
         };
       });
@@ -394,7 +417,7 @@ export class Studio {
     };
     const views = included.map((source) => {
       const slide = localizedSlide(deck, source, locale);
-      const scene = compileSlide(slide, undefined, locale, deck.theme);
+      const scene = compileSlide(slide, undefined, locale, deck.theme, this.slideContext(deck, source));
       const svg = this.render(deck, slide, undefined, locale, scene);
       const stages = slide.motion?.stages.filter(({ trigger }) => trigger === 'onClick').length ?? 0;
       const frames = options.format === 'html' && slide.motion
@@ -504,11 +527,11 @@ export class Studio {
     slide: Slide,
     animated?: ReturnType<typeof evaluateTimeline>,
     locale?: LocaleTag,
-    scene = compileSlide(slide, undefined, locale ?? deck.sourceLocale, deck.theme),
+    scene = compileSlide(slide, undefined, locale ?? deck.sourceLocale, deck.theme, this.slideContext(deck, slide)),
   ) {
     const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     return renderSvg(scene, (sha256) => {
-      const descriptor = images.get(sha256);
+      const descriptor = images.get(sha256) ?? this.localAssets.get(sha256);
       if (!descriptor) return;
       const { bytes } = this.store.asset(descriptor);
       return { mime: descriptor.mime, base64: Buffer.from(bytes).toString('base64') };

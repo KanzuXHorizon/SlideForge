@@ -13,52 +13,91 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
   if (template.id === 'title' || template.id === 'cover') {
     const plan = planTitleCover(slide, displayFont);
     return {
-      ...plan, tone, layoutMode: 'default' as const, groups: [], chartTop: plan.detailTop,
+      ...plan, subtitle: [] as ReturnType<typeof layoutText>, tone, layoutMode: 'default' as const, groups: [], chartTop: plan.detailTop,
       contentSlot: { x: plan.headerX, y: plan.detailTop, width: plan.headerWidth, height: Math.max(0, 992 - plan.detailTop) },
     };
   }
-  const cover = archetype === 'cover' || archetype === 'divider' || archetype === 'statement';
+  const cover = archetype === 'cover' || archetype === 'divider' || (template.id === 'headline2' && slide.layout !== 'light' && slide.layout !== 'manifesto') || (archetype === 'statement' && template.id !== 'headline2');
+  const isStatement = template.id === 'headline2';
+  const isManifesto = isStatement && slide.layout === 'manifesto';
+  const isFullBleedPhoto = template.id === 'image' && slide.layout === 'photo-full-bleed';
+  const isPhotoSplit = template.id === 'image' && (slide.layout === 'photo-split-left' || slide.layout === 'photo-split-right');
   const isGroup = usesGroupLayout(template.id);
-  const splitMode = !cover && !isGroup && template.id !== 'standard'
+  const splitMode = !cover && !isStatement && !isGroup && !isFullBleedPhoto && !isPhotoSplit && template.id !== 'standard'
     ? (slide.layout === 'split-left' ? 'split-left' : slide.layout === 'split-right' ? 'split-right' : 'default')
     : 'default';
 
-  const titleSize = cover ? 72 : splitMode === 'default' ? 54 : 46;
-  const titleLineHeight = cover ? 88 : splitMode === 'default' ? 66 : 56;
-  const titleY = cover ? 360 : splitMode === 'default' ? 152 : 168;
-  const textX = splitMode === 'split-right' ? 1260 : 80;
-  const textMaxW = splitMode === 'default' ? 1760 : 580;
+  const titleSize = isManifesto
+    ? (slide.title.length <= 34 ? 92 : 76)
+    : cover || isStatement || isFullBleedPhoto ? 72 : (splitMode === 'default' && !isPhotoSplit ? 54 : 46);
+  const titleLineHeight = isManifesto
+    ? titleSize + 16
+    : cover || isStatement || isFullBleedPhoto ? 88 : (splitMode === 'default' && !isPhotoSplit ? 66 : 56);
+  const rawSubtitle = slide.visualData?.subtitle?.trim() ?? '';
+  const hasEyebrow = isStatement && Boolean(rawSubtitle);
+  const titleY = isManifesto
+    ? (hasEyebrow ? 420 : 390)
+    : isFullBleedPhoto
+      ? 520
+      : isStatement
+        ? (hasEyebrow ? 320 : 280)
+        : cover
+          ? 360
+          : (splitMode === 'default' && !isPhotoSplit ? 152 : 168);
+  const textX = slide.layout === 'photo-split-right' ? 1020 : splitMode === 'split-right' ? 1260 : 80;
+  const textMaxW = isPhotoSplit ? 820 : isFullBleedPhoto ? 960 : splitMode === 'default' ? 1760 : 580;
 
   const title = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
-  const bodyTop = (title.at(-1)?.y ?? titleY - titleLineHeight) + (splitMode === 'default' ? 64 : 56);
+  const bodyTop = (title.at(-1)?.y ?? titleY - titleLineHeight) + (isManifesto ? 74 : splitMode === 'default' ? 64 : 56);
   const body = slide.body
-    ? layoutText(slide.body, textX, bodyTop, textMaxW, cover ? 34 : splitMode === 'default' ? 31 : 28, splitMode === 'default' ? 46 : 42, 400)
+    ? layoutText(slide.body, textX, bodyTop, textMaxW, isManifesto ? 36 : (cover || isStatement || isFullBleedPhoto ? 34 : splitMode === 'default' ? 31 : 28), splitMode === 'default' ? 48 : 42, 400)
     : [];
 
-  const last = body.at(-1) ?? title.at(-1);
-  const contentBottom = last ? last.bounds.y + last.bounds.height : 0;
-  const contentTop = Math.max(304, Math.ceil((contentBottom + 36) / 8) * 8);
-  const contentSlot = splitMode === 'split-left'
-    ? { x: 700, y: 120, width: 1140, height: 872 }
-    : splitMode === 'split-right'
-      ? { x: 80, y: 120, width: 1140, height: 872 }
-      : { x: 80, y: contentTop, width: 1760, height: Math.max(120, 992 - contentTop) };
+  const subtitle = rawSubtitle && template.id !== 'section'
+    ? isStatement
+      ? layoutText(rawSubtitle, textX, isManifesto ? 304 : 224, textMaxW, 24, 32, 700)
+      : layoutText(
+          rawSubtitle,
+          textX,
+          ((body.at(-1) ?? title.at(-1))?.y ?? titleY - titleLineHeight) + (body.length ? 48 : 52),
+          textMaxW,
+          26,
+          36,
+          600,
+        )
+    : [];
 
-  const smart = planGroups(template, slide.items ?? [], contentTop, slide.rows.length > 0);
+  const last = isStatement ? (body.at(-1) ?? title.at(-1)) : (subtitle.at(-1) ?? body.at(-1) ?? title.at(-1));
+  const contentBottom = last ? last.bounds.y + last.bounds.height : 0;
+  const contentTop = isStatement
+    ? ((slide.items?.length ?? 0) > 0 ? Math.max(contentBottom + 48, 640) : Math.max(contentBottom + 44, isManifesto ? 460 : 420))
+    : Math.max(304, Math.ceil((contentBottom + 36) / 8) * 8);
+  const contentSlot = isPhotoSplit
+    ? (slide.layout === 'photo-split-right'
+      ? { x: 80, y: 120, width: 880, height: 820 }
+      : { x: 960, y: 120, width: 880, height: 820 })
+    : splitMode === 'split-left'
+      ? { x: 700, y: 120, width: 1140, height: 820 }
+      : splitMode === 'split-right'
+        ? { x: 80, y: 120, width: 1140, height: 820 }
+        : { x: 80, y: contentTop, width: 1760, height: Math.max(120, 944 - contentTop) };
+
+  const smart = planGroups(template, slide.items ?? [], contentTop, slide.rows.length > 0, slide.layout);
   const chartTop = smart.groups.length ? smart.bottom + 40 : contentTop;
   const chartHeight = 60 + Math.min(84 * slide.rows.length, 350);
   const usesLegacyRowChart = (isGroup || template.id === 'standard') && slide.rows.length > 0;
   const canFit = smart.canFit &&
-    (!cover || template.id === 'user_testimonial' || !slide.rows.length) &&
+    ((!cover && !isStatement) || template.id === 'user_testimonial' || !slide.rows.length) &&
     (usesLegacyRowChart ? chartTop + chartHeight <= 1000 : Math.max(contentBottom, smart.bottom) <= 1000) &&
-    [...title, ...body].every(({ bounds }) => bounds.width <= textMaxW) &&
+    [...title, ...body, ...subtitle].every(({ bounds }) => bounds.width <= textMaxW) &&
     smart.groups.every((item) => [...item.title, ...item.body].every(({ bounds }) => bounds.x + bounds.width <= item.x + item.width - 32));
 
   return {
     title,
     body,
+    subtitle,
     chartTop,
-    tone,
+    tone: isStatement && slide.layout === 'light' ? ('paper' as const) : tone,
     layoutMode: splitMode,
     headerX: textX,
     headerWidth: textMaxW,

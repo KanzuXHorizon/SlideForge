@@ -1,0 +1,16 @@
+{
+  "theme": { "id": "scientific-research", "name": "Scientific Research" },
+  "locale": "en-US",
+  "template": { "id": "compare_horizontal_bars" },
+  "layout": "default",
+  "title": "Targeted caching raised cache-hit efficiency across all four regions.",
+  "visualData": {
+    "valueUnit": "%",
+    "sourceLabel": "Source: Production Telemetry (Q2 vs Q3)",
+    "categories": ["US-East", "EU-Central", "AP-Southeast", "SA-East"],
+    "series": [
+      { "name": "Q2 Baseline", "values": [54, 48, 41, 36] },
+      { "name": "Q3 Post-Tuning", "values": [86, 82, 79, 71] }
+    ]
+  }
+}

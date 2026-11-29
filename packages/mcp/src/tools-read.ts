@@ -8,12 +8,25 @@ export function registerReadTools(
   studio: Studio,
   available: string[],
 ) {
-  tool('get_context', 'Read workspace configuration, locales, themes and active capabilities.', z.strictObject({}), readHints, () =>
+  tool('get_context', 'Read workspace configuration, locales, themes, icons, layout modes, and skill entrypoints.', z.strictObject({}), readHints, () =>
     ok('Workspace context.', {
       locales: ['en-US', 'vi-VN'],
       aspectRatio: '16:9',
       themes: studio.listThemes(),
       templateCount: studio.listTemplates().length,
+      iconCount: studio.iconCount(),
+      layoutModes: [
+        'default', 'split-left', 'split-right', 'before-after', 'compare-neutral', 'compare-clean', 'light',
+        'bento', 'open-metaphor', 'priority-focus', 'visual-before-after', 'manifesto',
+        'photo-full-bleed', 'photo-split-left', 'photo-split-right',
+      ],
+      skillEntrypoint: 'slideforge://skills/slide-authoring',
+      availableSkills: [
+        'slide-authoring', 'presentation-planning', 'design-principles', 'layout-selection',
+        'typography', 'themes-and-colors', 'brand-and-masters', 'component-catalog', 'diagrams-and-flows',
+        'icons', 'charts', 'images-and-assets', 'speaker-notes',
+        'visual-quality', 'export-fidelity', 'anti-patterns', 'examples',
+      ],
       offlineMode: true,
     }));
 
@@ -50,11 +63,11 @@ export function registerReadTools(
     z.strictObject({ deckId: z.uuid().optional() }), readHints, ({ deckId }) =>
       ok('Stored assets.', { assets: studio.listAssets(deckId) }));
 
-  tool('search_icons', 'Search built-in semantic icons.',
-    z.strictObject({ query: z.string().max(64).optional(), limit: z.number().int().min(1).max(50).optional() }), readHints, ({ query, limit }) =>
-      ok('Matching icons.', { icons: studio.searchIcons(query, limit) }));
+  tool('search_icons', 'Search 2,151 built-in Lucide semantic icons (supports EN/VI queries).',
+    z.strictObject({ query: z.string().max(64).optional(), limit: z.number().int().min(1).max(50).optional(), locale: localeTagSchema.optional() }), readHints, ({ query, limit, locale }) =>
+      ok('Matching icons.', { icons: studio.searchIcons(query, limit, locale) }));
 
-  tool('render_slide', 'Return a resource URI for a canonical SVG frame.',
+  tool('render_slide', 'Return a resource URI for a canonical 1920x1080 SVG frame. Always inspect rendered frames or PNG exports visually before delivering.',
     slideInput.extend({
       timeMs: z.number().int().min(0).max(120_000).optional(),
       locale: localeTagSchema.optional(),
@@ -65,19 +78,26 @@ export function registerReadTools(
       }
       const index = input.timeMs ?? 'static';
       const uri = `slideforge://decks/${input.deckId}/slides/${input.slideId}/revisions/${current.revision}/frames/${index}`;
-      return ok('Slide frame available as an SVG resource.', { uri, revision: current.revision, mimeType: 'image/svg+xml' });
+      return ok('Slide frame available as an SVG resource. Read this URI or export PNGs to visually inspect the layout.', { uri, revision: current.revision, mimeType: 'image/svg+xml' });
     });
 
-  tool('validate_slide', 'Validate layout, typography, contrast and collisions for a slide.',
+  tool('validate_slide', 'Validate layout, typography, contrast, collisions, and communication critique for a slide.',
     slideInput.extend({ locale: localeTagSchema.optional() }), readHints, (input) => {
       const d = getDeck(studio, input);
       const s = getSlide(studio, input);
-      return ok('Slide validation result.', studio.inspectQuality(s, input.locale ?? d.sourceLocale ?? 'en-US'));
+      const locale = input.locale ?? d.sourceLocale ?? 'en-US';
+      return ok('Slide validation result.', {
+        ...studio.inspectQuality(s, locale, d.theme),
+        critique: studio.critiqueSlide(input.deckId, input.slideId, locale),
+      });
     });
 
-  tool('validate_deck', 'Validate all active slides in a presentation across locales.',
+  tool('validate_deck', 'Validate all active slides in a presentation across locales and run deck-level preflight critique.',
     deckInput.extend({ locales: z.array(localeTagSchema).max(2).optional() }), readHints, ({ deckId, revision, locales }) =>
-      ok('Deck validation result.', studio.validateDeck(deckId, revision, locales)));
+      ok('Deck validation result.', {
+        ...studio.validateDeck(deckId, revision, locales),
+        preflight: studio.preflightDeck(deckId, revision, locales?.[0]),
+      }));
 
   tool('preview_commands', 'Dry-run a typed command batch against a deck revision without persisting.',
     batchCommandSchema.omit({ operation: true }), readHints, (input) =>

@@ -24,6 +24,35 @@ export type DesignCritique = {
   recommendedVariants: Array<'default' | 'split-left' | 'split-right'>;
 };
 
+export type CompositionFingerprint = {
+  slideId: string;
+  titleZone: 'cover-center' | 'lower-left' | 'top-left' | 'split-left' | 'split-right' | 'none';
+  hasHeaderChrome: boolean;
+  surfaceMode: 'full-bleed-dark' | 'cover-dark' | 'open-unboxed' | 'boxed-cards' | 'data-plot' | 'mixed';
+  visualWeight: 'text-dominant' | 'visual-dominant' | 'chart-dominant' | 'balanced';
+  archetype: string;
+  cardCount: number;
+};
+
+export type RubricScore = {
+  total: number;
+  method: 'deterministic-and-heuristic';
+  humanVisualReviewRequired: true;
+  hardFailures: string[];
+  dimensions: {
+    contentFidelity: number;
+    typography: number;
+    composition: number;
+    hierarchy: number;
+    polish: number;
+    visualCommunication: number;
+    diversity: number;
+    brandConsistency: number;
+    exportReliability: number;
+    accessibility: number;
+  };
+};
+
 export type DeckPreflightReport = {
   deckId: string;
   revision: number;
@@ -38,6 +67,8 @@ export type DeckPreflightReport = {
     notesCoverage: number;
     slidesAudited: number;
   };
+  compositionFingerprints: CompositionFingerprint[];
+  rubric: RubricScore;
   slideCritiques: Array<{
     slideId: string;
     title: string;
@@ -261,6 +292,72 @@ export function critiqueSlideDesign(
   };
 }
 
+function buildFingerprint(slide: Slide, scene: Scene): CompositionFingerprint {
+  const tplId: string = slide.template?.id ?? 'standard';
+  const layout = slide.layout ?? 'default';
+  const isCover = tplId === 'title' || tplId === 'cover' || tplId === 'section' || tplId === 'conclusion' || layout === 'cover' || layout === 'center';
+  const titleZone: CompositionFingerprint['titleZone'] = !slide.title.trim()
+    ? 'none'
+    : layout === 'photo-full-bleed'
+      ? 'lower-left'
+      : isCover
+        ? 'cover-center'
+        : layout === 'split-left' || layout === 'photo-split-left'
+          ? 'split-left'
+          : layout === 'split-right' || layout === 'photo-split-right'
+            ? 'split-right'
+            : 'top-left';
+
+  const hasHeaderChrome = scene.marks.some((m) => m.targetId === 'master:header' || (m.kind === 'line' && m.y1 < 180));
+  const cardCount = scene.marks.filter((m) =>
+    m.kind === 'rect'
+    && m.fill !== 'none'
+    && m.targetId !== 'bg'
+    && m.targetId !== 'chart'
+    && m.width >= 180
+    && m.height >= 120
+    && m.width < scene.width * 0.92,
+  ).length;
+  const hasImage = scene.marks.some((m) => m.kind === 'image' && m.targetId !== 'brand:logo');
+  const hasChart = scene.marks.some((m) => m.targetId === 'chart');
+
+  const surfaceMode: CompositionFingerprint['surfaceMode'] = layout === 'photo-full-bleed'
+    ? 'full-bleed-dark'
+    : isCover || tplId === 'headline2'
+      ? (layout === 'manifesto' ? 'open-unboxed' : 'cover-dark')
+      : layout === 'open-metaphor'
+        ? 'open-unboxed'
+        : hasChart || tplId === 'tbl' || tplId === 'table' || tplId.startsWith('chart_')
+          ? 'data-plot'
+          : cardCount >= 2
+            ? 'boxed-cards'
+            : cardCount === 0
+              ? 'open-unboxed'
+              : 'mixed';
+
+  const visualWeight: CompositionFingerprint['visualWeight'] = hasChart
+    ? 'chart-dominant'
+    : hasImage || layout === 'visual-before-after' || layout === 'open-metaphor'
+      ? 'visual-dominant'
+      : cardCount >= 2 || Boolean(slide.items?.length)
+        ? 'balanced'
+        : 'text-dominant';
+
+  const archetype = layout !== 'default' && layout !== 'light'
+    ? layout
+    : tplId;
+
+  return {
+    slideId: slide.id,
+    titleZone,
+    hasHeaderChrome,
+    surfaceMode,
+    visualWeight,
+    archetype,
+    cardCount,
+  };
+}
+
 export function auditDeckPreflight(
   deck: Deck,
   compiledSlides: ReadonlyArray<{ slide: Slide; scene: Scene; issues?: readonly CritiqueIssue[] }>,
@@ -272,6 +369,7 @@ export function auditDeckPreflight(
     templateId: slide.template?.id ?? 'standard',
     critique: critiqueSlideDesign(slide, scene, issues, locale),
   }));
+  const compositionFingerprints = compiledSlides.map(({ slide, scene }) => buildFingerprint(slide, scene));
 
   const deckFindings: DeckPreflightReport['deckFindings'] = [];
   const visible = compiledSlides.map((s) => s.slide);
@@ -295,7 +393,7 @@ export function auditDeckPreflight(
     });
   }
   const firstTemplate = visible[0]?.template?.id ?? 'standard';
-  const hasCoverSlide = firstTemplate === 'title' || firstTemplate === 'cover' || firstTemplate === 'headline2' || firstTemplate === 'section';
+  const hasCoverSlide = firstTemplate === 'title' || firstTemplate === 'cover' || firstTemplate === 'headline2' || firstTemplate === 'section' || visible[0]?.layout === 'photo-full-bleed';
 
   if (visible.length >= 3 && !hasCoverSlide) {
     deckFindings.push({
@@ -329,7 +427,55 @@ export function auditDeckPreflight(
     });
   }
 
+  // Structural composition diversity & anti-slop checks
+  const bodyFingerprints = compositionFingerprints.slice(hasCoverSlide ? 1 : 0);
+  let maxCompRun = 0;
+  let compRun = 0;
+  let prevCompKey = '';
+  for (const fp of bodyFingerprints) {
+    const key = `${fp.titleZone}:${fp.surfaceMode}:${fp.archetype}`;
+    if (key === prevCompKey) {
+      compRun += 1;
+    } else {
+      compRun = 1;
+      prevCompKey = key;
+    }
+    if (compRun > maxCompRun) maxCompRun = compRun;
+  }
+  if (visible.length >= 4 && maxCompRun >= 3) {
+    deckFindings.push({
+      category: 'design',
+      severity: 'warning',
+      code: 'MONOTONOUS_COMPOSITION_FINGERPRINT',
+      message: `${maxCompRun} consecutive body slides share the exact same composition fingerprint (${prevCompKey}).`,
+      suggestion: 'Vary title placement, card vs. unboxed metaphor geometry, or split/data compositions.',
+    });
+  }
+
+  const boxedBodyCount = bodyFingerprints.filter((fp) => fp.cardCount >= 2 && fp.surfaceMode === 'boxed-cards').length;
+  if (visible.length >= 4 && bodyFingerprints.length >= 3 && boxedBodyCount / bodyFingerprints.length >= 0.75) {
+    deckFindings.push({
+      category: 'design',
+      severity: 'warning',
+      code: 'CARD_MONOCULTURE',
+      message: `${boxedBodyCount} of ${bodyFingerprints.length} body slides rely on multi-card grids; introduce open metaphors, data plots, splits, or priority focus.`,
+      suggestion: 'Replace repetitive card grids with open-metaphor, priority-focus, bento, photo-split, or data chart layouts.',
+    });
+  }
+
+  const subtitleTopLeft = visible.filter((s, idx) => Boolean(s.visualData?.subtitle?.trim()) && compositionFingerprints[idx]?.titleZone === 'top-left').length;
+  if (visible.length >= 4 && subtitleTopLeft / visible.length >= 0.75) {
+    deckFindings.push({
+      category: 'design',
+      severity: 'info',
+      code: 'REPETITIVE_SUBTITLE_STACK',
+      message: `${subtitleTopLeft} of ${visible.length} slides repeat identical top-left title + subtitle + card stacks.`,
+      suggestion: 'Omit redundant subtitles on self-explanatory slides or vary visual openings.',
+    });
+  }
+
   const distinctTemplates = new Set(visible.map((s) => s.template?.id ?? 'standard')).size;
+  const distinctArchetypes = new Set(compositionFingerprints.map((fp) => `${fp.surfaceMode}:${fp.archetype}`)).size;
   const templateDiversity = visible.length ? Number((distinctTemplates / visible.length).toFixed(2)) : 0;
   const notesCount = visible.filter((s) => Boolean(s.notes?.trim())).length;
   const notesCoverage = visible.length ? Number((notesCount / visible.length).toFixed(2)) : 0;
@@ -356,6 +502,67 @@ export function auditDeckPreflight(
     else if (f.severity === 'warning') warningCount += 1;
   }
 
+  // Calibrated 10-dimension 100-point rubric
+  const allIssues = [...slideCritiques.flatMap((s) => s.critique.issues), ...deckFindings];
+  const countCode = (code: string) => allIssues.filter((i) => i.code === code).length;
+  const totalContrastFailures = slideCritiques.reduce((sum, s) => sum + s.critique.metrics.contrastFailures, 0);
+  const totalOverflows = slideCritiques.reduce((sum, s) => sum + s.critique.metrics.overflowIssues, 0);
+  const clamp10 = (v: number) => Math.max(0, Math.min(10, Math.round(v)));
+
+  const contentFidelity = visible.length
+    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
+    : 0;
+  const typography = visible.length
+    ? clamp10(10 - countCode('FONT_TOO_SMALL') * 2 - countCode('LONG_HEADLINE') * 1 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
+    : 0;
+  const composition = visible.length
+    ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('CARD_MONOCULTURE') * 2)
+    : 0;
+  const hierarchy = visible.length
+    ? clamp10(10 - (visible.length >= 3 && !hasCoverSlide ? 1.5 : 0) - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REPEATED_HEADLINE') * 2)
+    : 0;
+  const polish = visible.length
+    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - countCode('EMPTY_SLIDE') * 3)
+    : 0;
+  const visualSlides = compositionFingerprints.filter((fp) => fp.visualWeight !== 'text-dominant').length;
+  const visualCommunication = visible.length
+    ? clamp10(4 + (visualSlides / visible.length) * 6 - countCode('UNDERUSED_PANEL') * 1)
+    : 0;
+  const archetypeRatio = visible.length ? Math.min(1, distinctArchetypes / Math.min(visible.length, 6)) : 0;
+  const diversity = visible.length
+    ? clamp10(3 + archetypeRatio * 7 - countCode('MONOTONOUS_COMPOSITION_FINGERPRINT') * 2.5 - countCode('CONSECUTIVE_TEMPLATE_REPEAT') * 2)
+    : 0;
+  const hasMasterOrBrand = Boolean(deck.theme?.brand?.organization || deck.theme?.brand?.primaryLogoSha256 || deck.theme?.master?.footer);
+  const brandConsistency = visible.length
+    ? clamp10((hasMasterOrBrand ? 10 : 8) - (totalContrastFailures > 0 ? 2 : 0))
+    : 0;
+  const missingImages = visible.filter((s) => (s.template?.id === 'image' || s.layout === 'photo-full-bleed') && !s.visualData?.mediaMeta?.assetSha256 && !s.reference?.images?.length).length;
+  const exportReliability = visible.length
+    ? clamp10(10 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5 - missingImages * 1.5)
+    : 0;
+  const accessibility = visible.length
+    ? clamp10(10 - totalContrastFailures * 3 - countCode('FONT_TOO_SMALL') * 2 - countCode('EMPTY_SLIDE') * 2)
+    : 0;
+
+  const dimensions = {
+    contentFidelity,
+    typography,
+    composition,
+    hierarchy,
+    polish,
+    visualCommunication,
+    diversity,
+    brandConsistency,
+    exportReliability,
+    accessibility,
+  };
+  const total = Object.values(dimensions).reduce((a, b) => a + b, 0);
+  const hardFailures: string[] = [];
+  if (!visible.length) hardFailures.push('NO_VISIBLE_SLIDES');
+  if (totalContrastFailures > 0) hardFailures.push(`CONTRAST_FAILURE:${totalContrastFailures}`);
+  if (totalOverflows > 0) hardFailures.push(`OVERFLOW_OR_SAFE_AREA:${totalOverflows}`);
+  if (countCode('UNTRANSLATED_VISUAL_BOILERPLATE') > 0) hardFailures.push('UNTRANSLATED_VISUAL_BOILERPLATE');
+
   return {
     deckId: deck.id,
     revision: deck.revision,
@@ -369,6 +576,14 @@ export function auditDeckPreflight(
       hasCoverSlide,
       notesCoverage,
       slidesAudited: visible.length,
+    },
+    compositionFingerprints,
+    rubric: {
+      total,
+      method: 'deterministic-and-heuristic',
+      humanVisualReviewRequired: true,
+      hardFailures,
+      dimensions,
     },
     slideCritiques,
     deckFindings,

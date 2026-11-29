@@ -81,6 +81,8 @@ export const tableDataSchema = z.strictObject({
   rows: z.array(z.array(z.union([shortLabel, z.number(), z.null()])).max(12)).max(24),
   align: z.array(z.enum(['left', 'right', 'center'])).max(12).optional(),
   heatmap: z.boolean().optional(),
+  highlightRow: z.number().int().min(0).max(23).optional(),
+  summaryRow: z.boolean().optional(),
 });
 
 export const diagramDataSchema = z.strictObject({
@@ -179,6 +181,7 @@ export const visualDataSchema = z.strictObject({
   }).optional(),
   mediaMeta: z.strictObject({
     url: shortLabel.optional(),
+    assetSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     caption: mediumText.optional(),
     alt: mediumText.optional(),
     durationSec: z.number().min(0).max(86400).optional(),
@@ -189,6 +192,20 @@ export const visualDataSchema = z.strictObject({
       width: z.number().positive().max(1),
       height: z.number().positive().max(1),
     }).optional(),
+    fit: z.enum(['contain', 'cover']).optional(),
+    overlay: z.enum(['none', 'dark-scrim', 'gradient-bottom', 'gradient-left']).optional(),
+    mask: z.enum(['none', 'rounded', 'circle']).optional(),
+  }).optional(),
+  masterOverride: z.strictObject({
+    hideHeader: z.boolean().optional(),
+    hideFooter: z.boolean().optional(),
+    hideLogo: z.boolean().optional(),
+    headerStyle: z.enum(['theme', 'minimal', 'none']).optional(),
+  }).optional(),
+  visualComparison: z.strictObject({
+    beforeLines: z.number().int().min(4).max(14).optional(),
+    afterHeadline: shortLabel.optional(),
+    afterIcon: z.string().regex(/^[a-z0-9-]{1,64}$/).optional(),
   }).optional(),
   placeholder: z.strictObject({
     state: z.enum(['draft', 'generating', 'failed']),

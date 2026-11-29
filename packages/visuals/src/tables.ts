@@ -22,11 +22,14 @@ function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
     align: ['left', 'right', 'right', 'right'] as Array<'left' | 'right' | 'center'>,
     heatmap: false,
   };
-  const marks: Mark[] = [surfaceBox(slot, theme, 'table')];
   const cols = table.headers.length;
   const rows = table.rows.slice(0, 8);
+  const hasSource = Boolean(slide.visualData?.sourceLabel?.trim());
+  const sourceReserve = hasSource ? 42 : 0;
   const colW = (slot.width - 48) / Math.max(1, cols);
-  const rowH = Math.min(72, (slot.height - 48) / (rows.length + 1));
+  const rowH = Math.min(72, (slot.height - 48 - sourceReserve) / (rows.length + 1));
+  const tableBoxH = Math.min(slot.height, Math.round(48 + (rows.length + 1) * rowH + sourceReserve));
+  const marks: Mark[] = [surfaceBox({ ...slot, height: tableBoxH }, theme, 'table')];
   const x0 = slot.x + 24;
   const y0 = slot.y + 24;
   const headerFill = theme.accent;
@@ -42,19 +45,32 @@ function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
   });
   rows.forEach((row, ri) => {
     const ry = y0 + (ri + 1) * rowH;
-    const bg = ri % 2 === 0 ? theme.background : theme.surfaceAlt;
+    const isHighlighted = table.highlightRow === ri;
+    const isSummary = Boolean(table.summaryRow) && ri === rows.length - 1;
+    const bg = isHighlighted ? theme.accentSoft : ri % 2 === 0 ? theme.background : theme.surfaceAlt;
+    const cellInk = isHighlighted ? contrastTextFor(theme.accentSoft) : theme.ink;
     marks.push({ kind: 'rect', x: x0, y: ry, width: slot.width - 48, height: rowH, fill: bg, targetId: 'table' });
+    if (isSummary) {
+      marks.push({ kind: 'line', x1: x0, y1: ry, x2: x0 + slot.width - 48, y2: ry, stroke: theme.ink, strokeWidth: 2, targetId: 'table' });
+    } else {
+      marks.push({ kind: 'line', x1: x0, y1: ry + rowH, x2: x0 + slot.width - 48, y2: ry + rowH, stroke: theme.border, strokeWidth: 1, targetId: 'table' });
+    }
     table.headers.forEach((_, ci) => {
       const cell = row[ci];
       const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell) : String(cell);
       const al = table.align?.[ci] === 'right' ? 'end' : table.align?.[ci] === 'center' ? 'middle' : 'start';
       const tx = al === 'end' ? x0 + (ci + 1) * colW - 18 : al === 'middle' ? x0 + ci * colW + colW / 2 : x0 + ci * colW + 18;
       marks.push(makeText(text, tx, ry + rowH / 2 + 8, 22, {
-        align: al, weight: ci === 0 ? 600 : 400, tabularNums: typeof cell === 'number' || al === 'end',
-        maxWidth: colW - 28, fill: theme.ink, backgroundFill: bg, targetId: 'table',
+        align: al, weight: ci === 0 || isHighlighted || isSummary ? 700 : 400, tabularNums: typeof cell === 'number' || al === 'end',
+        maxWidth: colW - 28, fill: cellInk, backgroundFill: bg, targetId: 'table',
       }));
     });
   });
+  if (hasSource && slide.visualData?.sourceLabel) {
+    marks.push(makeText(slide.visualData.sourceLabel.trim(), x0, y0 + (rows.length + 1) * rowH + 30, 20, {
+      fill: theme.muted, maxWidth: slot.width - 48, backgroundFill: surfaceFill(theme), targetId: 'table', textRole: 'chart',
+    }));
+  }
   return marks;
 }
 

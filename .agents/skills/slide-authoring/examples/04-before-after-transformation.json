@@ -1,0 +1,27 @@
+{
+  "theme": { "id": "minimal-swiss", "name": "Minimal Swiss" },
+  "locale": "en-US",
+  "template": { "id": "stackDiagram" },
+  "layout": "before-after",
+  "title": "Keep what matters",
+  "body": "Cut extra words so your audience hears your voice.",
+  "items": [
+    {
+      "id": "44444444-4444-4444-8444-444444444001",
+      "badge": "BEFORE",
+      "icon": "file-text",
+      "title": "Too many words",
+      "body": "Dense paragraphs force listeners to read instead of listening to you."
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444002",
+      "badge": "AFTER",
+      "icon": "lightbulb",
+      "title": "One clear idea",
+      "body": "One focused visual frees time to explain clearly and connect with the room."
+    }
+  ],
+  "visualData": {
+    "subtitle": "Ask first: What is the one thing I want people to remember?"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "theme": { "id": "minimal-swiss", "name": "Minimal Swiss" },
+  "locale": "en-US",
+  "template": { "id": "headline2" },
+  "layout": "light",
+  "title": "Do less. Do it better.",
+  "body": "Less does not mean doing nothing — it means keeping what matters and doing it well.",
+  "items": [
+    {
+      "id": "55555555-5555-4555-8555-555555555001",
+      "title": "When studying",
+      "body": "Pick one priority task and finish it before switching."
+    },
+    {
+      "id": "55555555-5555-4555-8555-555555555002",
+      "title": "When presenting",
+      "body": "Keep one clear takeaway per slide and speak calmly."
+    }
+  ],
+  "visualData": {
+    "subtitle": "KEY TAKEAWAY"
+  }
+}

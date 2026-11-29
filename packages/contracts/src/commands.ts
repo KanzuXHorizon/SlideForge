@@ -77,7 +77,10 @@ export const templateChoiceSchema = z.discriminatedUnion('id', [
 
 export const smartItemsSchema = z.array(z.strictObject({
   id: entityId, title: displayText.max(100), body: displayText.max(240),
-  icon: z.enum(['circle', 'check', 'diamond']).optional(),
+  icon: z.string().regex(/^[a-z0-9-]{1,64}$/).optional(),
+  badge: displayText.max(40).optional(),
+  state: z.enum(['default', 'active', 'muted', 'before', 'after']).optional(),
+  accentColor: hexColor.optional(),
 })).max(10).refine((items) => new Set(items.map(({ id }) => id)).size === items.length, 'Item identities must be unique.');
 
 export const rectGeometrySchema = z.strictObject({
@@ -100,11 +103,39 @@ export const objectShapeSchema = z.strictObject({
   text: displayText.max(400).optional(),
 });
 
+export const brandKitSchema = z.strictObject({
+  organization: displayText.max(80).optional(),
+  primaryLogoSha256: sha256.optional(),
+  darkLogoSha256: sha256.optional(),
+  logoPlacement: z.enum(['top-right', 'bottom-right', 'bottom-left', 'none']).optional(),
+  logoMaxHeight: z.number().min(24).max(96).optional(),
+  secondaryAccent: hexColor.optional(),
+});
+
+export const slideMasterSchema = z.strictObject({
+  header: z.strictObject({
+    show: z.boolean().optional(),
+    style: z.enum(['theme', 'minimal', 'none']).optional(),
+    label: displayText.max(60).optional(),
+    showProgress: z.boolean().optional(),
+  }).optional(),
+  footer: z.strictObject({
+    left: displayText.max(120).optional(),
+    center: displayText.max(120).optional(),
+    right: displayText.max(120).optional(),
+    showSlideNumber: z.boolean().optional(),
+    showTotalSlides: z.boolean().optional(),
+  }).optional(),
+  suppressOn: z.array(z.enum(['cover', 'divider', 'statement', 'photo'])).max(4).optional(),
+});
+
 export const themeSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   name: displayText.trim().min(1).max(80),
   accent: hexColor.optional(),
   background: hexColor.optional(),
+  brand: brandKitSchema.optional(),
+  master: slideMasterSchema.optional(),
 });
 
 export const sourceRecordSchema = z.strictObject({

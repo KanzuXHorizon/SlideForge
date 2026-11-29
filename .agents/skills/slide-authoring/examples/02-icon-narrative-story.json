@@ -1,0 +1,31 @@
+{
+  "theme": { "id": "minimal-swiss", "name": "Minimal Swiss" },
+  "locale": "en-US",
+  "template": { "id": "textgrid_vertical_icons" },
+  "layout": "default",
+  "title": "Too much. Too fast.",
+  "body": "Three lessons from my first talk on smartphone notifications.",
+  "items": [
+    {
+      "id": "22222222-2222-4222-8222-222222222001",
+      "icon": "layers",
+      "title": "Overloaded slides",
+      "body": "Packed in too many facts and numbers at once."
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222002",
+      "icon": "gauge",
+      "title": "Rushed delivery",
+      "body": "Felt nervous, spoke too fast, and forgot details."
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222003",
+      "icon": "users",
+      "title": "Teacher's feedback",
+      "body": "Slow down, make eye contact, and focus on clarity."
+    }
+  ],
+  "visualData": {
+    "subtitle": "Lesson: A good talk is measured by what people understand, not how much we say."
+  }
+}

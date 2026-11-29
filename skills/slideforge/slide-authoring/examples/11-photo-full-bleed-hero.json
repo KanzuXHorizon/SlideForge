@@ -1,0 +1,19 @@
+{
+  "theme": { "id": "editorial-premium", "name": "Editorial Hero" },
+  "locale": "en-US",
+  "template": { "id": "image" },
+  "layout": "photo-full-bleed",
+  "title": "Clarity is what remains when you remove noise.",
+  "body": "Full-bleed photographic framing paired with directional scrim contrast.",
+  "visualData": {
+    "subtitle": "FIELD OBSERVATION · STUDIO ARCHITECTURE",
+    "footer": "Editorial Design Series | Slide 02",
+    "mediaMeta": {
+      "fit": "cover",
+      "overlay": "gradient-left",
+      "alt": "Clean minimalist architectural workspace bathed in natural light",
+      "caption": "Architectural daylight composition"
+    },
+    "masterOverride": { "hideHeader": true }
+  }
+}

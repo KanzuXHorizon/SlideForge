@@ -1,0 +1,26 @@
+{
+  "theme": { "id": "minimal-swiss", "name": "Minimal Swiss" },
+  "locale": "en-US",
+  "template": { "id": "stackDiagram" },
+  "layout": "compare-neutral",
+  "title": "Less Is More",
+  "body": "Two ways to express the exact same rule.",
+  "items": [
+    {
+      "id": "11111111-1111-4111-8111-111111111001",
+      "badge": "A",
+      "title": "Option A",
+      "body": "When you study, choose one task and finish it before you start another one."
+    },
+    {
+      "id": "11111111-1111-4111-8111-111111111002",
+      "badge": "B",
+      "title": "Option B",
+      "body": "Finish one task before starting another."
+    }
+  ],
+  "visualData": {
+    "subtitle": "Audience question: Which sentence is easier to read — A or B?",
+    "footer": "Student Presentation | Example 01"
+  }
+}

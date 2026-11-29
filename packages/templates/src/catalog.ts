@@ -16,6 +16,10 @@ export type TemplateDefinition = {
   archetype: TemplateArchetype;
   maxItems: number;
   tone: 'paper' | 'navy';
+  whenToUse?: string;
+  avoidWhen?: string;
+  supportedLayouts?: readonly string[];
+  dataFields?: readonly string[];
 };
 
 export const referenceTemplates: ReadonlyArray<TemplateDefinition> = [

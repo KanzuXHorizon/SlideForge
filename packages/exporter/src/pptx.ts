@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import JSZip from 'jszip';
-import { targetBounds } from '@slideforge/scene';
+import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, Slide } from '@slideforge/contracts';
 import type { Mark } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
@@ -15,12 +15,74 @@ export function waterfallUsesShapes(slide: Slide): boolean {
   return slide.template?.id === 'chart_waterfall' && Boolean(slide.visualData?.waterfall?.length);
 }
 
-function shapePaint(mark: { fill: string; stroke?: string; strokeWidth?: number; opacity?: number }) {
+function shapePaint(mark: {
+  fill: string;
+  stroke?: string;
+  strokeWidth?: number;
+  opacity?: number;
+  gradient?: { from: string; to: string; fromOpacity?: number; toOpacity?: number };
+}) {
+  if (mark.gradient) {
+    const o1 = mark.gradient.fromOpacity ?? 1;
+    const o2 = mark.gradient.toOpacity ?? 1;
+    const avgOpacity = Math.max(0, Math.min(1, (o1 + o2) / 2)) * (mark.opacity ?? 1);
+    const transparency = Math.round(100 * (1 - avgOpacity));
+    return {
+      line: mark.stroke ? { color: hex(mark.stroke), width: (mark.strokeWidth ?? 1) / 2, transparency } : { transparency: 100 },
+      fill: { color: hex(mark.gradient.from), transparency },
+    };
+  }
   const transparency = 100 * (1 - (mark.opacity ?? 1));
   return {
     line: mark.stroke ? { color: hex(mark.stroke), width: (mark.strokeWidth ?? 1) / 2, transparency } : { transparency: 100 },
     fill: mark.fill === 'none' ? { type: 'none' as const } : { color: hex(mark.fill), transparency },
   };
+}
+
+function isIconVectorMark(mark: Mark): boolean {
+  if (mark.kind === 'path') return true;
+  if (mark.allowOverlapGroup !== 'icon') return false;
+  return mark.kind === 'line' || mark.kind === 'polygon' || ((mark.kind === 'rect' || mark.kind === 'ellipse') && mark.fill === 'none');
+}
+
+function escapeXml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function vectorMarkSvg(mark: Mark): string {
+  const stroke = 'stroke' in mark && mark.stroke ? ` stroke="${escapeXml(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"` : '';
+  const cap = 'strokeLinecap' in mark && mark.strokeLinecap ? ` stroke-linecap="${mark.strokeLinecap}"` : '';
+  const join = 'strokeLinejoin' in mark && mark.strokeLinejoin ? ` stroke-linejoin="${mark.strokeLinejoin}"` : '';
+  switch (mark.kind) {
+    case 'path':
+      return `<path d="${escapeXml(mark.d)}" fill="${mark.fill ? escapeXml(mark.fill) : 'none'}"${stroke}${cap}${join}/>`;
+    case 'line':
+      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}"${stroke}${cap}/>`;
+    case 'rect':
+      return `<rect x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" rx="${mark.radius ?? 0}" fill="${escapeXml(mark.fill)}"${stroke}/>`;
+    case 'ellipse':
+      return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escapeXml(mark.fill)}"${stroke}/>`;
+    case 'polygon':
+      return `<polygon points="${mark.points.map(([px, py]) => `${px},${py}`).join(' ')}" fill="${escapeXml(mark.fill)}"${stroke}/>`;
+    default:
+      return '';
+  }
+}
+
+function addIconCluster(page: ReturnType<Writer['addSlide']>, cluster: Mark[]) {
+  const boxes = cluster.map((m) => markBounds(m));
+  const pad = 2;
+  const minX = Math.min(...boxes.map((b) => b.x)) - pad;
+  const minY = Math.min(...boxes.map((b) => b.y)) - pad;
+  const maxX = Math.max(...boxes.map((b) => b.x + b.width)) + pad;
+  const maxY = Math.max(...boxes.map((b) => b.y + b.height)) + pad;
+  const width = Math.max(4, maxX - minX);
+  const height = Math.max(4, maxY - minY);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}">${cluster.map(vectorMarkSvg).join('')}</svg>`;
+  page.addImage({
+    data: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
+    x: inch(minX), y: inch(minY), w: inch(width), h: inch(height),
+  });
 }
 
 function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark, resolve: (id: string) => AssetBlob | undefined) {
@@ -35,11 +97,13 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       const { bounds } = mark;
       if (!mark.text.trim()) return;
       const fontFace = mark.fontFamily === 'serif' ? 'Lora' : mark.fontFamily === 'mono' ? 'JetBrains Mono' : 'Inter';
+      const align = mark.align === 'middle' ? 'center' : mark.align === 'end' ? 'right' : 'left';
+      const padX = align === 'center' ? 12 : align === 'right' ? 24 : 0;
       page.addText(mark.text, {
-        x: inch(bounds.x), y: inch(bounds.y - 4), w: inch(bounds.width + 16),
+        x: inch(bounds.x - padX), y: inch(bounds.y - 4), w: inch(bounds.width + 24),
         h: inch(Math.max(bounds.height + 12, mark.size * 1.2)), margin: 0,
         fontFace, fontSize: mark.size / 2, bold: (mark.weight ?? 400) >= 600,
-        color: hex(mark.fill), align: 'left', valign: 'middle',
+        color: hex(mark.fill), align, valign: 'middle',
       });
       break;
     }
@@ -53,17 +117,28 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       page.addShape(pptx.ShapeType.line, {
         x: inch(Math.min(mark.x1, mark.x2)), y: inch(Math.min(mark.y1, mark.y2)),
         w: inch(Math.abs(mark.x2 - mark.x1)), h: inch(Math.abs(mark.y2 - mark.y1)),
-        flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0, line: { color: hex(mark.stroke), width: 1 },
+        flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0, line: { color: hex(mark.stroke), width: Math.max(1, (mark.strokeWidth ?? 2) / 2) },
       });
       break;
     case 'image': {
       const image = resolve(mark.assetSha256);
       if (!image) throw new Error('PPTX image could not be resolved.');
       const data = `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
-      const scale = Math.min(mark.width / image.descriptor.width, mark.height / image.descriptor.height);
-      const width = image.descriptor.width * scale;
-      const height = image.descriptor.height * scale;
-      page.addImage({ data, x: inch(mark.x + (mark.width - width) / 2), y: inch(mark.y + (mark.height - height) / 2), w: inch(width), h: inch(height) });
+      if (mark.fit === 'cover') {
+        page.addImage({
+          data,
+          x: inch(mark.x),
+          y: inch(mark.y),
+          w: inch(mark.width),
+          h: inch(mark.height),
+          sizing: { type: 'cover', w: inch(mark.width), h: inch(mark.height) },
+        });
+      } else {
+        const scale = Math.min(mark.width / image.descriptor.width, mark.height / image.descriptor.height);
+        const width = image.descriptor.width * scale;
+        const height = image.descriptor.height * scale;
+        page.addImage({ data, x: inch(mark.x + (mark.width - width) / 2), y: inch(mark.y + (mark.height - height) / 2), w: inch(width), h: inch(height) });
+      }
       break;
     }
     case 'polygon': {
@@ -73,17 +148,26 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       const y = Math.min(...ys);
       const width = Math.max(...xs) - x;
       const height = Math.max(...ys) - y;
-      page.addShape(mark.points.length === 4 ? pptx.ShapeType.diamond : pptx.ShapeType.chevron, {
-        x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
-      });
+      if (mark.points.length === 3) {
+        const [tipX, tipY] = mark.points[0]!;
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+        const dx = tipX - cx;
+        const dy = tipY - cy;
+        const rotate = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 90 : 270) : (dy >= 0 ? 180 : 0);
+        page.addShape(pptx.ShapeType.triangle, {
+          x: inch(x), y: inch(y), w: inch(Math.max(4, width)), h: inch(Math.max(4, height)),
+          rotate, line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+        });
+      } else {
+        page.addShape(mark.points.length === 4 ? pptx.ShapeType.diamond : pptx.ShapeType.chevron, {
+          x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+        });
+      }
       break;
     }
     case 'path':
-      page.addShape(pptx.ShapeType.rect, {
-        x: inch(mark.bounds.x), y: inch(mark.bounds.y), w: inch(mark.bounds.width), h: inch(mark.bounds.height),
-        line: mark.stroke ? { color: hex(mark.stroke), width: Math.max(1, mark.strokeWidth ?? 1) } : { transparency: 100 },
-        fill: mark.fill ? { color: hex(mark.fill) } : { transparency: 100 },
-      });
+      addIconCluster(page, [mark]);
       break;
   }
 }
@@ -114,8 +198,24 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
     const nativeRows = slide.rows.length > 0 && !waterfallUsesShapes(slide);
-    for (const mark of scene.marks) {
-      if (mark.targetId !== 'chart' || !nativeRows) addMark(pptx, page, mark, resolve);
+    const filtered = scene.marks.filter((mark) => mark.targetId !== 'chart' || !nativeRows);
+    for (let i = 0; i < filtered.length; i++) {
+      const mark = filtered[i]!;
+      if (isIconVectorMark(mark)) {
+        const cluster = [mark];
+        const firstBox = markBounds(mark);
+        while (i + 1 < filtered.length) {
+          const next = filtered[i + 1]!;
+          if (!isIconVectorMark(next) || next.targetId !== mark.targetId) break;
+          const nextBox = markBounds(next);
+          if (Math.abs(nextBox.x - firstBox.x) > 48 || Math.abs(nextBox.y - firstBox.y) > 48) break;
+          cluster.push(next);
+          i += 1;
+        }
+        addIconCluster(page, cluster);
+      } else {
+        addMark(pptx, page, mark, resolve);
+      }
     }
     const plot = targetBounds(scene).get('chart');
     if (plot && nativeRows) {

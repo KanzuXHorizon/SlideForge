@@ -1,0 +1,25 @@
+{
+  "theme": { "id": "modern-technology", "name": "Modern Technology" },
+  "locale": "en-US",
+  "template": { "id": "architecture" },
+  "layout": "default",
+  "title": "Scene compilation & validation pipeline",
+  "body": "Every client writes typed commands through one revision-checked service.",
+  "visualData": {
+    "diagram": {
+      "nodes": [
+        { "id": "api", "label": "MCP / Studio", "role": "api" },
+        { "id": "svc", "label": "Service", "role": "service" },
+        { "id": "gate", "label": "Validates?", "role": "decision" },
+        { "id": "db", "label": "SQLite Store", "role": "database" },
+        { "id": "fix", "label": "Repair Loop", "role": "process" }
+      ],
+      "edges": [
+        { "from": "api", "to": "svc", "label": "Command" },
+        { "from": "svc", "to": "gate" },
+        { "from": "gate", "to": "db", "label": "Pass" },
+        { "from": "gate", "to": "fix", "label": "Overflow" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "theme": { "id": "minimal-swiss", "name": "Minimal Swiss" },
+  "locale": "en-US",
+  "template": { "id": "flow_chart" },
+  "layout": "default",
+  "title": "One task at a time",
+  "body": "Choose one task, finish it cleanly, then move to the next.",
+  "visualData": {
+    "subtitle": "Illustrative evening study list — any task can go first, as long as one finishes before the next starts.",
+    "diagram": {
+      "nodes": [
+        { "id": "t1", "label": "Homework", "sublabel": "Focus now", "icon": "book-open", "variant": "icon-above", "status": "active" },
+        { "id": "t2", "label": "Messages", "sublabel": "Set aside", "icon": "message-square", "variant": "icon-above", "status": "planned" },
+        { "id": "t3", "label": "English", "sublabel": "Next up", "icon": "languages", "variant": "icon-above", "status": "planned" },
+        { "id": "t4", "label": "Review", "sublabel": "Later", "icon": "clipboard-check", "variant": "icon-above", "status": "planned" },
+        { "id": "t5", "label": "Pack bag", "sublabel": "Last", "icon": "backpack", "variant": "icon-above", "status": "planned" }
+      ],
+      "edges": [
+        { "from": "t1", "to": "t2" },
+        { "from": "t2", "to": "t3" },
+        { "from": "t3", "to": "t4" },
+        { "from": "t4", "to": "t5" }
+      ]
+    }
+  }
+}

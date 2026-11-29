@@ -1,0 +1,31 @@
+# Visual Design Principles & Composition
+
+SlideForge compiles every slide onto a **1920 × 1080 (16:9)** logical canvas with an **80px safe margin** on all sides, leaving a **1760 × 920** primary composition zone (`x: 80..1840`, `y: 80..1000`).
+
+## 1. Visual Hierarchy (First 3 Seconds)
+
+An audience scans a slide in order of scale, weight, and contrast:
+1. **Primary Focal Point**: Slide headline (`54–76px` bold) or dominant visual/metric.
+2. **Secondary Context**: Lead-in question/subtitle (`26px` accent-tinted) or body summary (`28–34px`).
+3. **Supporting Structure**: Diagram nodes, chart series, or grouped cards (`20–36px`).
+4. **Metadata / Attribution**: `visualData.footer` (`28px` at `y = 986`) or `sourceLabel` (`>=20px`).
+
+If everything is bold and high-contrast, nothing has hierarchy.
+
+## 2. Gestalt Principles in SlideForge
+
+- **Proximity**: Group related labels, icons, and descriptions inside one card or node (`24px` internal padding, `24px` column gaps). Separate unrelated groups by clear open space.
+- **Similarity**: Use identical border weight, badge size, and typography for peer options (e.g., A vs B in `compare-neutral`). Break similarity intentionally only to signal state (`active` vs `planned`, `before` vs `after`).
+- **Direction & Continuity**: Left-to-right flow for sequential steps and `before-after` transformations; explicit arrowheads for causality (`flow_chart`, `architecture`).
+- **Figure–Ground**: Keep background calm (`paper` or deep `navy`), reserve high-saturation accent fills for the active focal node, primary metric, or key transformation cue.
+
+## 3. Intentional Whitespace vs Accidental Void
+
+- **Intentional whitespace** frames a strong statement (`headline2`), gives breathing room around dense diagrams, and improves projection readability.
+- **Accidental void** happens when a small heading sits alone in the top-left corner of an empty canvas, or when tiny unlabelled icons float without context.
+- **Rule of thumb**: Aim for balanced vertical weight across `[120, 940]`. Use `visualData.subtitle` to anchor lead-in questions and anchor `items` on `headline2` closing slides instead of leaving a stranded title.
+
+## 4. Optical Alignment & Consistency
+
+- Keep header chrome (`x = 80`), body text, content grid (`80..1840`), and footer (`x = 96`) locked to the left structural rail unless using centered statement/hero compositions.
+- Limit a single slide to **1 primary message** and **at most 3–5 visual chunks** (or <=6–8 concise nodes/rows). Split overloaded slides rather than shrinking text.

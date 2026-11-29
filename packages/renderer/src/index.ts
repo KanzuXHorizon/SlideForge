@@ -26,7 +26,7 @@ function styleAttrs(mark: {
   return stroke + dash + cap + join + opacity;
 }
 
-function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined, index: number): string {
+function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues | undefined, index: number, defs: string[]): string {
   switch (mark.kind) {
     case 'ellipse':
       return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
@@ -36,7 +36,16 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
       const x = mark.barBase !== undefined && mark.x < mark.barBase ? mark.barBase - width : mark.x;
       const height = mark.barBaseY === undefined ? mark.height : mark.height * p;
       const y = mark.barBaseY !== undefined && mark.y < mark.barBaseY ? mark.barBaseY - height : mark.y;
-      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${mark.radius ?? 0}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
+      let fillAttr = `fill="${escape(mark.fill)}"`;
+      if (mark.gradient) {
+        const gid = `grad-${index}`;
+        const horiz = mark.gradient.direction === 'horizontal';
+        const op1 = mark.gradient.fromOpacity ?? 1;
+        const op2 = mark.gradient.toOpacity ?? 1;
+        defs.push(`<linearGradient id="${gid}" x1="0" y1="0" x2="${horiz ? '1' : '0'}" y2="${horiz ? '0' : '1'}"><stop offset="0%" stop-color="${escape(mark.gradient.from)}" stop-opacity="${op1}"/><stop offset="100%" stop-color="${escape(mark.gradient.to)}" stop-opacity="${op2}"/></linearGradient>`);
+        fillAttr = `fill="url(#${gid})"`;
+      }
+      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${mark.radius ?? 0}" ${fillAttr}${styleAttrs(mark)}/>`;
     }
     case 'line': {
       const stroke = motion?.strokeProgress !== undefined
@@ -66,10 +75,25 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
       const image = resolveImage(mark.assetSha256);
       if (!image) return '';
       const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
-      const img = `<image x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" preserveAspectRatio="xMidYMid meet" href="data:${escape(image.mime)};base64,${escape(image.base64)}"${opacity}/>`;
-      if (!mark.crop) return img;
-      const cid = `crop-${index}`;
-      return `<clipPath id="${cid}"><rect x="${mark.crop.x}" y="${mark.crop.y}" width="${mark.crop.width}" height="${mark.crop.height}"/></clipPath><g clip-path="url(#${cid})">${img}</g>`;
+      const ratio = mark.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
+      const img = `<image x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" preserveAspectRatio="${ratio}" href="data:${escape(image.mime)};base64,${escape(image.base64)}"${opacity}/>`;
+      if (mark.crop) {
+        const cid = `crop-${index}`;
+        defs.push(`<clipPath id="${cid}"><rect x="${mark.crop.x}" y="${mark.crop.y}" width="${mark.crop.width}" height="${mark.crop.height}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      if (mark.maskCircle) {
+        const cid = `mask-c-${index}`;
+        const r = Math.min(mark.width, mark.height) / 2;
+        defs.push(`<clipPath id="${cid}"><circle cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" r="${r}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      if (mark.maskRadius) {
+        const cid = `mask-r-${index}`;
+        defs.push(`<clipPath id="${cid}"><rect x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" rx="${mark.maskRadius}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      return img;
     }
   }
 }
@@ -92,11 +116,13 @@ export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => unde
   const families = new Set<FontFamily>(textMarks.map((mark) => mark.fontFamily ?? 'sans'));
   const fonts = weights.size ? `<style>${embeddedTypography(weights, families)}</style>` : '';
   const targets = frame?.size ? targetBounds(scene) : undefined;
+  const defs: string[] = [];
   const content = marks.map((mark, index) => {
     const motion = mark.targetId ? frame?.get(mark.targetId) : undefined;
-    const rendered = svgMark(mark, resolveImage, motion, index);
+    const rendered = svgMark(mark, resolveImage, motion, index, defs);
     const bounds = mark.targetId ? targets?.get(mark.targetId) : undefined;
     return motion && bounds ? transformed(rendered, bounds, motion, index) : rendered;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${fonts}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
+  const defsBlock = defs.length ? `<defs>${defs.join('')}</defs>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${fonts}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
 }

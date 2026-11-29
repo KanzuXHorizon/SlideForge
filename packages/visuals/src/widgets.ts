@@ -208,13 +208,43 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
   if (id === 'section') return [makeText(slide.visualData?.sectionNumber ?? '01', slot.x, slot.y + 72, 68, {
     weight: 700, fill: theme.coverAccent, backgroundFill: theme.coverBg, targetId: 'title',
   })];
-  if (id === 'headline2') return [{ kind: 'rect', x: slot.x, y: slot.y + 24, width: 220, height: 8,
-    radius: 4, fill: theme.coverAccent, targetId: 'title' }];
+  if (id === 'headline2') {
+    const light = slide.layout === 'light' || slide.layout === 'manifesto';
+    const manifesto = slide.layout === 'manifesto';
+    const accent = light ? theme.accent : theme.coverAccent;
+    const ink = light ? theme.ink : theme.coverInk;
+    const muted = light ? theme.muted : theme.coverMuted;
+    const bg = manifesto ? theme.background : light ? theme.background : theme.coverBg;
+    const marks: Mark[] = [
+      { kind: 'rect', x: slot.x, y: slot.y + (manifesto ? 12 : 0), width: manifesto ? 140 : 180, height: manifesto ? 5 : 6, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 3, fill: accent, targetId: 'title' },
+    ];
+    const items = slide.items?.slice(0, 3) ?? [];
+    if (items.length) {
+      const top = slot.y + (manifesto ? 52 : 44);
+      const gap = 36;
+      const colW = (slot.width - gap * (items.length - 1)) / items.length;
+      if (!manifesto) {
+        marks.push({ kind: 'rect', x: slot.x, y: top - 16, width: slot.width, height: 1, radius: 0, fill: light ? theme.border : theme.coverMuted, opacity: 0.4, targetId: 'body' });
+      }
+      items.forEach((item, idx) => {
+        const ix = slot.x + idx * (colW + gap);
+        marks.push(makeText(item.title, ix, top + 24, 26, { weight: 700, maxWidth: colW, fill: ink, backgroundFill: bg, targetId: 'item:' + item.id }));
+        if (item.body.trim()) {
+          marks.push(...wrapTextLines(item.body, ix, top + 62, colW, 22, 30, 2, { fill: muted, backgroundFill: bg, targetId: 'item:' + item.id }));
+        }
+      });
+    } else if (manifesto && slide.visualData?.sourceLabel?.trim()) {
+      marks.push(makeText(slide.visualData.sourceLabel.trim(), slot.x, slot.y + 60, 24, {
+        weight: 600, maxWidth: slot.width, fill: muted, backgroundFill: bg, targetId: 'body', textRole: 'chart',
+      }));
+    }
+    return marks;
+  }
   if (id === 'user_testimonial') {
     const quoteBg = theme.coverBg;
     const marks: Mark[] = [panelBox(slot, quoteBg, radius, 'quote', theme.border)];
-    marks.push(makeText('“' + (slide.body || slide.title || (vi ? 'Trích dẫn nghiên cứu đã xác minh.' : 'Verified study quote.')) + '”', slot.x + 56, slot.y + 112, 34, {
-      weight: 600, fontFamily: theme.displayFont, fill: theme.coverInk, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
+    marks.push(...wrapTextLines('“' + (slide.body || slide.title || (vi ? 'Trích dẫn nghiên cứu đã xác minh.' : 'Verified study quote.')) + '”', slot.x + 56, slot.y + 112, slot.width - 112, 34, 48, 4, {
+      weight: 600, fontFamily: theme.displayFont, fill: theme.coverInk, backgroundFill: quoteBg, targetId: 'quote',
     }));
     marks.push(makeText('— ' + (slide.visualData?.sourceLabel ?? (vi ? 'Nguồn trích dẫn' : 'Attributed Source')), slot.x + 56, slot.y + slot.height - 56, 24, {
       fill: theme.coverMuted, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
@@ -247,6 +277,42 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
     });
     return marks;
   }
+  if (id === 'image' && (slide.layout === 'photo-split-left' || slide.layout === 'photo-split-right')) {
+    const meta = slide.visualData?.mediaMeta;
+    const sha = meta?.assetSha256 ?? slide.reference?.images?.[0];
+    const caption = meta?.caption ?? slide.items?.[0]?.body ?? slide.items?.[0]?.title ?? '';
+    const hasCaption = Boolean(caption.trim());
+    const imgH = hasCaption ? Math.max(120, slot.height - 52) : slot.height;
+    const maskRadius = meta?.mask === 'rounded' ? radius : undefined;
+    const maskCircle = meta?.mask === 'circle' ? true : undefined;
+    const marks: Mark[] = [];
+    if (sha) {
+      marks.push({
+        kind: 'image',
+        targetId: 'artwork',
+        assetSha256: sha,
+        x: slot.x,
+        y: slot.y,
+        width: slot.width,
+        height: imgH,
+        crop: meta?.crop,
+        fit: meta?.fit ?? 'cover',
+        maskRadius,
+        maskCircle,
+      });
+    } else {
+      marks.push(surfaceBox({ x: slot.x, y: slot.y, width: slot.width, height: imgH }, theme, 'artwork'));
+      marks.push(makeText(meta?.alt ?? (vi ? 'Hình ảnh biên tập' : 'Editorial Media'), slot.x + slot.width / 2, slot.y + imgH / 2 + 10, 26, {
+        align: 'middle', weight: 600, maxWidth: slot.width - 64, fill: theme.muted, backgroundFill: bg, targetId: 'artwork', textRole: 'chart',
+      }));
+    }
+    if (hasCaption) {
+      marks.push(makeText(caption.trim(), slot.x, slot.y + imgH + 34, 22, {
+        weight: 600, maxWidth: slot.width, fill: theme.muted, backgroundFill: theme.background, targetId: 'artwork', textRole: 'chart',
+      }));
+    }
+    return marks;
+  }
   if (id === 'image' || id === 'collage' || id === 'textgrid_photos' || id === 'textgrid_carousel' || id === 'logogrid' || id === 'team' || id === 'long_bio' || id === 'contactus' || id === 'video') {
     const items = (slide.items ?? []).slice(0, id === 'collage' ? 6 : id === 'image' || id === 'video' || id === 'long_bio' || id === 'contactus' ? 2 : 4);
     const cols = id === 'image' || id === 'video' ? 1 : id === 'long_bio' || id === 'contactus' ? 2 : Math.min(3, Math.max(2, items.length));
@@ -254,24 +320,37 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
     const w = (slot.width - gap * (cols - 1)) / cols;
     const rows = Math.max(1, Math.ceil(Math.max(1, items.length) / cols));
     const h = (slot.height - gap * (rows - 1)) / rows;
+    const meta = slide.visualData?.mediaMeta;
     const marks: Mark[] = [];
     for (let i = 0; i < Math.max(1, items.length); i++) {
       const it = items[i] ?? { id: String(i), title: id, body: vi ? 'Chú thích phương tiện' : 'Media caption' };
       const x = slot.x + (i % cols) * (w + gap);
       const y = slot.y + Math.floor(i / cols) * (h + gap);
       marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'artwork'));
-      const placeholderBg = theme.accentSoft;
-      marks.push({ kind: 'rect', x: x + 20, y: y + 20, width: w - 40, height: Math.max(64, h - 104), radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: placeholderBg, targetId: 'artwork' });
-      const badge = id === 'video'
-        ? (vi ? '▶ Ảnh bìa video cục bộ' : '▶ Local Video Poster')
-        : id === 'logogrid'
-          ? (vi ? 'Vị trí biểu trưng' : 'Logo Slot')
-          : id === 'team'
-            ? (vi ? 'Chân dung' : 'Portrait')
-            : it.title;
-      marks.push(makeText(badge, x + w / 2, y + Math.max(64, h - 104) / 2 + 28, 24, {
-        align: 'middle', weight: 700, fill: contrastTextFor(placeholderBg), maxWidth: w - 64, backgroundFill: placeholderBg, targetId: 'artwork',
-      }));
+      const attachedSha = (i === 0 ? meta?.assetSha256 : undefined) ?? slide.reference?.images?.[i];
+      if (attachedSha) {
+        marks.push({
+          kind: 'image', targetId: 'artwork', assetSha256: attachedSha,
+          x: x + 20, y: y + 20, width: w - 40, height: Math.max(64, h - 104),
+          crop: i === 0 ? meta?.crop : undefined,
+          fit: i === 0 ? (meta?.fit ?? 'cover') : undefined,
+          maskRadius: i === 0 && meta?.mask === 'rounded' ? radius : undefined,
+          maskCircle: i === 0 && meta?.mask === 'circle' ? true : undefined,
+        });
+      } else {
+        const placeholderBg = theme.accentSoft;
+        marks.push({ kind: 'rect', x: x + 20, y: y + 20, width: w - 40, height: Math.max(64, h - 104), radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: placeholderBg, targetId: 'artwork' });
+        const badge = id === 'video'
+          ? (vi ? '▶ Ảnh bìa video cục bộ' : '▶ Local Video Poster')
+          : id === 'logogrid'
+            ? (vi ? 'Vị trí biểu trưng' : 'Logo Slot')
+            : id === 'team'
+              ? (vi ? 'Chân dung' : 'Portrait')
+              : it.title;
+        marks.push(makeText(badge, x + w / 2, y + Math.max(64, h - 104) / 2 + 28, 24, {
+          align: 'middle', weight: 700, fill: contrastTextFor(placeholderBg), maxWidth: w - 64, backgroundFill: placeholderBg, targetId: 'artwork',
+        }));
+      }
       marks.push(makeText(it.body || it.title, x + 24, y + h - 32, 22, { weight: 600, maxWidth: w - 48, fill: theme.ink, backgroundFill: bg, targetId: 'artwork' }));
     }
     return marks;

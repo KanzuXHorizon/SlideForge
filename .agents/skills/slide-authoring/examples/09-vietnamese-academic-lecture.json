@@ -1,0 +1,19 @@
+{
+  "theme": { "id": "academic-professional", "name": "Academic Professional" },
+  "locale": "vi-VN",
+  "template": { "id": "research-method" },
+  "layout": "default",
+  "title": "Thiết kế nghiên cứu đối chứng về độ cô đọng trang chiếu",
+  "body": "So sánh khả năng ghi nhớ khi giảm mật độ chữ trên màn chiếu.",
+  "visualData": {
+    "research": {
+      "question": "Giảm số từ trên trang chiếu có cải thiện mức độ ghi nhớ sau 48 giờ không?",
+      "method": "Thử nghiệm ngẫu nhiên hai nhóm với cùng nội dung giảng dạy.",
+      "sample": "n = 60 sinh viên (ví dụ minh họa tổng hợp)",
+      "results": "Nhóm trang chiếu cô đọng trả lời đúng cao hơn về ý chính.",
+      "limitation": "Phạm vi một buổi học 20 phút, chưa đo dài hạn.",
+      "source": "Dữ liệu minh họa tổng hợp — không phải nghiên cứu thực tế"
+    },
+    "footer": "Bài giảng Phương pháp Nghiên cứu | Khoa CNTT"
+  }
+}

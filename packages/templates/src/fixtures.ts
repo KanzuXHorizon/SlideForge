@@ -775,7 +775,7 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
         ...common,
         visualData: {
           table: {
-            headers: ['Region', 'Samples', 'Mean', 'Delta'],
+            headers: [label('Region', 'Khu vực'), label('Samples', 'Số mẫu'), label('Mean', 'Trung bình'), label('Delta', 'Chênh lệch')],
             rows: [
               ['Hà Nội', 120, 42.5, '+4.2%'],
               ['Huế', 84, 38.1, '-1.5%'],
@@ -877,15 +877,15 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
         visualData: {
           diagram: {
             nodes: [
-              { id: 'n1', label: 'Input Source', role: 'hub', ports: ['in', 'out'] },
-              { id: 'n2', label: 'Validation', role: 'decision', parentId: 'n1', ports: ['pass', 'fail'] },
-              { id: 'n3', label: 'Scene Graph', role: 'step', parentId: 'n2', ports: ['svg'] },
-              { id: 'n4', label: 'Exporter', role: 'end', parentId: 'n2', ports: ['pptx'] },
+              { id: 'n1', label: label('Input Source', 'Nguồn dữ liệu'), role: 'hub', ports: ['in', 'out'] },
+              { id: 'n2', label: label('Validation', 'Kiểm định'), role: 'decision', parentId: 'n1', ports: ['pass', 'fail'] },
+              { id: 'n3', label: label('Scene Graph', 'Đồ thị cảnh'), role: 'step', parentId: 'n2', ports: ['svg'] },
+              { id: 'n4', label: label('Exporter', 'Xuất bản'), role: 'end', parentId: 'n2', ports: ['pptx'] },
             ],
             edges: [
-              { from: 'n1', to: 'n2', label: 'schema' },
-              { from: 'n2', to: 'n3', label: 'valid' },
-              { from: 'n2', to: 'n4', label: 'render' },
+              { from: 'n1', to: 'n2', label: label('schema', 'lược đồ') },
+              { from: 'n2', to: 'n3', label: label('valid', 'hợp lệ') },
+              { from: 'n2', to: 'n4', label: label('render', 'kết xuất') },
             ],
           },
         },

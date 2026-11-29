@@ -31,9 +31,9 @@
   "blockers": [],
   "nextAction": "Run full regression suite (pnpm verify and pnpm audit --prod) and hand back for final review.",
   "designOverhaul": {
-    "status": "active",
-    "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Studio workspace stage framing, grouped inspector cards, and Vietnamese rail/caption polish",
+    "status": "verified",
+    "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",
+    "lastVerifiedSlice": "Presentation engine overhaul: Brand Kit, Slide Master, adaptive layouts, Dumbbell/table visuals, 100-pt rubric, capability manifest, synchronized skills, 10-deck benchmarks, PowerPoint 16.0 COM verification, and fresh-agent evals",
     "evidence": "harness/reviews/design-overhaul-studio-ui.md"
   }
 }
