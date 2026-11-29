@@ -66,6 +66,8 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     assert.match(slide, /<p:sp[ >]/);
     assert.match(slide, /<p:graphicFrame[ >]/);
     assert.match(slide, /<p:transition spd="med" advClick="1"><p:push dir="l"\/><\/p:transition>/);
+    assert.match(slide, /<p:timing>/);
+    assert.match(slide, /<p:spTgt spid="/);
     assert.equal(bundle.file('ppt/slides/slide3.xml'), null);
     const notes = await bundle.file('ppt/notesSlides/notesSlide1.xml').async('string');
     assert.match(notes, /Private speaker cue/);

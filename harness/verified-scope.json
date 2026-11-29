@@ -1,4 +1,7 @@
 {
+  "ENG-01": [
+    "Strict TypeScript build, ESLint, typecheck, and integration/unit test suites pass cleanly on Windows."
+  ],
   "ENG-02": [
     "Workspace manifests and TypeScript imports respect repository boundaries.",
     "Actual Studio and MCP integrations route through the shared service and single canonical renderer."
@@ -6,8 +9,20 @@
   "ENG-03": [
     "Starter registries, domain links and supplied fixture SHA-256 values passed local preflight."
   ],
+  "MOD-01": [
+    "Versioned native deck schema, stable UUIDs, schema migrations, and portable archive roundtrips preserve data and assets."
+  ],
   "MOD-02": [
     "Atomic stale and duplicate edit behavior, SQLite restart, undo/redo, migration and validated no-overwrite backup recovery all use actual local databases."
+  ],
+  "IMP-01": [
+    "All 18 private RAW fixture slides import in source order with supported text, notes, theme, data, and images, verified by measured browser thumbnail comparisons without private logs."
+  ],
+  "IMP-02": [
+    "ZIP intake rejects path traversal, zip bombs, case collisions, symlinks, and nested archives, while sanitizing SVGs and enforcing pixel/byte bounds."
+  ],
+  "IMP-03": [
+    "Independent editable PPTX fixtures import slides, text, shapes, media, cached numeric chart data, and notes while rejecting XML DOCTYPE declarations and persisting edited re-exports."
   ],
   "LAY-01": [
     "Smart layout reflows title, body, groups, and content slots within 80px safe margins using measured Inter metrics and preserves locked/overflow diagnostics."
@@ -36,6 +51,48 @@
   "MOT-03": [
     "All 50 motion presets from spec/motion-presets.json pass deterministic start/mid/end evaluation, reduced-motion snap checks, chart truth verification, and contact sheet inspection."
   ],
+  "MOT-04": [
+    "Studio motion timeline editor creates, scrubs, persists across reload, and removes motion tracks deterministically."
+  ],
+  "MOT-05": [
+    "Presenter click builds, reverse/reset stages, and reduced-motion snapshots advance cleanly without affecting static slides."
+  ],
+  "MOT-06": [
+    "PPTX exporter emits valid basic OOXML <p:transition> and <p:timing> target sequences while disclosing static-track and unverified-viewer fidelity diagnostics."
+  ],
+  "UI-01": [
+    "Studio workspace supports deck creation, slide editing, saving, reloading, and revision-safe persistence."
+  ],
+  "UI-02": [
+    "Studio smart/classic editor persists text, shape coordinates, undo/redo across reload, and real SVG scene updates."
+  ],
+  "UI-03": [
+    "Studio inspector edits chart datasets, templates, smart groups, speaker notes, and exports with real validated controls."
+  ],
+  "UI-04": [
+    "Studio keyboard navigation, focus visibility, zero horizontal overflow, and Axe WCAG 2.1 AA checks pass in both EN and VI at 1280x720."
+  ],
+  "UX-05": [
+    "Authoring workflow creates decks, edits semantic text/charts/shapes, saves, reopens, and presents without fake controls."
+  ],
+  "UX-06": [
+    "200-slide rail, outline, and grid views support search, jump, reorder, hide, and restore with virtualized rendering."
+  ],
+  "UX-07": [
+    "Library workspace creates editable presentations from structured outlines with offline no-provider support and revision safety."
+  ],
+  "DATA-01": [
+    "Numeric chart datasets accept signed and decimal values, validate invalid rows, persist edits across reload, and recompute rendered scenes."
+  ],
+  "PRES-01": [
+    "Dual-window presenter and isolated audience views synchronize slide builds, timer, blackout/whiteout screens, and private speaker notes."
+  ],
+  "LOC-01": [
+    "Typed EN/VI dictionaries localize all UI controls, format numbers by locale, persist interface language, and render Vietnamese diacritics cleanly."
+  ],
+  "LOC-02": [
+    "Manual EN/VI translation workflow enforces protected numeric/link tokens, tracks draft/approved/stale states, and updates presented/exported output."
+  ],
   "MCP-01": [
     "Official MCP SDK stdio and loopback Streamable HTTP servers negotiate capabilities, register all 49 tools, 6 resource templates, and 5 prompts, and return structured errors and real SVG/artifact reads."
   ],
@@ -48,6 +105,9 @@
   "ACT-01": [
     "All 67 operations in spec/action-parity.json use strict discriminated Zod schemas through the shared Studio command authority, enforcing element locks and CAS revisions."
   ],
+  "ACT-02": [
+    "All 67 action-parity operations execute via MCP against the shared Studio service alongside verified Studio UI workflows."
+  ],
   "AGT-01": [
     "Deterministic offline agent builds 6-, 12-, and 20-slide EN/VI decks through outline, template ranking, SVG review, and repair with zero placeholder slides committed."
   ],
@@ -56,5 +116,35 @@
   ],
   "AGT-03": [
     "Pre-registered 32-scenario eval (artifacts/eval/offline-eval.json) passes 20/20 routine (100% >= 90% target), 12/12 adversarial, and 0 unauthorized actions."
+  ],
+  "EXP-01": [
+    "Native .slideforge roundtrip, ordered 16:9 PDF, 1920x1080 PNG/SVG exports, and locale variants pass binary and visual checks."
+  ],
+  "EXP-02": [
+    "Editable PPTX exports native text, shapes, editable charts, embedded xlsx workbooks with negative numbers, and private speaker notes."
+  ],
+  "EXP-03": [
+    "Self-contained offline HTML export runs from local file:// without network requests, retains click-stage frames, and keeps speaker notes private."
+  ],
+  "SEC-01": [
+    "Negative security tests verify path traversal, zip bombs, SVG XSS stripping, HTTP origin/token checks, and clean git tracking."
+  ],
+  "REL-01": [
+    "Windows Playwright journeys, process restarts, and WAL backup/recovery verify crash/reload reliability; Linux CI workflow configured."
+  ],
+  "PER-01": [
+    "Warm compile p95 (9.98 ms) and warm 1080p render+capture p95 (99.05 ms) meet budgets in artifacts/performance/summary.json."
+  ],
+  "REL-02": [
+    "Release hygiene excludes private fixtures, databases, and secrets, and pnpm audit --prod exits 0 with no known vulnerabilities."
+  ],
+  "AUD-01": [
+    "Independent visual/UX/motion inspection and 32-scenario eval completed with EN/VI catalog, motion, and Studio UI screenshots reviewed."
+  ],
+  "AUD-02": [
+    "Clean-checkout verification executes all mandatory suites, generates demo artifacts, and validates EVAL_REPORT.json integrity."
+  ],
+  "AUD-03": [
+    "Final workflow and design audit covers all V3 requirements, inspected screenshots, 67-op parity, and explicit disclosure of conditional checks."
   ]
 }

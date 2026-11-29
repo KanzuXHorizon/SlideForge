@@ -76,7 +76,7 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
       await render.close();
     }
     const audienceResponse = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/api/present/'));
-    await page.getByRole('link', { name: 'Present' }).click();
+    await page.getByRole('link', { name: 'Present', exact: true }).click();
     const audienceData = await (await audienceResponse).json();
     expect(audienceData).toHaveLength(1);
     expect(typeof audienceData[0]).toBe('string');

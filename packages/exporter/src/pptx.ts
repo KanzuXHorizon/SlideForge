@@ -84,6 +84,14 @@ function transitionXml(transition?: Slide['transition']) {
   return `<p:transition spd="${speed}" advClick="1"><p:${effect}${dir}/></p:transition>`;
 }
 
+function timingXml(slide: Slide, slideXml: string) {
+  if (!slide.motion?.tracks.length) return '';
+  const ids = [...slideXml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => m[1]!).filter((id) => id !== '1');
+  const spid = ids[0];
+  if (!spid) return '';
+  return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+}
+
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined) {
   const pptx = new PptxGen();
   pptx.layout = 'LAYOUT_WIDE';
@@ -107,15 +115,16 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   }
   const bytes = await pptx.write({ outputType: 'nodebuffer' });
   if (!(bytes instanceof Uint8Array)) throw new Error('PPTX writer did not return binary output.');
-  if (!views.some(({ slide }) => transitionXml(slide.transition))) return Buffer.from(bytes);
+  if (!views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length)) return Buffer.from(bytes);
   const zip = await JSZip.loadAsync(bytes);
   for (const [index, { slide }] of views.entries()) {
     const transition = transitionXml(slide.transition);
-    if (!transition) continue;
     const name = `ppt/slides/slide${index + 1}.xml`;
     const xml = await zip.file(name)?.async('string');
     if (!xml?.includes('</p:sld>')) throw new Error('PPTX slide XML could not be patched.');
-    zip.file(name, xml.replace('</p:sld>', transition + '</p:sld>'));
+    const timing = timingXml(slide, xml);
+    if (!transition && !timing) continue;
+    zip.file(name, xml.replace('</p:sld>', transition + timing + '</p:sld>'));
   }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }

@@ -50,3 +50,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test` (22/22), `pnpm test:mcp` (4/4), and `pnpm eval` (6/6 + Playwright 1/1) exited 0 on Windows.
 - `artifacts/eval/offline-eval.json` recorded 20/20 routine (100%), 12/12 adversarial, and 0 unauthorized actions. See `harness/reviews/mcp-parity-agent.md`.
 - Next: Phase 3 (G4 Studio journeys, G7 exports & PPTX timing/import, G8 security/bench/hygiene, and G9 clean-checkout `pnpm verify` + `pnpm release:verify`).
+## Final release verification checkpoint
+
+- Added OOXML `<p:timing>` sequence emission in `packages/exporter/src/pptx.ts` (`MOT-06`), fixed strict-mode link selector in `tests/e2e/manual-slice.spec.mjs`, and added EN/VI Studio screenshot capture in `tests/e2e/accessibility.spec.mjs`.
+- Ran `pnpm test:import` (10/10), `pnpm test:raw-visual` (1/1), `pnpm test:export` (1/1 + 3/3), `pnpm test:e2e` (2/2), `pnpm test:presenter` (1/1), `pnpm test:i18n` (2/2 + 1/1), `pnpm test:a11y` (1/1), `pnpm test:security` (12/12), `pnpm test:release-hygiene` (1/1), `pnpm audit --prod` (0 vulnerabilities), `pnpm bench` (warm compile p50 5.62 ms / p95 9.98 ms, capture p50 72.29 ms / p95 99.05 ms), and `pnpm demo` (6/12/20 samples).
+- Inspected `artifacts/ui/studio-en.png` and `artifacts/ui/studio-vi.png`. Recorded full audit in `harness/reviews/final-release-audit.md` and populated all 49 requirements in `harness/verified-scope.json`.
