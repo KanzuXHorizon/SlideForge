@@ -1,6 +1,7 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileKpiGrid } from './kpi.js';
+import { compileBilingual } from './bilingual.js';
 import {
   contrastTextFor,
   formatMeasure,
@@ -162,25 +163,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, theme: SlideThemeSpe
     });
     return marks;
   }
-  if (id === 'bilingual') {
-    const bi = slide.visualData?.bilingual ?? {
-      primaryLocale: 'en-US' as const, secondaryLocale: 'vi-VN' as const,
-      primaryTitle: slide.title || 'English', primaryBody: slide.body || 'Primary content',
-      secondaryTitle: 'Tiếng Việt', secondaryBody: 'Nội dung song ngữ',
-    };
-    const w = (slot.width - 24) / 2;
-    const marks: Mark[] = [
-      surfaceBox({ x: slot.x, y: slot.y, width: w, height: slot.height }, theme, 'bilingual'),
-      surfaceBox({ x: slot.x + w + 24, y: slot.y, width: w, height: slot.height }, theme, 'bilingual'),
-      makeText(bi.primaryLocale, slot.x + 32, slot.y + 46, 20, { weight: 700, fill: theme.series[1] ?? theme.accent, backgroundFill: bg, targetId: 'bilingual' }),
-      makeText(bi.primaryTitle, slot.x + 32, slot.y + 96, 32, { weight: 700, maxWidth: w - 64, fill: theme.ink, backgroundFill: bg, targetId: 'bilingual' }),
-      ...wrapTextLines(bi.primaryBody, slot.x + 32, slot.y + 150, w - 64, 26, 38, 5, { fill: theme.ink, backgroundFill: bg, targetId: 'bilingual' }),
-      makeText(bi.secondaryLocale, slot.x + w + 56, slot.y + 46, 20, { weight: 700, fill: theme.accent, backgroundFill: bg, targetId: 'bilingual' }),
-      makeText(bi.secondaryTitle, slot.x + w + 56, slot.y + 96, 32, { weight: 700, maxWidth: w - 64, fill: theme.ink, backgroundFill: bg, targetId: 'bilingual' }),
-      ...wrapTextLines(bi.secondaryBody, slot.x + w + 56, slot.y + 150, w - 64, 26, 38, 5, { fill: theme.ink, backgroundFill: bg, targetId: 'bilingual' }),
-    ];
-    return marks;
-  }
+  if (id === 'bilingual') return compileBilingual(slide, slot, theme);
   if (id === 'academic-poster') {
     const items = slide.items?.slice(0, 6) ?? [];
     const w = (slot.width - 48) / 3;

@@ -328,3 +328,32 @@ test('KPI cards keep authored values, format units by locale, and sit near the h
   const rowBacked = compileSlide({ ...base, rows: [{ label: 'Validated', value: 18 }] });
   assert.ok(rowBacked.marks.some((mark) => mark.kind === 'text' && mark.targetId === 'kpi' && mark.text === '18'));
 });
+
+test('bilingual slides fit their columns to full authored copy and report an incomplete pair', () => {
+  const base = { title: 'Field summary', body: '', template: { id: 'bilingual' }, rows: [] };
+  const pair = {
+    primaryLocale: 'en-US', secondaryLocale: 'vi-VN',
+    primaryTitle: 'Sampling coverage and observed reliability across the three field research regions',
+    primaryBody: 'Each site provided measured observations for the study. '.repeat(5).trim(),
+    secondaryTitle: 'Phạm vi lấy mẫu và độ tin cậy quan sát được tại ba khu vực nghiên cứu thực địa',
+    secondaryBody: 'Mỗi địa điểm cung cấp các quan sát đã đo cho nghiên cứu. '.repeat(5).trim(),
+  };
+  for (const layout of ['default', 'split-left', 'split-right']) {
+    const slide = { ...base, layout, visualData: { bilingual: pair } };
+    const scene = compileSlide(slide);
+    const copy = scene.marks.filter((mark) => mark.kind === 'text' && mark.targetId === 'bilingual')
+      .map(({ text }) => text).join(' ');
+    for (const value of [pair.primaryTitle, pair.primaryBody, pair.secondaryTitle, pair.secondaryBody]) {
+      assert.ok(copy.includes(value), value);
+    }
+    assert.ok(!scene.marks.some((mark) => mark.targetId === 'bilingual' && mark.kind === 'rect'));
+    assert.deepEqual(inspectSceneQuality(scene), []);
+  }
+  const empty = compileSlide(base);
+  assert.ok(!empty.marks.some((mark) => mark.targetId === 'bilingual'));
+  assert.ok(critiqueSlideDesign(base, empty).issues.some(({ code }) => code === 'INCOMPLETE_BILINGUAL_COPY'));
+  const partial = { ...base, visualData: { bilingual: { ...pair, secondaryTitle: '', secondaryBody: '' } } };
+  const partialScene = compileSlide(partial);
+  assert.ok(!partialScene.marks.some((mark) => mark.targetId === 'bilingual' && mark.kind === 'line'));
+  assert.ok(critiqueSlideDesign(partial, partialScene).issues.some(({ code }) => code === 'INCOMPLETE_BILINGUAL_COPY'));
+});

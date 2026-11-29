@@ -91,3 +91,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - KPI cards now start near the header, size to their content and align numeric baselines. The renderer formats authored values without adding sample statistics to an empty slide. Visual and export suites passed. Inspected both language renders.
 - Evidence and remaining work are in `harness/reviews/design-overhaul-kpi.md`. Next fit bilingual text to the content area and remove invented translations.
+
+## Bilingual composition checkpoint
+
+- Replaced full-height panels and fallback copy with measured author-supplied text columns. Added Studio editing and a finding for incomplete pairs.
+- Verified both EN/VI browser renders, visual regressions, six Studio journeys, localization, export and MCP. See `harness/reviews/design-overhaul-bilingual.md`. Next emphasize real line-chart endpoints and keep missing values visible as gaps.

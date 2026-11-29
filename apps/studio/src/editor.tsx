@@ -14,11 +14,21 @@ import { TranslationPanel } from './translation-panel';
 import { ExportPanel } from './export-panel';
 import { ShapePanel } from './shape-panel';
 import { FlowchartFields } from './flowchart-fields';
+import { BilingualFields, emptyBilingual } from './bilingual-fields';
+
+type SlideContentEdit = {
+  title: string;
+  body: string;
+  rows: Slide['rows'];
+  notes: string;
+  diagram?: VisualData['diagram'];
+  bilingual?: VisualData['bilingual'];
+};
 
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
   busy: boolean;
-  save: (title: string, body: string, rows: Slide['rows'], notes: string, diagram?: VisualData['diagram']) => Promise<unknown>;
+  save: (edit: SlideContentEdit) => Promise<unknown>;
   onDirty: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
@@ -29,9 +39,12 @@ function SlideInspector({ slide, busy, save, onDirty }: {
   const [rows, setRows] = useState(() => slide.rows.map(({ label, value }, key) => ({ key, label, value: String(value) })));
   const [originalGraph] = useState(() => slide.template?.id === 'flow_chart' ? flowchartDiagram(slide) : undefined);
   const [graph, setGraph] = useState(originalGraph);
+  const [originalPair] = useState(() => slide.template?.id === 'bilingual' ? slide.visualData?.bilingual ?? emptyBilingual : undefined);
+  const [pair, setPair] = useState(originalPair);
   const graphDirty = JSON.stringify(graph) !== JSON.stringify(originalGraph);
+  const pairDirty = JSON.stringify(pair) !== JSON.stringify(originalPair);
   const dirty = title !== slide.title || body !== slide.body || notes !== (slide.notes ?? '') ||
-    graphDirty || rows.length !== slide.rows.length ||
+    graphDirty || pairDirty || rows.length !== slide.rows.length ||
     rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
 
   useEffect(() => {
@@ -44,7 +57,10 @@ function SlideInspector({ slide, busy, save, onDirty }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    await save(title, body, rows.map(({ label, value }) => ({ label, value: Number(value) })), notes, graphDirty ? graph : undefined);
+    await save({
+      title, body, notes, rows: rows.map(({ label, value }) => ({ label, value: Number(value) })),
+      diagram: graphDirty ? graph : undefined, bilingual: pairDirty ? pair : undefined,
+    });
   }
 
   function update(key: number, cell: 'label' | 'value', value: string) {
@@ -56,7 +72,7 @@ function SlideInspector({ slide, busy, save, onDirty }: {
     <fieldset disabled={busy} className="inspector-fields">
       <label>{t("Slide title")}<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label>{t("Slide body")}<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-      {!graph && <fieldset className="chart-form">
+      {!graph && !pair && <fieldset className="chart-form">
         <legend>{t("Chart data")}</legend>
         <table>
           <thead><tr><th scope="col">{t("Category")}</th><th scope="col">{t("Value")}</th><th scope="col"><span className="sr-only">{t("Actions")}</span></th></tr></thead>
@@ -72,6 +88,7 @@ function SlideInspector({ slide, busy, save, onDirty }: {
         }}>{t("Add data row")}</button>
       </fieldset>}
       {graph && <FlowchartFields graph={graph} change={setGraph} />}
+      {pair && <BilingualFields pair={pair} change={setPair} />}
       <details className="notes">
         <summary>{t("Speaker notes")}</summary>
         <label><span className="sr-only">{t("Private speaker notes")}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -234,12 +251,15 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
         <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
-          save={(title, body, rows, notes, diagram) => {
+          save={({ title, body, rows, notes, diagram, bilingual }) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
             ];
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
             if (diagram) commands.push({ operation: 'updateDiagram', slideId, diagram });
+            if (bilingual) commands.push({
+              operation: 'updateVisualData', slideId, visualData: { ...slide.visualData, bilingual },
+            });
             return submit(commands);
           }} />
         <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />

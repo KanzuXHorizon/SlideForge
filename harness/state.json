@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Replace full-height bilingual panels with measured, editable language columns and diagnose missing or duplicate language content.",
+  "nextAction": "Reproduce line-chart endpoint readability. Add measured endpoint labels and editable annotation settings while preserving gaps and original data.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Measured KPI card content and localized metric values",
-    "evidence": "harness/reviews/design-overhaul-kpi.md"
+    "lastVerifiedSlice": "Open bilingual columns with measured copy and Studio authoring",
+    "evidence": "harness/reviews/design-overhaul-bilingual.md"
   }
 }

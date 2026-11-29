@@ -217,3 +217,46 @@ test('Studio records explicit Venn membership and keeps full labels after reload
     await app.close();
   }
 });
+
+test('Studio edits a bilingual pair and diagnoses missing authored copy', async ({ page }) => {
+  const app = await launchStudio('studio-bilingual');
+  try {
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Field notes in two languages');
+    await page.getByRole('button', { name: 'New presentation' }).click();
+    await page.locator('summary', { hasText: 'Template and content groups' }).click();
+    await page.getByPlaceholder('Search templates').fill('Bilingual');
+    await page.getByLabel('Slide template').selectOption('bilingual');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    const details = page.locator('summary', { hasText: 'Bilingual content' });
+    await details.click();
+    const first = page.getByRole('group', { name: 'First column' });
+    const second = page.getByRole('group', { name: 'Second column' });
+    await first.getByLabel('Column heading').fill('Measured field observations');
+    await first.getByLabel('Column text').fill('Two sites verified the records.');
+    const save = page.getByRole('button', { name: 'Save slide' });
+    await save.click();
+    const deckId = new URL(page.url()).pathname.split('/').at(-1);
+    const incomplete = page.getByRole('list', { name: 'Slide findings' })
+      .getByText(/This bilingual layout needs content labeled as English and Vietnamese/);
+    await page.locator('summary', { hasText: 'Design critique & preflight' }).click();
+    await expect(incomplete).toBeVisible();
+    await details.click();
+    await second.getByLabel('Column heading').fill('Quan sát thực địa đã đo');
+    await second.getByLabel('Column text').fill('Hai địa điểm đã kiểm chứng hồ sơ.');
+    await save.click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.reload();
+    await details.click();
+    await expect(first.getByLabel('Column heading')).toHaveValue('Measured field observations');
+    await expect(second.getByLabel('Column text')).toHaveValue('Hai địa điểm đã kiểm chứng hồ sơ.');
+    const report = await (await page.request.get(`${app.origin}/api/decks/${deckId}/preflight`)).json();
+    expect(report.slideCritiques[0].critique.issues.map(({ code }) => code)).not.toContain('INCOMPLETE_BILINGUAL_COPY');
+    const src = await page.getByAltText('Slide preview').getAttribute('src');
+    const svg = await (await page.request.get(new URL(src, page.url()).href)).text();
+    expect(svg).toContain('Measured field observations');
+    expect(svg).toContain('Quan sát thực địa đã đo');
+  } finally {
+    await app.close();
+  }
+});

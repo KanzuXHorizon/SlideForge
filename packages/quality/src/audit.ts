@@ -99,9 +99,21 @@ function setIssues(slide: Slide): CritiqueIssue[] {
   }];
 }
 
+function bilingualIssues(slide: Slide): CritiqueIssue[] {
+  if (slide.template?.id !== 'bilingual') return [];
+  const pair = slide.visualData?.bilingual;
+  if (pair && pair.primaryLocale !== pair.secondaryLocale &&
+      (pair.primaryTitle.trim() || pair.primaryBody.trim()) && (pair.secondaryTitle.trim() || pair.secondaryBody.trim())) return [];
+  return [{
+    category: 'communication', severity: 'error', code: 'INCOMPLETE_BILINGUAL_COPY',
+    message: 'This bilingual layout needs content labeled as English and Vietnamese.',
+    suggestion: 'Add authored English and Vietnamese text in Slide content.',
+  }];
+}
+
 export function critiqueSlideDesign(slide: Slide, scene: Scene, contextIssues: readonly CritiqueIssue[] = []): DesignCritique {
   const quality = validateSlideQuality(slide, scene);
-  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide)];
+  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide)];
 
   for (const diag of quality.diagnostics) {
     issues.push({
