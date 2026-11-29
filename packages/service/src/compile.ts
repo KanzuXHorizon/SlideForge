@@ -1,6 +1,7 @@
 import type { Slide } from '@slideforge/contracts';
 import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
+import { compileGroups } from './groups.js';
 
 const ink = '#192c48';
 const muted = '#456078';
@@ -41,13 +42,15 @@ function chart(slide: Slide, top: number): Mark[] {
 }
 
 export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = planSlide(slide)): Scene {
-  const { title, body, chartTop } = plan;
+  const { title, body, chartTop, tone, groups } = plan;
+  const cover = tone === 'navy';
   const marks: Mark[] = [];
   if (title.length || body.length || slide.rows.length) {
-    marks.push({ kind: 'rect', x: 80, y: 80, width: 104, height: 8, radius: 4, fill: accent });
+    marks.push({ kind: 'rect', x: 80, y: cover ? 276 : 80, width: cover ? 148 : 104, height: 8, radius: 4, fill: cover ? '#e79b6b' : accent });
   }
-  for (const line of title) marks.push({ ...line, kind: 'text', fill: ink, targetId: 'title' });
-  for (const line of body) marks.push({ ...line, kind: 'text', fill: muted, targetId: 'body' });
+  for (const line of title) marks.push({ ...line, kind: 'text', fill: cover ? '#ffffff' : ink, targetId: 'title' });
+  for (const line of body) marks.push({ ...line, kind: 'text', fill: cover ? '#d9e4f1' : muted, targetId: 'body' });
+  marks.push(...compileGroups(groups));
   marks.push(...chart(slide, chartTop));
   const images = slide.reference?.images?.slice(0, 4) ?? [];
   const artworkTop = slide.rows.length
@@ -60,5 +63,5 @@ export function compileSlide(slide: Slide, plan: ReturnType<typeof planSlide> = 
       kind: 'image', targetId: 'artwork', assetSha256, x: 80 + index * (width + 24), y: artworkTop, width, height: artworkHeight,
     }));
   }
-  return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background: '#f8fafc', marks };
+  return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background: cover ? '#192c48' : '#f8fafc', marks };
 }

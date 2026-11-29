@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
 export { easingSchema, motionTimelineSchema, transitionSchema } from './motion.js';
 export type { Easing, MotionTimeline, MotionTrack, MotionProperty, Transition } from './motion.js';
+export { presentationActionSchema, presentationRequestSchema } from './presentation.js';
+export type { AudienceSnapshot, PresentationAction, PresenterSnapshot, Screen } from './presentation.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -51,6 +53,18 @@ const referenceTheme = z.strictObject({
 });
 const notes = displayText.max(65000);
 
+export const templateChoiceSchema = z.discriminatedUnion('id', [
+  z.strictObject({ id: z.enum(['standard', 'cover', 'cards', 'icon-grid', 'process', 'dashboard']) }),
+  z.strictObject({ id: z.literal('list'), columns: z.number().int().min(1).max(3).default(1), marker: z.enum(['bullet', 'number', 'check']).default('bullet') }),
+]);
+const smartItems = z.array(z.strictObject({
+  id: entityId, title: displayText.max(100), body: displayText.max(240),
+  icon: z.enum(['circle', 'check', 'diamond']).optional(),
+})).max(8).refine((items) => new Set(items.map(({ id }) => id)).size === items.length, 'Item identities must be unique.');
+export type TemplateChoice = z.infer<typeof templateChoiceSchema>;
+export type TemplateListing = { id: TemplateChoice['id']; label: string; maxItems: number };
+export type SmartItem = z.infer<typeof smartItems>[number];
+
 const slideSchema = z.strictObject({
   id: entityId,
   title: slideTitle,
@@ -60,6 +74,10 @@ const slideSchema = z.strictObject({
   reference: referenceContent.optional(),
   motion: motionTimelineSchema.optional(),
   transition: transitionSchema.optional(),
+  template: templateChoiceSchema.optional(),
+  items: smartItems.optional(),
+  hidden: z.boolean().optional(),
+  trashed: z.boolean().optional(),
 });
 
 export const deckSchema = z.strictObject({
@@ -73,6 +91,9 @@ export const deckSchema = z.strictObject({
 }).superRefine(({ slides, assets }, ctx) => {
   if (new Set(slides.map(({ id }) => id)).size !== slides.length) {
     ctx.addIssue({ code: 'custom', path: ['slides'], message: 'Slide identities must be unique.' });
+  }
+  if (slides.every(({ trashed }) => trashed)) {
+    ctx.addIssue({ code: 'custom', path: ['slides'], message: 'Keep at least one slide outside the trash.' });
   }
   const available = new Set(assets?.map(({ sha256 }) => sha256));
   if (available.size !== (assets?.length ?? 0) ||
@@ -88,24 +109,34 @@ export const nativeProvenanceSchema = z.strictObject({ version: z.literal(1), ge
 export type NativeManifest = z.infer<typeof nativeManifestSchema>;
 
 const slideCommand = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('addSlide'), slideId: entityId, afterId: entityId.optional(), template: templateChoiceSchema.optional() }),
+  z.strictObject({ operation: z.literal('duplicateSlide'), slideId: entityId, newSlideId: entityId }),
+  z.strictObject({ operation: z.literal('reorderSlides'), order: z.array(entityId).min(1).max(200) }),
+  z.strictObject({ operation: z.literal('setSlideHidden'), slideId: entityId, hidden: z.boolean() }),
+  z.strictObject({ operation: z.enum(['trashSlide', 'restoreSlide']), slideId: entityId }),
   z.strictObject({ operation: z.literal('updateText'), slideId: entityId, title: slideTitle, body: slideBody }),
   z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows }),
   z.strictObject({ operation: z.literal('updateNotes'), slideId: entityId, notes }),
   z.strictObject({ operation: z.literal('updateMotion'), slideId: entityId, motion: motionTimelineSchema }),
   z.strictObject({ operation: z.literal('setTransition'), slideId: entityId, transition: transitionSchema }),
+  z.strictObject({ operation: z.literal('switchTemplate'), slideId: entityId, template: templateChoiceSchema }),
+  z.strictObject({ operation: z.literal('updateSmartItems'), slideId: entityId, items: smartItems }),
 ]);
 
 const revisionGuard = { deckId: entityId, expectedRevision: z.number().int().positive(), requestId };
 const historyCommand = z.strictObject({ operation: z.enum(['undo', 'redo']) });
 
+export const createDeckCommandSchema = z.strictObject({ operation: z.literal('createDeck'), title: deckTitle, requestId });
+export const batchCommandSchema = z.strictObject({
+  operation: z.literal('batch_commands'),
+  ...revisionGuard,
+  commands: z.union([z.tuple([historyCommand]), z.array(slideCommand).min(1).max(40)]),
+});
+
 export const commandSchema = z.discriminatedUnion('operation', [
-  z.strictObject({ operation: z.literal('createDeck'), title: deckTitle, requestId }),
+  createDeckCommandSchema,
   z.strictObject({ operation: z.literal('restoreRevision'), ...revisionGuard, revision: z.number().int().positive() }),
-  z.strictObject({
-    operation: z.literal('batch_commands'),
-    ...revisionGuard,
-    commands: z.union([z.tuple([historyCommand]), z.array(slideCommand).min(1).max(40)]),
-  }),
+  batchCommandSchema,
 ]);
 
 export type Deck = z.infer<typeof deckSchema>;

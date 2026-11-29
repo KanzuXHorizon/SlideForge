@@ -29,3 +29,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - `pnpm test:motion` exited 0 with five targeted tests. `pnpm build`, `pnpm typecheck` and `pnpm test:e2e` exited 0. The Playwright journey saved motion, reloaded, sought to explicit samples, and captured three 1080p frames. See `harness/reviews/motion-slice.md`.
 - Motion preview operates in the editor. Full transitions, performer timeline controls, and presenter/offline/PPTX playback are pending.
+## First-wave templates, slide management, presenter and MCP checkpoint
+
+- `pnpm test:visual`, `pnpm test:e2e`, `pnpm test:presenter` and `pnpm test:mcp` executed actual browsers, HTTP and stdio traffic. Results include the six-template gallery, 200-slide stress journey, two-window privacy/reconnect and three protocol/host tests. `pnpm lint`, `pnpm test:architecture` and `pnpm audit --prod` exited 0.
+- Older WSL checkout Chromium passed after resolving local browser libraries. See `harness/reviews/editor-presenter-mcp.md` for scope, measurements, asset hashes, and remaining mandatory work.

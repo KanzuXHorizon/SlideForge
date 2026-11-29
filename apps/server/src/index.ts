@@ -56,7 +56,16 @@ const deckPath = new RegExp(`^/api/decks/(${uuid})$`, 'i');
 const historyPath = new RegExp(`^/api/decks/(${uuid})/history$`, 'i');
 const slidePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/svg$`, 'i');
 const presentationPath = new RegExp(`^/api/present/(${uuid})$`, 'i');
-const browserPath = new RegExp(`^/(?:deck|present)/${uuid}$`, 'i');
+const sessionPath = new RegExp(`^/api/presentation-sessions/(${uuid})(?:/(end|action))?$`, 'i');
+const sessionPreviewPath = new RegExp(`^/api/presentation-sessions/(${uuid})/slides/(${uuid})/svg$`, 'i');
+const audienceBrowserPath = /^\/audience\/([a-f0-9]{48})$/u;
+const audiencePath = /^\/api\/audience\/([a-f0-9]{48})\/(state|svg)$/u;
+const browserPath = new RegExp(`^/(?:deck|present|rehearse)/${uuid}$`, 'i');
+
+function svg(response: ServerResponse, document: string) {
+  response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'");
+  return respond(response, 200, 'image/svg+xml; charset=utf-8', document);
+}
 
 async function route(request: IncomingMessage, response: ServerResponse) {
   response.setHeader('Cache-Control', 'no-store');
@@ -73,6 +82,12 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   if (method === 'GET' && path === '/favicon.ico') {
     response.writeHead(204);
     return response.end();
+  }
+  if (method === 'GET' && audienceBrowserPath.test(path)) return respond(response, 200, 'text/html; charset=utf-8', shell);
+  const [, audienceToken, audienceResource] = audiencePath.exec(path) ?? [];
+  if (method === 'GET' && audienceToken) {
+    if (audienceResource === 'svg') return svg(response, studio.presentationSvg(audienceToken));
+    return json(response, 200, studio.presentations.audience(audienceToken));
   }
   if (method === 'GET' && (path === '/' || browserPath.test(path))) {
     response.setHeader('Set-Cookie', `${cookieName}=${session}; Path=/; HttpOnly; SameSite=Strict`);
@@ -96,8 +111,22 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     return json(response, 200, studio.execute(await parseRequest(request)));
   }
+  const [, sessionId, sessionCommand] = sessionPath.exec(path) ?? [];
+  if (method === 'POST' && (path === '/api/presentation-sessions' || sessionId)) {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    if (!sessionId) return json(response, 200, studio.startPresentation(await parseRequest(request)));
+    if (sessionCommand === 'action') return json(response, 200, studio.presentations.dispatch(sessionId, await parseRequest(request)));
+    if (sessionCommand === 'end') {
+      studio.presentations.end(sessionId);
+      return json(response, 200, { closed: true });
+    }
+  }
   if (method === 'GET') {
     if (path === '/api/decks') return json(response, 200, studio.list());
+    if (path === '/api/templates') return json(response, 200, studio.listTemplates());
+    if (sessionId && !sessionCommand) return json(response, 200, studio.presentations.presenter(sessionId));
+    const [, previewSession, previewSlide] = sessionPreviewPath.exec(path) ?? [];
+    if (previewSession && previewSlide) return svg(response, studio.presenterPreview(previewSession, previewSlide));
     const deck = deckPath.exec(path)?.[1];
     if (deck) return json(response, 200, studio.get(deck));
     const history = historyPath.exec(path)?.[1];
@@ -105,18 +134,17 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     const presentation = presentationPath.exec(path)?.[1];
     if (presentation) {
       const { slides } = studio.get(presentation);
-      return json(response, 200, slides.map(({ id }) => id));
+      return json(response, 200, slides.filter(({ hidden, trashed }) => !hidden && !trashed).map(({ id }) => id));
     }
     const [, deckId, slideId] = slidePath.exec(path) ?? [];
     if (deckId && slideId) {
-      response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'");
       const params = new URLSearchParams(request.url?.split('?')[1]);
       const t = params.get('t');
       if (t !== null && (!/^\d{1,6}$/u.test(t) || Number(t) > 120_000)) {
         throw new StudioError('invalid', 'Frame time must be an integer from 0 to 120000 ms.');
       }
       const frame = t === null ? undefined : { timeMs: Number(t), reduced: params.get('reduced') === '1' };
-      return respond(response, 200, 'image/svg+xml; charset=utf-8', studio.slideSvg(deckId, slideId, frame));
+      return svg(response, studio.slideSvg(deckId, slideId, frame));
     }
   }
   return json(response, 404, { error: 'Page not found.' });

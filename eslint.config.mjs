@@ -11,6 +11,6 @@ export default [
   },
   {
     files: ['tests/e2e/*.spec.mjs'],
-    languageOptions: { globals: { document: 'readonly', Image: 'readonly' } },
+    languageOptions: { globals: { document: 'readonly', Image: 'readonly', performance: 'readonly' } },
   },
 ];

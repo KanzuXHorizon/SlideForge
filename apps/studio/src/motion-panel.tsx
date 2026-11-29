@@ -14,7 +14,7 @@ export function MotionPanel({ slide, disabled, time, seek, save }: {
   disabled: boolean;
   time: number | undefined;
   seek: (time: number | undefined) => void;
-  save: (motion: MotionTimeline) => Promise<void>;
+  save: (motion: MotionTimeline) => Promise<unknown>;
 }) {
   const [target, setTarget] = useState('title');
   const [effect, setEffect] = useState<keyof typeof effects>('fade');

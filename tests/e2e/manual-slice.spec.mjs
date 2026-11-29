@@ -38,9 +38,9 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     await page.getByLabel('Value 2').fill('-12');
     await page.getByText('Speaker notes', { exact: true }).click();
     await page.getByLabel('Private speaker notes').fill('Presenter-only reminder');
-    await expect(page.getByRole('status')).toContainText('Unsaved');
+    await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Unsaved');
     await page.getByRole('button', { name: 'Save slide' }).click();
-    await expect(page.getByRole('status')).toContainText('Saved');
+    await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Saved');
     await page.reload();
     await expect(page.getByLabel('Slide title')).toHaveValue('Kết quả thực địa');
     expect(browserErrors).toEqual([]);
@@ -121,6 +121,17 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     } finally {
       await sample.close();
     }
+    await page.getByText('Template and content groups', { exact: true }).click();
+    await page.getByLabel('Slide template').selectOption('cards');
+    await page.getByRole('button', { name: 'Add group' }).click();
+    await page.getByLabel('Group 1 heading').fill('Fieldwork takeaway');
+    await page.getByLabel('Group 1 details').fill('Repeat the survey with a larger cohort.');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Saved');
+    await page.reload();
+    await page.getByText('Template and content groups', { exact: true }).click();
+    await expect(page.getByLabel('Slide template')).toHaveValue('cards');
+    await expect(page.getByLabel('Group 1 heading')).toHaveValue('Fieldwork takeaway');
   } finally {
     if (child.exitCode === null) {
       const stopped = once(child, 'exit');

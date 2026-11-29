@@ -1,5 +1,4 @@
-type Point = { x: number; y: number };
-export type Matrix = readonly [number, number, number, number, number, number];
+import type { Matrix, Point } from '@slideforge/scene';
 type Transform = { translateX?: number; translateY?: number; rotationDeg?: number; scaleX?: number; scaleY?: number };
 
 export function matrixFor(transform: Transform, origin: Point): Matrix {

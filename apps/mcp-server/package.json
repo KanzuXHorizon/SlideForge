@@ -1,0 +1,9 @@
+{
+  "name": "@slideforge/mcp-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@slideforge/mcp": "workspace:*",
+    "@slideforge/service": "workspace:*"
+  }
+}

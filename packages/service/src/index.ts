@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { commandSchema, StudioError } from '@slideforge/contracts';
-import type { AssetBlob, Command, Deck, HistoryState, SlideCommand } from '@slideforge/contracts';
+import { commandSchema, presentationRequestSchema, StudioError } from '@slideforge/contracts';
+import type { AssetBlob, Command, Deck, HistoryState, Slide, SlideCommand } from '@slideforge/contracts';
 import { encodeNativeDeck } from '@slideforge/exporter';
 import { readNativeBundle, readRawDeck } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
@@ -9,7 +9,9 @@ import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion'
 import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
+import { templateRegistry } from '@slideforge/templates';
 import { compileSlide } from './compile.js';
+import { Presentations } from './presentation.js';
 
 const motionTargets = new Set(['title', 'body', 'chart', 'artwork']);
 
@@ -19,6 +21,7 @@ export { maxArchiveBytes } from '@slideforge/importer';
 
 export class Studio {
   private readonly store: DeckStore;
+  readonly presentations = new Presentations();
   constructor(path: string) {
     this.store = new DeckStore(path);
   }
@@ -72,13 +75,15 @@ export class Studio {
       deck = this.getRevision(id, command.revision);
     } else {
       const batch = command.commands;
-      if (!batch.every((item): item is SlideCommand => 'slideId' in item)) {
+      if (!batch.every((item): item is SlideCommand => 'slideId' in item || item.operation === 'reorderSlides')) {
         throw new StudioError('invalid', 'The edit batch contains a history command.');
       }
       deck = editDeck(current, batch);
-      for (const item of batch) if (item.operation === 'updateMotion') this.validateMotion(item.motion);
       const changed = new Set(batch.filter((item) =>
-        item.operation === 'updateText' || item.operation === 'updateDataset').map(({ slideId }) => slideId));
+        item.operation === 'updateText' || item.operation === 'updateDataset' ||
+        item.operation === 'switchTemplate' || item.operation === 'updateSmartItems').map(({ slideId }) => slideId));
+      const affected = new Set(batch.filter((item) => item.operation === 'updateMotion' || item.operation === 'updateSmartItems').map(({ slideId }) => slideId));
+      for (const slide of deck.slides) if (slide.motion && affected.has(slide.id)) this.validateMotion(slide.motion, slide);
       if (deck.slides.some((slide) => {
         if (!changed.has(slide.id)) return false;
         const plan = planSlide(slide);
@@ -92,7 +97,7 @@ export class Studio {
     return deck;
   }
 
-  private getRevision(deckId: string, revision: number): Deck {
+  getRevision(deckId: string, revision: number): Deck {
     const deck = this.store.revision(deckId, revision);
     if (!deck) throw new StudioError('missing', 'Revision not found.');
     return deck;
@@ -114,6 +119,10 @@ export class Studio {
     return this.store.list();
   }
 
+  listTemplates() {
+    return templateRegistry.map(({ id, label, maxItems }) => ({ id, label, maxItems }));
+  }
+
   encodeNative(id: string) {
     const deck = this.get(id);
     return encodeNativeDeck(deck, (deck.assets ?? []).map((asset) => this.store.asset(asset)));
@@ -132,7 +141,7 @@ export class Studio {
   }
 
   private commitImport(deck: Deck, assets: readonly AssetBlob[], fingerprint: string) {
-    for (const slide of deck.slides) if (slide.motion) this.validateMotion(slide.motion);
+    for (const slide of deck.slides) if (slide.motion) this.validateMotion(slide.motion, slide);
     return this.store.transaction(() => {
       const existing = this.store.receipt(fingerprint);
       if (existing?.fingerprint === fingerprint) return existing.deck;
@@ -143,23 +152,70 @@ export class Studio {
     });
   }
 
-  private validateMotion(motion: unknown) {
+  private validateMotion(motion: unknown, slide: Slide) {
     try {
-      return planTimeline(motion, motionTargets);
+      const targets = new Set(motionTargets);
+      for (const item of slide.items ?? []) targets.add('item:' + item.id);
+      return planTimeline(motion, targets);
     } catch (error) {
       if (!(error instanceof MotionError)) throw error;
       throw new StudioError('invalid', error.message);
     }
   }
 
+  startPresentation(input: unknown) {
+    const request = presentationRequestSchema.safeParse(input);
+    if (!request.success) throw new StudioError('invalid', 'Invalid presentation request.');
+    const { deckId, expectedRevision, slideId } = request.data;
+    const deck = this.get(deckId);
+    if (deck.revision !== expectedRevision) throw new StudioError('conflict', 'Reopen the editor to present its current revision.');
+    return this.presentations.create(deck, slideId);
+  }
+
+  presentationSvg(token: string) {
+    const { deck, slide, stage, screen } = this.presentations.audienceFrame(token);
+    if (screen !== 'slide') {
+      return renderSvg({ width: 1920, height: 1080, background: screen === 'black' ? '#000000' : '#ffffff', title: '', marks: [] });
+    }
+    return this.renderPresentationStage(deck, slide, stage);
+  }
+
+  presenterPreview(session: string, id: string) {
+    const { deck, slide, stage } = this.presentations.hostFrame(session, id);
+    return this.renderPresentationStage(deck, slide, stage);
+  }
+
+  private renderPresentationStage(deck: Deck, slide: Slide, count: number) {
+    if (!slide.motion) return this.render(deck, slide);
+    const plan = this.validateMotion(slide.motion, slide);
+    let timeMs = plan.reduce((max, { anchor, offset, span }) =>
+      anchor.trigger === 'onClick' ? max : Math.max(max, (anchor.timeMs ?? 0) + offset + span), 0);
+    const starts = new Map<string, number>();
+    const active = slide.motion.stages.filter(({ trigger }) => trigger === 'onClick').slice(0, count);
+    for (const { id } of active) {
+      timeMs += 1;
+      starts.set(id, timeMs);
+      timeMs += plan.reduce((max, { anchor, offset, span }) => anchor.id === id ? Math.max(max, offset + span) : max, 0);
+    }
+    return this.render(deck, slide, evaluateTimeline(plan, timeMs, starts));
+  }
+
   slideSvg(deckId: string, slideId: string, frame?: { timeMs: number; reduced: boolean }) {
     const deck = this.get(deckId);
+    return this.revisionSvg(deck, slideId, frame);
+  }
+
+  revisionSvg(deck: Deck, slideId: string, frame?: { timeMs: number; reduced: boolean }) {
     const slide = deck.slides.find(({ id }) => id === slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
-    const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     const animated = slide.motion && frame
-      ? evaluateTimeline(this.validateMotion(slide.motion), frame.timeMs, new Map(), frame.reduced ? 'reduced' : 'full')
+      ? evaluateTimeline(this.validateMotion(slide.motion, slide), frame.timeMs, new Map(), frame.reduced ? 'reduced' : 'full')
       : undefined;
+    return this.render(deck, slide, animated);
+  }
+
+  private render(deck: Deck, slide: Slide, animated?: ReturnType<typeof evaluateTimeline>) {
+    const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     return renderSvg(compileSlide(slide), (sha256) => {
       const descriptor = images.get(sha256);
       if (!descriptor) return;

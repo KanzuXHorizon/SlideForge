@@ -23,6 +23,8 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
     }
     case 'text':
       return `<text x="${mark.x}" y="${mark.y}" font-size="${mark.size}" font-weight="${mark.weight ?? 400}" text-anchor="${mark.align ?? 'start'}" fill="${escape(mark.fill)}">${escape(mark.text)}</text>`;
+    case 'polygon':
+      return `<polygon points="${mark.points.map((point) => point.join(',')).join(' ')}" fill="${escape(mark.fill)}"/>`;
     case 'image': {
       const image = resolveImage(mark.assetSha256);
       return image

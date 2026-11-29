@@ -7,15 +7,15 @@
     "G1": "in_progress",
     "G2": "in_progress",
     "G3": "pending",
-    "G4": "pending",
-    "G5": "pending",
+    "G4": "in_progress",
+    "G5": "in_progress",
     "G6": "pending",
     "G7": "pending",
     "G8": "pending",
     "G9": "pending"
   },
   "lastVerifiedCommit": "6965943",
-  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md", "harness/reviews/raw-import.md", "harness/reviews/measured-layout.md", "harness/reviews/motion-slice.md"],
+  "evidence": ["harness/reviews/manual-slice.md", "harness/reviews/storage-recovery.md", "harness/reviews/native-archive.md", "harness/reviews/raw-import.md", "harness/reviews/measured-layout.md", "harness/reviews/motion-slice.md", "harness/reviews/editor-presenter-mcp.md"],
   "blockers": [],
-  "nextAction": "Expand first-wave layout archetypes and slide management, then compose presenter scenes with revision-bound sessions. Retain G0–G2 verification gaps in the ledger."
+  "nextAction": "Implement bilingual editor and content translation, offline agent generation and static/native exports. Expand missing catalog, motion and command parity."
 }

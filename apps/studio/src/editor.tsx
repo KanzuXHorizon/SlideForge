@@ -3,11 +3,14 @@ import type { FormEvent, ReactNode } from 'react';
 import type { Command, Deck, HistoryState, Slide } from '@slideforge/contracts';
 import { execute, getHistory, svgUrl } from './client';
 import { MotionPanel } from './motion-panel';
+import { TemplatePanel } from './template-panel';
+import { SlideNavigator } from './slide-navigator';
+import type { NavigationMode } from './slide-navigator';
 
 function SlideInspector({ slide, busy, save, onDirty }: {
   slide: Slide;
   busy: boolean;
-  save: (title: string, body: string, rows: Slide['rows'], notes: string) => Promise<void>;
+  save: (title: string, body: string, rows: Slide['rows'], notes: string) => Promise<unknown>;
   onDirty: (dirty: boolean) => void;
 }) {
   const [title, setTitle] = useState(slide.title);
@@ -66,9 +69,11 @@ function SlideInspector({ slide, busy, save, onDirty }: {
 
 export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) {
   const [deck, setDeck] = useState(initial);
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(initial.slides.find(({ trashed }) => !trashed)?.id);
+  const [mode, setMode] = useState<NavigationMode>('rail');
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [templateDirty, setTemplateDirty] = useState(false);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<HistoryState>();
   const [historyError, setHistoryError] = useState('');
@@ -86,52 +91,53 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     });
     return () => { cancelled = true; };
   }, [id, revision]);
-  const slide = deck.slides[selected] ?? deck.slides[0];
+  const activeSlides = deck.slides.filter(({ trashed }) => !trashed);
+  const slide = activeSlides.find(({ id }) => id === selected) ?? activeSlides[0];
   if (!slide) return <p role="alert">This presentation has no slides.</p>;
   const slideId = slide.id;
   const frameQuery = frameTime === undefined ? '' : `&t=${frameTime}`;
 
   async function submit(commands: Extract<Command, { operation: 'batch_commands' }>['commands']) {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     setError('');
     try {
       setDeck(await execute({
         operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(), commands,
       }));
+      return true;
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The slide could not be saved.');
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  const historyUnavailable = busy || dirty || history?.revision !== revision;
+  const hasDraft = dirty || templateDirty;
+  const historyUnavailable = busy || hasDraft || history?.revision !== revision;
   return <>
     <header className="topbar editor-bar">
       {brand}
       <h1>{deck.title}</h1>
-      <span className="save-state" role="status">{busy ? 'Saving…' : dirty || error ? 'Unsaved' : 'Saved'}</span>
+      <span className="save-state" role="status" aria-label="Save status">{busy ? 'Saving…' : hasDraft || error ? 'Unsaved' : 'Saved'}</span>
       <div className="history-controls" role="group" aria-label="Edit history">
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>Undo</button>
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>Redo</button>
       </div>
-      <a className="primary" href={`/present/${deck.id}`}>Present</a>
+      <a className="primary" href={`/present/${deck.id}?slide=${slideId}`}>Present</a>
+      <a className="secondary" href={`/rehearse/${deck.id}?slide=${slideId}&rev=${revision}`}>Presenter view</a>
     </header>
-    <main className="editor">
-      <nav className="rail" aria-label="Slides">
-        {deck.slides.map((item, index) => <button type="button" key={item.id} className="thumbnail" disabled={busy || (dirty && index !== selected)} aria-current={index === selected ? 'true' : undefined} onClick={() => { setSelected(index); setFrameTime(undefined); }}>
-          <img src={`${svgUrl(deck.id, item.id)}?v=${deck.revision}`} alt="" />
-          <span>{index + 1}. {item.title || 'Blank slide'}</span>
-        </button>)}
-      </nav>
-      <section className="canvas" aria-label="Canvas">
+    <main className={`editor editor-${mode}`}>
+      <SlideNavigator deck={deck} active={activeSlides} selected={slideId} mode={mode} setMode={setMode} disabled={busy || hasDraft}
+        select={(value) => { setSelected(value); setFrameTime(undefined); }} submit={submit} />
+      <section className="canvas" aria-label="Canvas" hidden={mode === 'grid'}>
         <img src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${frameQuery}`} alt="Slide preview" />
       </section>
       <aside className="inspector-panel">
         {historyError && <p className="problem" role="alert">{historyError}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
-        <SlideInspector key={`${slide.id}:${deck.revision}`} slide={slide} busy={busy} onDirty={setDirty}
+        <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty} onDirty={setDirty}
           save={(title, body, rows, notes) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
@@ -139,7 +145,9 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
             if (notes !== (slide.notes ?? '')) commands.push({ operation: 'updateNotes', slideId, notes });
             return submit(commands);
           }} />
-        <MotionPanel key={slideId} slide={slide} disabled={busy || dirty} time={frameTime} seek={setFrameTime}
+        <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty} onDirty={setTemplateDirty}
+          save={(template, items) => submit([{ operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items }])} />
+        <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
           save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
       </aside>
     </main>
