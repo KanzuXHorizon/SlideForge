@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Resume the design engine overhaul at shared Cartesian axis labels. Run pnpm test:visual after the next implementation slice.",
+  "nextAction": "Resume with cumulative waterfall connectors and start/total semantics. Reproduce against the underlying scene and run pnpm test:visual and pnpm test:export.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Categorized preflight, design review status and Studio thumbnail caption",
-    "evidence": "harness/reviews/design-overhaul-preflight.md"
+    "lastVerifiedSlice": "Shared measured vertical ticks for column, line and area charts",
+    "evidence": "harness/reviews/design-overhaul-chart-axis.md"
   }
 }

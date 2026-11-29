@@ -61,3 +61,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Windows preflight and starter kit audit passed. The two new quality assertions failed against the old score-based implementation and passed after the change.
 - Build, typecheck, lint, architecture, visual, Studio E2E, localization and MCP regression checks passed. Reviewed English and Vietnamese browser captures, fixed the thumbnail caption's vertical clipping and checked it again.
 - Scope and screenshot hashes are in `harness/reviews/design-overhaul-preflight.md`. The next slice addresses unlabeled chart gridlines through the shared chart compiler.
+
+## Cartesian chart axis checkpoint
+
+- Column, line and area charts now position data and tick labels on a shared vertical scale. A mixed-sign VI fixture verifies one label per gridline, a visible zero baseline, symmetrical bars and preservation of missing values.
+- Build, typecheck, lint, architecture, visual, export and Studio browser checks passed. Inspected the EN grouped columns and VI line render at 1920×1080. See `harness/reviews/design-overhaul-chart-axis.md` for hashes and current limitations.

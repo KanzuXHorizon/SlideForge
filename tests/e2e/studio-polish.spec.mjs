@@ -63,9 +63,9 @@ test('studio polish UX workflows support live themes, split layouts, template se
       expect.objectContaining({ code: 'TRANSLATION_FALLBACK', severity: 'error' }),
       expect.objectContaining({ code: 'VISUAL_LOCALIZATION_REVIEW', severity: 'warning' }),
     ]));
-    await mkdir('artifacts/polish/phase-c', { recursive: true });
+    await mkdir('artifacts/polish/studio-smoke', { recursive: true });
     await page.getByText('Design review pending').scrollIntoViewIfNeeded();
-    await page.screenshot({ path: 'artifacts/polish/phase-c/preflight-en.png' });
+    await page.screenshot({ path: 'artifacts/polish/studio-smoke/preflight-en.png' });
 
     await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: 'Command palette' });
@@ -77,7 +77,7 @@ test('studio polish UX workflows support live themes, split layouts, template se
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: /Editorial Premium/i })).toHaveAttribute('aria-pressed', 'true');
 
-    await page.screenshot({ path: 'artifacts/polish/phase-c/studio-editor.png' });
+    await page.screenshot({ path: 'artifacts/polish/studio-smoke/studio-editor.png' });
 
     const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(a11y.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
@@ -86,7 +86,7 @@ test('studio polish UX workflows support live themes, split layouts, template se
     await page.getByLabel('Interface language').selectOption('vi-VN');
     await expect(page.getByText('Chờ đánh giá thiết kế')).toBeVisible();
     await page.getByText('Chờ đánh giá thiết kế').scrollIntoViewIfNeeded();
-    await page.screenshot({ path: 'artifacts/polish/phase-c/preflight-vi.png' });
+    await page.screenshot({ path: 'artifacts/polish/studio-smoke/preflight-vi.png' });
   } finally {
     await app.close();
   }

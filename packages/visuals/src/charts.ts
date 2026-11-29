@@ -1,6 +1,7 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
 import { measureText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
+import { verticalValueAxis } from './chart-axis.js';
 import {
   contrastTextFor,
   extractCategoriesAndSeries,
@@ -59,40 +60,29 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
   marks.push(...legendMarks(series, slot.x + 36, slot.y + 42, theme, bg));
-  const plot: Rect = { x: slot.x + 110, y: slot.y + 84, width: slot.width - 150, height: slot.height - 154 };
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const min = Math.min(0, ...allVals);
   const max = Math.max(0, ...allVals);
-  const span = max - min || 1;
   // Reserve headroom above top bar & below lowest negative bar so value labels never intersect bars.
-  const drawTop = plot.y + 40;
-  const drawHeight = Math.max(80, plot.height - (min < 0 ? 78 : 42));
-  const zeroY = drawTop + drawHeight * (max / span);
-
-  for (const frac of [0, 0.33, 0.67, 1]) {
-    const gy = drawTop + drawHeight * frac;
-    marks.push({ kind: 'line', x1: plot.x, y1: gy, x2: plot.x + plot.width, y2: gy, stroke: theme.grid, strokeWidth: 1, targetId: 'chart' });
-  }
-  marks.push({ kind: 'line', x1: plot.x, y1: zeroY, x2: plot.x + plot.width, y2: zeroY, stroke: theme.ink, strokeWidth: 2, targetId: 'chart' });
-  marks.push(makeText(formatNum(locale, max), plot.x - 16, drawTop + 8, 22, { align: 'end', fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
-  if (min < 0) {
-    marks.push(makeText(formatNum(locale, min), plot.x - 16, drawTop + drawHeight, 22, { align: 'end', fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
-  }
-  const colGroupW = plot.width / Math.max(1, categories.length);
+  const axis = verticalValueAxis(slot, slot.y + 124, Math.max(80, slot.height - (min < 0 ? 232 : 196)), min, max, locale, theme, bg);
+  const zeroY = axis.position(0);
+  marks.push(...axis.marks);
+  const colGroupW = axis.width / Math.max(1, categories.length);
   const barCount = grouped ? series.length : 1;
   const barW = Math.min(68, Math.max(18, (colGroupW - 28) / barCount));
   categories.forEach((cat, ci) => {
-    const cx = plot.x + ci * colGroupW + colGroupW / 2;
-    marks.push(makeText(cat, cx, plot.y + plot.height + 34, 22, {
+    const cx = axis.x + ci * colGroupW + colGroupW / 2;
+    marks.push(makeText(cat, cx, slot.y + slot.height - 36, 22, {
       align: 'middle', weight: 600, maxWidth: colGroupW - 12, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
     series.forEach((s, si) => {
       const val = s.values[ci];
       if (val === null || val === undefined) return;
       const color = s.color ?? theme.series[si % theme.series.length]!;
-      const h = (Math.abs(val) / span) * drawHeight;
+      const valueY = axis.position(val);
+      const h = Math.abs(zeroY - valueY);
       const bx = cx - (barCount * barW + (barCount - 1) * 6) / 2 + si * (barW + 6);
-      const by = val >= 0 ? zeroY - h : zeroY;
+      const by = Math.min(valueY, zeroY);
       const barRadius = theme.surfaceStyle === 'swiss-sharp' ? 0 : 5;
       if (h > 0) {
         marks.push({ kind: 'rect', x: bx, y: by, width: barW, height: Math.max(2, h), radius: barRadius, fill: color, barBaseY: zeroY, targetId: 'chart' });
@@ -156,20 +146,15 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'chart')];
   marks.push(...legendMarks(series, slot.x + 36, slot.y + 42, theme, bg));
-  const plot: Rect = { x: slot.x + 110, y: slot.y + 72, width: slot.width - 150, height: slot.height - 144 };
+  const y = slot.y + 82;
+  const height = slot.height - 154;
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const min = Math.min(0, ...allVals);
-  const max = Math.max(1, ...allVals);
-  const span = max - min || 1;
-  const zeroY = plot.y + plot.height * (max / span);
-  for (const frac of [0, 0.33, 0.67]) {
-    const gy = plot.y + plot.height * frac;
-    marks.push({ kind: 'line', x1: plot.x, y1: gy, x2: plot.x + plot.width, y2: gy, stroke: theme.grid, strokeWidth: 1, targetId: 'chart' });
-  }
-  marks.push({ kind: 'line', x1: plot.x, y1: plot.y, x2: plot.x, y2: plot.y + plot.height, stroke: theme.grid, strokeWidth: 2, targetId: 'chart' });
-  marks.push({ kind: 'line', x1: plot.x, y1: zeroY, x2: plot.x + plot.width, y2: zeroY, stroke: theme.ink, strokeWidth: 2, targetId: 'chart' });
-  marks.push(makeText(formatNum(locale, max), plot.x - 16, plot.y + 20, 22, { align: 'end', fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
-  marks.push(makeText(formatNum(locale, min), plot.x - 16, plot.y + plot.height, 22, { align: 'end', fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
+  const max = Math.max(0, ...allVals);
+  const axis = verticalValueAxis(slot, y, height, min, max, locale, theme, bg);
+  const plot: Rect = { x: axis.x, y, width: axis.width, height };
+  const zeroY = axis.position(0);
+  marks.push(...axis.marks);
 
   const stepX = categories.length > 1 ? plot.width / (categories.length - 1) : plot.width / 2;
   categories.forEach((cat, i) => {
@@ -199,7 +184,7 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
         return;
       }
       const x = categories.length > 1 ? plot.x + ci * stepX : plot.x + plot.width / 2;
-      const y = plot.y + plot.height * ((max - val) / span);
+      const y = axis.position(val);
       segment.push({ x, y, v: val });
     });
     flush();

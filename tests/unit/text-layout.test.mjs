@@ -156,3 +156,40 @@ test('preflight distinguishes weak design from visual content loss and invalid d
   assert.ok(branching.issues.some(({ code }) => code === 'INCOMPLETE_DECISION_BRANCHES'));
   assert.ok(branching.issues.some(({ code }) => code === 'INVALID_DIAGRAM_EDGE'));
 });
+
+test('shared Cartesian axes label each gridline at its data position and keep missing values absent', () => {
+  const slide = {
+    title: 'Temperature change',
+    body: '',
+    rows: [],
+    visualData: {
+      categories: ['Day 1', 'Day 2', 'Day 3'],
+      series: [{ name: 'Change', values: [-1.25, null, 1.25] }],
+    },
+  };
+  for (const id of ['chart_column', 'chart_line', 'chart_area']) {
+    const scene = compileSlide({ ...slide, template: { id } }, undefined, 'vi-VN');
+    const lines = scene.marks.filter((mark) => mark.targetId === 'chart' && mark.kind === 'line' && mark.y1 === mark.y2);
+    const labels = scene.marks.filter((mark) => mark.targetId === 'chart' && mark.kind === 'text' && mark.align === 'end');
+    assert.ok(lines.length >= 3, id);
+    assert.equal(lines.length, labels.length, id);
+    assert.ok(labels.some(({ text }) => text.includes(',')), id);
+    for (const line of lines) {
+      assert.ok(labels.some(({ bounds }) =>
+        Math.abs(bounds.y + bounds.height / 2 - line.y1) < 1 && bounds.x + bounds.width < line.x1), id);
+    }
+    const zero = lines.find(({ strokeWidth }) => strokeWidth === 2);
+    assert.ok(labels.some(({ text, bounds }) => text === '0' &&
+      Math.abs(bounds.y + bounds.height / 2 - zero.y1) < 1), id);
+    if (id === 'chart_column') {
+      const bars = scene.marks.filter((mark) => mark.kind === 'rect' && mark.barBaseY !== undefined);
+      assert.equal(bars.length, 2);
+      assert.ok(bars.every(({ barBaseY }) => barBaseY === zero.y1));
+      assert.ok(Math.abs(bars[0].height - bars[1].height) < 1e-6);
+    } else {
+      assert.equal(scene.marks.filter((mark) => mark.targetId === 'chart' && mark.kind === 'ellipse').length, 2);
+      assert.equal(scene.marks.filter((mark) => mark.targetId === 'chart' && mark.kind === 'path').length, 0);
+    }
+    assert.deepEqual(inspectSceneQuality(scene), []);
+  }
+});

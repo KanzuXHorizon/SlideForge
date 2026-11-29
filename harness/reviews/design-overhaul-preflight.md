@@ -27,4 +27,6 @@ The changed slice contributes to DES-01, VIS-03, LOC-02 and the Studio navigatio
 | `artifacts/polish/phase-c/preflight-en.png` | `d74e3f0cd0217e7a36780832a655a40521f9b246fd657ec1cca8c905c01a3db3` |
 | `artifacts/polish/phase-c/preflight-vi.png` | `5d2c1913746fdbc905d1cc8eac36651931f7dacbf6201d34787c28e01139006b` |
 
+These are the hashes observed during the preflight slice. A subsequent chart test regenerated the working paths before the Studio smoke output moved to its own directory.
+
 Preflight currently covers known geometry, accessibility and communication cases. Complete checks for missing assets and glyphs, chart and diagram semantics, and every content omission need additional evidence. Shared visual labels can still require translation. The broader product and visual review is open. Resume with `pnpm test:visual` after reproducing tick spacing and labeling on representative column and line plots.
