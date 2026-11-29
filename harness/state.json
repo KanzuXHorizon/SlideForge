@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Polish Studio workspace visual hierarchy, stage framing, grouped inspector cards, and slide rail thumbnails while preserving all accessible selectors.",
+  "nextAction": "Run full regression suite (pnpm verify and pnpm audit --prod) and hand back for final review.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Offline Lucide iconography engine and semantic diagram node variants/routing",
-    "evidence": "harness/reviews/design-overhaul-icons-diagrams.md"
+    "lastVerifiedSlice": "Studio workspace stage framing, grouped inspector cards, and Vietnamese rail/caption polish",
+    "evidence": "harness/reviews/design-overhaul-studio-ui.md"
   }
 }

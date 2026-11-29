@@ -130,3 +130,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Installed ISC-licensed `lucide-static` (2,151 icons), created `packages/visuals/src/icons.ts` with EN/VI search and scaled vector mark emission, and upgraded `flowchart.ts` & `diagrams.ts` (`compileArchitecture`) with semantic node roles, database cylinders, decision diamonds, and labeled elbow routing.
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:visual` (24/24 + 6/6 + 3/3), `pnpm test:export` (2/2 + 3/3), `pnpm test:mcp` (4/4), `pnpm audit --prod` (0), and `node scripts/polish-audit.mjs --tag icons-diagrams` (168/168) all exited 0.
 - Inspected 1920×1080 EN/VI flowchart and architecture PNG renders; see `harness/reviews/design-overhaul-icons-diagrams.md`. Next polish the Studio workspace and inspector UI.
+
+## Studio workspace and inspector UI checkpoint
+
+- Refined `apps/studio/src/studio.css` with separated `--ui-*` tokens, elevated 16:9 stage backdrop, grouped inspector cards, pill save status, 212px slide rail with single-line Vietnamese controls, and non-clipped thumbnail captions.
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test:e2e` (8/8), `pnpm test:a11y` (1/1, 0 Axe violations), `pnpm test:presenter` (1/1), and `pnpm test:i18n` (2/2 + 1/1) all exited 0.
+- Inspected 1280×720 EN/VI Studio screenshots; see `harness/reviews/design-overhaul-studio-ui.md`. Next run full `pnpm verify` regression.
