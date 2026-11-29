@@ -37,6 +37,24 @@ export function formatNum(locale: LocaleTag, value: number, decimals = 1): strin
   return new Intl.NumberFormat(locale, { maximumFractionDigits: fixed }).format(value);
 }
 
+export function formatPercentPoints(locale: LocaleTag, points: number, fractionDigits = 2): string {
+  const small = points !== 0 && Math.abs(points) < 10 ** -fractionDigits;
+  return new Intl.NumberFormat(locale, small
+    ? { style: 'percent', notation: 'scientific', maximumSignificantDigits: 12 }
+    : { style: 'percent', maximumFractionDigits: fractionDigits }).format(points / 100);
+}
+
+export function formatMeasure(locale: LocaleTag, value: number, unit = ''): string {
+  const suffix = unit.trim();
+  if (suffix === '%') return formatPercentPoints(locale, value);
+  const number = new Intl.NumberFormat(locale, {
+    maximumSignificantDigits: 12,
+    notation: value !== 0 && Math.abs(value) < 0.01 ? 'scientific' : 'standard',
+  }).format(value);
+  if (suffix === 'n') return `n = ${number}`;
+  return suffix ? `${number} ${suffix}` : number;
+}
+
 export function truncateToWidth(text: string, maxWidth: number, size: number, weight: FontWeight = 400): string {
   const normalized = text.normalize('NFC').trim();
   if (!normalized || measureText(normalized, size, weight).width <= maxWidth) return normalized;
@@ -64,7 +82,7 @@ export function makeText(
     allowOverlapGroup?: string;
     textRole?: 'cover' | 'heading' | 'body' | 'chart' | 'reference';
   } = {},
-): Mark {
+): Extract<Mark, { kind: 'text' }> {
   const weight = options.weight ?? 400;
   const align = options.align ?? 'start';
   const normalized = text.normalize('NFC');

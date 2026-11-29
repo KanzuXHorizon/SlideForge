@@ -302,3 +302,29 @@ test('set diagrams retain all authored copy and reserve circles for declared ove
   assert.ok(listed.includes('A, B, C Kiểm tra số liệu'));
   assert.deepEqual(inspectSceneQuality(complex), []);
 });
+
+test('KPI cards keep authored values, format units by locale, and sit near the heading', () => {
+  const base = { title: 'Field evidence', body: '', rows: [], template: { id: 'big-numbers' } };
+  const metrics = [
+    { label: 'Cohort Size', value: 1420, unit: 'n', context: 'Verified records from four sites' },
+    { label: 'Error change', value: -3.5, unit: '%', delta: 'p < 0.05' },
+    { label: 'Response time', value: 12.25, unit: 'ms' },
+    { label: 'Reviewed', value: 0, unit: '%' },
+  ];
+  for (const [locale, expected] of [['en-US', ['n = 1,420', '-3.5%', '12.25 ms']], ['vi-VN', ['n = 1.420', '-3,5%', '12,25 ms']]]) {
+    const slide = { ...base, visualData: { metrics } };
+    const scene = compileSlide(slide, undefined, locale);
+    const marks = scene.marks.filter(({ targetId }) => targetId === 'kpi');
+    const values = marks.filter((mark) => mark.kind === 'text').map(({ text }) => text);
+    for (const text of [...expected, '0%', 'p < 0.05', 'Verified records from four sites']) assert.ok(values.includes(text), text);
+    assert.ok(Math.min(...marks.filter((mark) => mark.kind === 'rect').map(({ y }) => y)) - planSlide(slide).contentSlot.y <= 36);
+    assert.deepEqual(inspectSceneQuality(scene), []);
+  }
+  const large = compileSlide({ ...base, template: { id: 'action-number' }, visualData: {
+    metrics: Array.from({ length: 12 }, (_, i) => ({ label: `Measure ${i + 1}`, value: i + 1 })),
+  } });
+  assert.equal(large.marks.filter((mark) => mark.kind === 'text' && /^Measure /u.test(mark.text)).length, 12);
+  assert.ok(!compileSlide(base).marks.some(({ targetId }) => targetId === 'kpi'));
+  const rowBacked = compileSlide({ ...base, rows: [{ label: 'Validated', value: 18 }] });
+  assert.ok(rowBacked.marks.some((mark) => mark.kind === 'text' && mark.targetId === 'kpi' && mark.text === '18'));
+});

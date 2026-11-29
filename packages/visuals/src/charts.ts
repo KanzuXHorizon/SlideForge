@@ -6,6 +6,7 @@ import {
   contrastTextFor,
   extractCategoriesAndSeries,
   formatNum,
+  formatPercentPoints,
   makeText,
   resolveSlideTheme,
   surfaceBox,
@@ -291,7 +292,7 @@ function compilePieOrDonut(slide: Slide, slot: Rect, locale: LocaleTag, donut: b
     const ly = slot.y + 80 + idx * 66;
     const lx = slot.x + slot.width * 0.62;
     marks.push({ kind: 'rect', x: lx, y: ly - 22, width: 28, height: 28, radius: 6, fill: color, targetId: 'chart' });
-    marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)} (${Math.round(share * 100)}%)`, lx + 42, ly, 24, {
+    marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)} (${formatPercentPoints(locale, share * 100, 0)})`, lx + 42, ly, 24, {
       weight: 600, maxWidth: slot.width * 0.34, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
     angle += sweep;
@@ -396,7 +397,7 @@ function compilePictograph(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
     const clamped = Math.max(0, Math.min(100, row.value));
     const filled = Math.round(clamped / 10);
     const y = slot.y + 36 + ri * rowH;
-    marks.push(makeText(`${row.label}: ${formatNum(locale, row.value)}%`, slot.x + 36, y + 40, 24, {
+    marks.push(makeText(`${row.label}: ${formatPercentPoints(locale, row.value)}`, slot.x + 36, y + 40, 24, {
       weight: 600, maxWidth: 340, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
     }));
     for (let i = 0; i < 10; i++) {

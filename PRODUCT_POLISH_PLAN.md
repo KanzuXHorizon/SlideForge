@@ -56,7 +56,7 @@ The broader overhaul starts from `b0d4e1e`. The previous release checks establis
 | --- | --- | --- |
 | 0. Operating contract | Plan, decisions, evidence and local checkpoint | Active |
 | 1. Quality assessment | Categorized findings, negative fixtures, and Studio status separated from visual review | Score removed and targeted findings verified. Asset/glyph coverage, data truth, diagram rendering and broader usability review remain open. |
-| 2. Visual defects | Reproduce each observed defect against the shared engine and inspect corrected renders | Rail captions, Cartesian gridline labels, cumulative waterfall connectors, flowchart branches and Venn label clipping addressed. KPI formatting, bilingual layout, line annotations, waterfall subtotals, direction in other diagram families, cover and broader Studio UX remain open. |
+| 2. Visual defects | Reproduce each observed defect against the shared engine and inspect corrected renders | Rail captions, Cartesian gridline labels, cumulative waterfall connectors, flowchart branches, Venn label clipping and KPI formatting and spacing addressed. Bilingual layout, line annotations, waterfall subtotals, direction in other diagram families, cover and broader Studio UX remain open. |
 | 3. Visual language | Licensed typography, measured wrapping and locale coverage, spacing and role-based styling | Baseline has Inter metrics and role tokens. Verify font pairing, inline emphasis, academic type and broader visual examples. |
 | 4. Adaptive composition | Content-aware variant selection and reflow across intent, density, themes and locales with all source data, locks and motion preserved | Existing split modes verified. Candidate ranking, semantic roles, richer variants and component overrides remain open. |
 | 5. Theme system | Multi-family renders reviewed for each theme, plus editable brand profiles and semantic/data palettes | Six existing themes. Review distinct composition and type across slide families and close profile and palette gaps. |
@@ -70,3 +70,5 @@ See [the preflight review](harness/reviews/design-overhaul-preflight.md), [the C
 The [directed flowchart review](harness/reviews/design-overhaul-flowchart.md) records geometry and MCP persistence. The [Studio flowchart review](harness/reviews/design-overhaul-flowchart-studio.md) records browser authoring, revision conflicts and localized controls.
 
 The [set diagram review](harness/reviews/design-overhaul-sets.md) records measured text preservation, declared membership, Studio and MCP edits, and editable PPTX primitives.
+
+The [KPI review](harness/reviews/design-overhaul-kpi.md) records measured card content and locale formatting.

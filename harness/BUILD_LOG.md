@@ -86,3 +86,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Removed inferred intersections and preserved entire names and descriptions using measured wrapping. Declared two-set memberships use labeled schematic circles. Unspecified or more complex relationships use the set and membership list.
 - Verified Studio save and reload, typed MCP actions, set diagnostics and native PPTX primitives. Inspected both 1920×1080 language renders. See `harness/reviews/design-overhaul-sets.md`. Next address KPI formatting and bounded empty space.
+
+## KPI layout checkpoint
+
+- KPI cards now start near the header, size to their content and align numeric baselines. The renderer formats authored values without adding sample statistics to an empty slide. Visual and export suites passed. Inspected both language renders.
+- Evidence and remaining work are in `harness/reviews/design-overhaul-kpi.md`. Next fit bilingual text to the content area and remove invented translations.

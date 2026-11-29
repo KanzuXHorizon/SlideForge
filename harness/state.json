@@ -29,11 +29,11 @@
     "harness/reviews/final-release-audit.md"
   ],
   "blockers": [],
-  "nextAction": "Reproduce KPI number and unit formatting and excessive empty space. Improve the shared KPI compiler with measured layout and compare EN/VI results.",
+  "nextAction": "Replace full-height bilingual panels with measured, editable language columns and diagnose missing or duplicate language content.",
   "designOverhaul": {
     "status": "active",
     "baselineCommit": "b0d4e1e0c4a45e5c21c30729c5b05aab67bb1dfd",
-    "lastVerifiedSlice": "Measured set labels and explicit membership through Studio, MCP and PPTX",
-    "evidence": "harness/reviews/design-overhaul-sets.md"
+    "lastVerifiedSlice": "Measured KPI card content and localized metric values",
+    "evidence": "harness/reviews/design-overhaul-kpi.md"
   }
 }

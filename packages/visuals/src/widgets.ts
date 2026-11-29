@@ -1,8 +1,10 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
 import type { Mark, Rect } from '@slideforge/scene';
+import { compileKpiGrid } from './kpi.js';
 import {
   contrastTextFor,
-  formatNum,
+  formatMeasure,
+  formatPercentPoints,
   makeText,
   panelBox,
   resolveSlideTheme,
@@ -19,57 +21,6 @@ export function evaluateCalculator(calc: NonNullable<NonNullable<Slide['visualDa
   if (calc.formula === 'roi') return { value: ((a - b) / b) * 100 };
   if (calc.formula === 'margin') return { value: ((a - b) / a) * 100 };
   return { value: ((a - b) / Math.abs(b)) * 100 };
-}
-
-function compileKpiGrid(slide: Slide, slot: Rect, locale: LocaleTag, single: boolean, theme: SlideThemeSpec): Mark[] {
-  const metrics = slide.visualData?.metrics ?? [
-    { label: 'Sample Size', value: 1420, unit: 'n', delta: '+12%', context: 'Verified records' },
-    { label: 'Error Delta', value: -3.5, unit: '%', delta: 'p < 0.05', context: 'Control comparison' },
-    { label: 'Missing', value: 0, unit: '%', delta: '0.0', context: 'No missing fields' },
-  ];
-  const shown = single ? metrics.slice(0, 1) : metrics.slice(0, 6);
-  const gap = 24;
-  const cols = single ? 1 : Math.min(3, shown.length);
-  const w = (slot.width - gap * (cols - 1)) / cols;
-  const rows = Math.ceil(shown.length / cols);
-  // Prevent oversized empty card voids when rows === 1; center vertically inside slot.
-  const rawH = (slot.height - gap * (rows - 1)) / rows;
-  const h = Math.min(single ? 340 : rows === 1 ? 320 : 270, rawH);
-  const totalH = rows * h + gap * (rows - 1);
-  const startY = slot.y + Math.max(0, (slot.height - totalH) / 2);
-  const bg = surfaceFill(theme);
-  const marks: Mark[] = [];
-  shown.forEach((m, idx) => {
-    const col = idx % cols;
-    const row = Math.floor(idx / cols);
-    const x = slot.x + col * (w + gap);
-    const y = startY + row * (h + gap);
-    marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'kpi'));
-    const barColor = m.value < 0 ? theme.negative : theme.series[idx % theme.series.length]!;
-    marks.push({
-      kind: 'rect',
-      x: x + 32,
-      y: y + 24,
-      width: 56,
-      height: 5,
-      radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 3,
-      fill: barColor,
-      targetId: 'kpi',
-    });
-    marks.push(makeText(m.label, x + 32, y + 66, 26, {
-      weight: 700, fill: theme.muted, maxWidth: w - 64, backgroundFill: bg, targetId: 'kpi',
-    }));
-    const num = `${formatNum(locale, m.value)}${m.unit ? ' ' + m.unit : ''}`;
-    marks.push(makeText(num, x + 32, y + (single ? 186 : 168), single ? 88 : 66, {
-      weight: 700, fill: m.value < 0 ? theme.negative : theme.ink, maxWidth: w - 64, backgroundFill: bg, targetId: 'kpi',
-    }));
-    if (m.delta || m.context) {
-      marks.push(makeText([m.delta, m.context].filter(Boolean).join(' · '), x + 32, y + h - 36, 22, {
-        fill: theme.accent, weight: 600, maxWidth: w - 64, backgroundFill: bg, targetId: 'kpi',
-      }));
-    }
-  });
-  return marks;
 }
 
 function compileGaugeOrCountdown(
@@ -91,7 +42,7 @@ function compileGaugeOrCountdown(
   if (kind === 'thermometer') {
     const pct = Math.max(0, Math.min(100, slide.visualData?.metrics?.[0]?.value ?? 74));
     const label = slide.visualData?.metrics?.[0]?.label ?? 'Progress';
-    marks.push(makeText(`${label}: ${formatNum(locale, pct)}%`, slot.x + 48, slot.y + 92, 34, { weight: 700, fill: fg, backgroundFill: bg, targetId: 'widget' }));
+    marks.push(makeText(`${label}: ${formatPercentPoints(locale, pct)}`, slot.x + 48, slot.y + 92, 34, { weight: 700, fill: fg, backgroundFill: bg, targetId: 'widget' }));
     marks.push({ kind: 'rect', x: slot.x + 48, y: slot.y + 150, width: slot.width - 96, height: 64, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 32, fill: theme.border, targetId: 'widget' });
     marks.push({ kind: 'rect', x: slot.x + 48, y: slot.y + 150, width: Math.max(32, ((slot.width - 96) * pct) / 100), height: 64, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 32, fill: theme.accent, targetId: 'widget' });
     marks.push(makeText('0%', slot.x + 48, slot.y + 256, 22, { fill: mutedFg, backgroundFill: bg, targetId: 'widget' }));
@@ -120,7 +71,7 @@ function compileCalculator(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
     const y = slot.y + 44 + idx * 108;
     marks.push({ kind: 'rect', x: slot.x + 32, y, width: leftW, height: 84, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: theme.background, stroke: theme.border, strokeWidth: 1.5, targetId: 'calculator' });
     marks.push(makeText(inp.name, slot.x + 56, y + 52, 26, { weight: 600, fill: theme.ink, backgroundFill: theme.background, targetId: 'calculator' }));
-    marks.push(makeText(`${formatNum(locale, inp.value)}${inp.unit ? ' ' + inp.unit : ''}`, slot.x + 32 + leftW - 24, y + 52, 28, { align: 'end', weight: 700, fill: theme.ink, backgroundFill: theme.background, targetId: 'calculator' }));
+    marks.push(makeText(formatMeasure(locale, inp.value, inp.unit), slot.x + 32 + leftW - 24, y + 52, 28, { align: 'end', weight: 700, fill: theme.ink, backgroundFill: theme.background, targetId: 'calculator' }));
   });
   const rx = slot.x + leftW + 64;
   const rw = slot.width - leftW - 96;
@@ -128,7 +79,7 @@ function compileCalculator(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
   const onAccent = contrastTextFor(accentFill);
   marks.push({ kind: 'rect', x: rx, y: slot.y + 44, width: rw, height: slot.height - 88, radius, fill: accentFill, targetId: 'calculator' });
   marks.push(makeText(calc.label, rx + 32, slot.y + 104, 26, { weight: 700, fill: onAccent, maxWidth: rw - 64, backgroundFill: accentFill, targetId: 'calculator' }));
-  const resultLabel = evaluated.value === null ? 'Error (÷0)' : `${formatNum(locale, evaluated.value)}${calc.resultUnit ?? ''}`;
+  const resultLabel = evaluated.value === null ? 'Error (÷0)' : formatMeasure(locale, evaluated.value, calc.resultUnit);
   marks.push(makeText(resultLabel, rx + 32, slot.y + 220, 64, { weight: 700, fill: onAccent, maxWidth: rw - 64, backgroundFill: accentFill, targetId: 'calculator' }));
   return marks;
 }
