@@ -27,7 +27,7 @@ const archetypeGuidance: Record<TemplateArchetype, Pick<TemplateDefinition, 'whe
   statement: {
     whenToUse: 'High-impact closing takeaways, key theses, or attributed quotations (`headline2` supports `layout: "light"` or dark cover, plus optional `visualData.subtitle` eyebrow and anchor `items`).',
     avoidWhen: 'Quantitative analysis or dense multi-item comparisons.',
-    supportedLayouts: ['default', 'light'],
+    supportedLayouts: ['default'],
     dataFields: ['title', 'body', 'items', 'visualData.subtitle', 'visualData.sourceLabel', 'visualData.footer'],
   },
   text: {
@@ -81,7 +81,7 @@ const archetypeGuidance: Record<TemplateArchetype, Pick<TemplateDefinition, 'whe
   diagram: {
     whenToUse: 'Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.',
     avoidWhen: 'Forcing unrelated ideas into arbitrary boxes and arrows.',
-    supportedLayouts: ['default', 'split-left', 'split-right', 'before-after', 'compare-neutral'],
+    supportedLayouts: ['default', 'split-left', 'split-right'],
     dataFields: ['title', 'body', 'items', 'visualData.diagram', 'visualData.venn', 'visualData.subtitle', 'visualData.footer'],
   },
   table: {
@@ -130,17 +130,17 @@ const archetypeGuidance: Record<TemplateArchetype, Pick<TemplateDefinition, 'whe
 
 const templateOverrides: Partial<Record<TemplateChoice['id'], Partial<TemplateDefinition>>> = {
   title: {
-    supportedLayouts: ['default', 'photo-full-bleed'],
+    supportedLayouts: ['default', 'light'],
   },
   image: {
     whenToUse: 'Hero photograph or editorial split composition (`photo-full-bleed` edge-to-edge gradient scrim, or `photo-split-left` / `photo-split-right` 50/50 split) using verified `visualData.mediaMeta.assetSha256`.',
     supportedLayouts: ['default', 'split-left', 'split-right', 'photo-full-bleed', 'photo-split-left', 'photo-split-right'],
   },
   textBoxGrid: {
-    supportedLayouts: ['default', 'bento', 'split-left', 'split-right'],
+    supportedLayouts: ['default', 'bento'],
   },
   textgrid_vertical_icons: {
-    supportedLayouts: ['default', 'open-metaphor', 'bento', 'split-left', 'split-right'],
+    supportedLayouts: ['default', 'open-metaphor', 'bento'],
   },
   stackDiagram: {
     whenToUse: '2-column neutral A/B comparisons (`compare-neutral` / `compare-clean`), Before → After shifts (`before-after` / `visual-before-after`), 1-active focus vs calm set-aside (`priority-focus`), or 3-pillar emphasized comparisons.',

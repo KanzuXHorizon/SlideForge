@@ -2,13 +2,32 @@ import { targetBounds } from '@slideforge/scene';
 import type { Mark, Rect, Scene } from '@slideforge/scene';
 import { embeddedTypography, fontStackCss, type FontFamily } from '@slideforge/design-tokens';
 import { matrixFor } from '@slideforge/motion';
-import type { TargetValues } from '@slideforge/motion';
+import type { TargetValues, TransitionPlayback } from '@slideforge/motion';
 
 function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 type ImageResolver = (sha256: string) => { mime: string; base64: string } | undefined;
+export type SvgPlayback = { durationMs: number; frames: ReadonlyArray<ReadonlyMap<string, TargetValues>> };
+
+const number = (value: number) => Number(value.toFixed(6));
+
+function animateRules(name: string, selector: string, durationMs: number, declarations: string[]) {
+  if (declarations.length < 2 || declarations.every((value) => value === declarations[0])) return '';
+  const keys = declarations.map((value, index) => `${number(index * 100 / (declarations.length - 1))}%{${value}}`).join('');
+  return `@keyframes ${name}{${keys}}${selector}{animation:${name} ${durationMs}ms linear both}`;
+}
+
+function rectangleGeometry(mark: Extract<Mark, { kind: 'rect' }>, progress = 1) {
+  const width = mark.barBase === undefined ? mark.width : mark.width * progress;
+  const height = mark.barBaseY === undefined ? mark.height : mark.height * progress;
+  return {
+    x: mark.barBase !== undefined && mark.x < mark.barBase ? mark.barBase - width : mark.x,
+    y: mark.barBaseY !== undefined && mark.y < mark.barBaseY ? mark.barBaseY - height : mark.y,
+    width, height,
+  };
+}
 
 function styleAttrs(mark: {
   stroke?: string;
@@ -31,11 +50,7 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
     case 'ellipse':
       return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escape(mark.fill)}"${styleAttrs(mark)}/>`;
     case 'rect': {
-      const p = motion?.progress ?? 1;
-      const width = mark.barBase === undefined ? mark.width : mark.width * p;
-      const x = mark.barBase !== undefined && mark.x < mark.barBase ? mark.barBase - width : mark.x;
-      const height = mark.barBaseY === undefined ? mark.height : mark.height * p;
-      const y = mark.barBaseY !== undefined && mark.y < mark.barBaseY ? mark.barBaseY - height : mark.y;
+      const { x, y, width, height } = rectangleGeometry(mark, motion?.progress);
       let fillAttr = `fill="${escape(mark.fill)}"`;
       if (mark.gradient) {
         const gid = `grad-${index}`;
@@ -98,31 +113,75 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
   }
 }
 
-function transformed(content: string, bounds: Rect, motion: TargetValues, index: number) {
+function transformed(content: string, bounds: Rect, motion: TargetValues, index: number, className?: string, clipClass?: string) {
   const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   const matrix = matrixFor(motion, center).map((value) => Number(value.toFixed(8))).join(' ');
   const opacity = motion.opacity ?? 1;
-  const group = `<g transform="matrix(${matrix})" opacity="${opacity}">`;
-  const progress = motion.clipProgress;
-  if (progress === undefined || progress === 1) return group + content + '</g>';
+  const group = `<g${className ? ` class="${className}"` : ''} transform="matrix(${matrix})" opacity="${opacity}">`;
+  const progress = motion.clipProgress ?? 1;
+  if (progress === 1 && !clipClass) return group + content + '</g>';
   const id = `motion-clip-${index}`;
-  return group + `<clipPath id="${id}"><rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width * progress}" height="${bounds.height}"/></clipPath><g clip-path="url(#${id})">${content}</g></g>`;
+  return group + `<clipPath id="${id}"><rect${clipClass ? ` class="${clipClass}"` : ''} x="${bounds.x}" y="${bounds.y}" width="${bounds.width * progress}" height="${bounds.height}"/></clipPath><g clip-path="url(#${id})">${content}</g></g>`;
 }
 
-export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => undefined, frame?: ReadonlyMap<string, TargetValues>): string {
+export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => undefined, frame?: ReadonlyMap<string, TargetValues>, playback?: SvgPlayback): string {
   const { width, height, background, title, marks } = scene;
   const textMarks = marks.filter((mark): mark is Extract<Mark, { kind: 'text' }> => mark.kind === 'text');
   const weights = new Set(textMarks.map((mark) => mark.weight ?? 400));
   const families = new Set<FontFamily>(textMarks.map((mark) => mark.fontFamily ?? 'sans'));
   const fonts = weights.size ? `<style>${embeddedTypography(weights, families)}</style>` : '';
-  const targets = frame?.size ? targetBounds(scene) : undefined;
+  const targets = frame?.size || playback ? targetBounds(scene) : undefined;
   const defs: string[] = [];
+  const animations: string[] = [];
+  const classes = new Map<string, string>();
   const content = marks.map((mark, index) => {
-    const motion = mark.targetId ? frame?.get(mark.targetId) : undefined;
-    const rendered = svgMark(mark, resolveImage, motion, index, defs);
+    const target = mark.targetId;
+    let motion = target ? frame?.get(target) : undefined;
     const bounds = mark.targetId ? targets?.get(mark.targetId) : undefined;
-    return motion && bounds ? transformed(rendered, bounds, motion, index) : rendered;
+    if (!playback || !target || !bounds || !playback.frames.some((state) => state.has(target))) {
+      const rendered = svgMark(mark, resolveImage, motion, index, defs);
+      return motion && bounds ? transformed(rendered, bounds, motion, index) : rendered;
+    }
+    const states = playback.frames.map((state) => state.get(target) ?? {});
+    let group = classes.get(target);
+    if (!group) {
+      group = `sf-target-${classes.size}`;
+      classes.set(target, group);
+      const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      animations.push(animateRules(group, `.${group}`, playback.durationMs, states.map((state) => {
+        const transform = matrixFor(state, center).map(number).join(',');
+        return `opacity:${number(state.opacity ?? 1)};transform:matrix(${transform})`;
+      })));
+    }
+    const unique = `sf-mark-${index}`;
+    if (mark.kind === 'rect' && (mark.barBase !== undefined || mark.barBaseY !== undefined)) {
+      animations.push(animateRules(unique, `.${unique}>rect`, playback.durationMs, states.map((state) =>
+        Object.entries(rectangleGeometry(mark, state.progress)).map(([key, value]) => `${key}:${number(value)}px`).join(';'))));
+    }
+    if ((mark.kind === 'line' || mark.kind === 'path') && states.some((state) => state.strokeProgress !== undefined)) {
+      motion = { ...motion, strokeProgress: motion?.strokeProgress ?? 1 };
+      animations.push(animateRules(unique, `.${unique}>:first-child`, playback.durationMs, states.map((state) =>
+        `stroke-dasharray:${number(state.strokeProgress ?? 1)} 1`)));
+    }
+    const rendered = svgMark(mark, resolveImage, motion, index, defs);
+    const animatedMark = `<g class="${unique}">${rendered}</g>`;
+    const clipClass = states.some((state) => state.clipProgress !== undefined) ? `sf-clip-${index}` : undefined;
+    if (clipClass) animations.push(animateRules(clipClass, `.${clipClass}`, playback.durationMs, states.map((state) =>
+      `width:${number(bounds.width * (state.clipProgress ?? 1))}px`)));
+    return transformed(animatedMark, bounds, motion ?? {}, index, group, clipClass);
   }).join('');
   const defsBlock = defs.length ? `<defs>${defs.join('')}</defs>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${fonts}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
+  const animation = animations.some(Boolean) ? `<style>@media(prefers-reduced-motion:no-preference){${animations.join('')}}</style>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${fonts}${animation}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
+}
+
+export function renderTransitionSvg(previous: string, current: string, transition: TransitionPlayback) {
+  const rules = (key: 'incoming' | 'outgoing') => animateRules(
+    `sf-${key}`, `.sf-${key}`, transition.durationMs,
+    transition[key].map(({ opacity, transform, clipPath }) => `opacity:${opacity};transform:${transform};clip-path:${clipPath}`),
+  );
+  const layer = (svg: string, role: 'incoming' | 'outgoing', opacity: number) =>
+    `<image class="sf-${role}" opacity="${opacity}" width="1920" height="1080" href="data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}"/>`;
+  const style = `.sf-incoming,.sf-outgoing{transform-origin:center;transform-box:view-box}@media(prefers-reduced-motion:no-preference){${rules('outgoing')}${rules('incoming')}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" overflow="hidden" role="img"><style>${style}</style>${layer(previous, 'outgoing', 0)}${layer(current, 'incoming', 1)}</svg>`;
 }

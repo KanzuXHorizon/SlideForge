@@ -1,4 +1,5 @@
 import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
+import { stackItemRange } from '@slideforge/contracts';
 import { markBounds, type Scene } from '@slideforge/scene';
 import { validateSlideQuality } from './index.js';
 
@@ -142,6 +143,19 @@ function bilingualIssues(slide: Slide): CritiqueIssue[] {
   }];
 }
 
+function comparisonIssues(slide: Slide): CritiqueIssue[] {
+  if (slide.template?.id !== 'stackDiagram') return [];
+  const { min } = stackItemRange(slide.layout);
+  if (min === 0) return [];
+  const items = slide.items ?? [];
+  if (items.length >= min && items.every(({ title, body }) => title.trim() || body.trim())) return [];
+  return [{
+    category: 'communication', severity: 'error', code: 'INCOMPLETE_COMPARISON',
+    message: `This layout needs at least ${min} populated items.`,
+    suggestion: 'Add the missing options or choose a single-statement layout.',
+  }];
+}
+
 const UNTRANSLATED_VI_BOILERPLATE = [
   'Device Viewport',
   'Session Timer',
@@ -166,7 +180,7 @@ export function critiqueSlideDesign(
   locale?: LocaleTag,
 ): DesignCritique {
   const quality = validateSlideQuality(slide, scene);
-  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide)];
+  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide), ...comparisonIssues(slide)];
 
   for (const diag of quality.diagnostics) {
     issues.push({
@@ -197,17 +211,48 @@ export function critiqueSlideDesign(
     suggestion: 'Give the headline a clearer typographic lead.',
   });
   const markGeometry = scene.marks.map((mark) => ({ mark, bounds: markBounds(mark) }));
-  const underusedPanel = markGeometry.some(({ mark, bounds: panel }, index) =>
-    mark.kind === 'rect' && mark.fill !== 'none' && panel.width * panel.height > canvasArea * 0.3 &&
-    panel.width < scene.width && panel.height < scene.height &&
-    !markGeometry.slice(index + 1).some(({ bounds: item }) =>
-      item.x >= panel.x && item.y >= panel.y && item.x + item.width <= panel.x + panel.width &&
-      item.y + item.height <= panel.y + panel.height));
+  const underusedPanel = markGeometry.some(({ mark, bounds: panel }, index) => {
+    if (mark.kind !== 'rect' || mark.fill === 'none' || panel.width >= scene.width || panel.height >= scene.height) return false;
+    const panelArea = panel.width * panel.height;
+    const contained = markGeometry.slice(index + 1).filter(({ mark: m, bounds: item }) =>
+      m !== mark &&
+      item.x >= panel.x - 2 && item.y >= panel.y - 2 &&
+      item.x + item.width <= panel.x + panel.width + 2 &&
+      item.y + item.height <= panel.y + panel.height + 2);
+    if (panelArea > canvasArea * 0.3 && contained.length === 0) return true;
+    if (!mark.stroke || panel.width < 360 || panel.height < 260 || panelArea <= canvasArea * 0.14) return false;
+    if (mark.targetId && !mark.targetId.startsWith('item:') && !mark.targetId.startsWith('shape:') && mark.targetId !== 'diagram') return false;
+    const foreground = contained.filter(({ mark: m }) => m.kind === 'text' || m.kind === 'path' || m.kind === 'ellipse' || m.kind === 'polygon' || m.kind === 'image');
+    if (foreground.length === 0) return true;
+    const maxY = Math.max(...foreground.map(({ bounds }) => bounds.y + bounds.height));
+    const bottomVoidRatio = (panel.y + panel.height - maxY) / panel.height;
+    const coveredArea = foreground.reduce((sum, { bounds }) => sum + bounds.width * bounds.height, 0);
+    return bottomVoidRatio > 0.62 && coveredArea / panelArea < 0.08;
+  });
   if (underusedPanel) issues.push({
     category: 'design', severity: 'warning', code: 'UNDERUSED_PANEL',
-    message: 'A large filled panel contains no foreground marks.',
-    suggestion: 'Remove the empty panel or choose an open layout.',
+    message: 'A large filled panel contains no foreground marks or leaves excessive dead space.',
+    suggestion: 'Remove the empty panel, tighten container height, or choose an open layout.',
   });
+  if (text.some((mark) => (mark.letterSpacing ?? 0) > 0.25)) {
+    issues.push({
+      category: 'design', severity: 'warning', code: 'EXCESSIVE_LETTER_SPACING',
+      message: 'Stretched letter spacing above 0.25em degrades projection legibility.',
+      suggestion: 'Keep tracking subtle (<=0.12em for short eyebrows, 0 for body copy).',
+    });
+  }
+  if (
+    slide.template?.id === 'stackDiagram' &&
+    (slide.items?.length ?? 0) === 2 &&
+    (slide.layout ?? 'default') === 'default' &&
+    `${slide.title} ${slide.body} ${slide.visualData?.subtitle ?? ''}`.includes('?')
+  ) {
+    issues.push({
+      category: 'design', severity: 'info', code: 'BIASED_COMPARISON_ACCENT',
+      message: 'Default stackDiagram highlights the second option on a question slide.',
+      suggestion: 'Use layout "compare-neutral" so both options appear with equal weight.',
+    });
+  }
   const truncated = text.filter((mark) => mark.truncated);
   if (truncated.length) issues.push({
     category: 'communication', severity: 'error', code: 'TRUNCATED_VISUAL_TEXT',
@@ -432,7 +477,9 @@ export function auditDeckPreflight(
   let maxCompRun = 0;
   let compRun = 0;
   let prevCompKey = '';
-  for (const fp of bodyFingerprints) {
+  let longestRunStart = 0;
+  let longestRunKey = '';
+  for (const [index, fp] of bodyFingerprints.entries()) {
     const key = `${fp.titleZone}:${fp.surfaceMode}:${fp.archetype}`;
     if (key === prevCompKey) {
       compRun += 1;
@@ -440,15 +487,20 @@ export function auditDeckPreflight(
       compRun = 1;
       prevCompKey = key;
     }
-    if (compRun > maxCompRun) maxCompRun = compRun;
+    if (compRun > maxCompRun) {
+      maxCompRun = compRun;
+      longestRunStart = index - compRun + 1;
+      longestRunKey = key;
+    }
   }
   if (visible.length >= 4 && maxCompRun >= 3) {
     deckFindings.push({
       category: 'design',
       severity: 'warning',
       code: 'MONOTONOUS_COMPOSITION_FINGERPRINT',
-      message: `${maxCompRun} consecutive body slides share the exact same composition fingerprint (${prevCompKey}).`,
+      message: `${maxCompRun} consecutive body slides share the same composition fingerprint (${longestRunKey}).`,
       suggestion: 'Vary title placement, card vs. unboxed metaphor geometry, or split/data compositions.',
+      slideIds: bodyFingerprints.slice(longestRunStart, longestRunStart + maxCompRun).map(({ slideId }) => slideId),
     });
   }
 
@@ -469,7 +521,7 @@ export function auditDeckPreflight(
       category: 'design',
       severity: 'info',
       code: 'REPETITIVE_SUBTITLE_STACK',
-      message: `${subtitleTopLeft} of ${visible.length} slides repeat identical top-left title + subtitle + card stacks.`,
+      message: `${subtitleTopLeft} of ${visible.length} slides use a top-left headline and subtitle.`,
       suggestion: 'Omit redundant subtitles on self-explanatory slides or vary visual openings.',
     });
   }
@@ -513,7 +565,7 @@ export function auditDeckPreflight(
     ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
     : 0;
   const typography = visible.length
-    ? clamp10(10 - countCode('FONT_TOO_SMALL') * 2 - countCode('LONG_HEADLINE') * 1 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
+    ? clamp10(10 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('LONG_HEADLINE') - countCode('EXCESSIVE_LETTER_SPACING') * 1.5 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
     : 0;
   const composition = visible.length
     ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('CARD_MONOCULTURE') * 2)
@@ -522,7 +574,7 @@ export function auditDeckPreflight(
     ? clamp10(10 - (visible.length >= 3 && !hasCoverSlide ? 1.5 : 0) - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REPEATED_HEADLINE') * 2)
     : 0;
   const polish = visible.length
-    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - countCode('EMPTY_SLIDE') * 3)
+    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('EXCESSIVE_LETTER_SPACING') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - countCode('EMPTY_SLIDE') * 3)
     : 0;
   const visualSlides = compositionFingerprints.filter((fp) => fp.visualWeight !== 'text-dominant').length;
   const visualCommunication = visible.length
@@ -541,7 +593,7 @@ export function auditDeckPreflight(
     ? clamp10(10 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5 - missingImages * 1.5)
     : 0;
   const accessibility = visible.length
-    ? clamp10(10 - totalContrastFailures * 3 - countCode('FONT_TOO_SMALL') * 2 - countCode('EMPTY_SLIDE') * 2)
+    ? clamp10(10 - totalContrastFailures * 3 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('EMPTY_SLIDE') * 2)
     : 0;
 
   const dimensions = {
@@ -557,11 +609,7 @@ export function auditDeckPreflight(
     accessibility,
   };
   const total = Object.values(dimensions).reduce((a, b) => a + b, 0);
-  const hardFailures: string[] = [];
-  if (!visible.length) hardFailures.push('NO_VISIBLE_SLIDES');
-  if (totalContrastFailures > 0) hardFailures.push(`CONTRAST_FAILURE:${totalContrastFailures}`);
-  if (totalOverflows > 0) hardFailures.push(`OVERFLOW_OR_SAFE_AREA:${totalOverflows}`);
-  if (countCode('UNTRANSLATED_VISUAL_BOILERPLATE') > 0) hardFailures.push('UNTRANSLATED_VISUAL_BOILERPLATE');
+  const hardFailures = [...new Set(allIssues.filter(({ severity }) => severity === 'error').map(({ code }) => code))];
 
   return {
     deckId: deck.id,

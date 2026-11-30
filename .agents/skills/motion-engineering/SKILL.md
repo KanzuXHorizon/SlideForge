@@ -5,7 +5,7 @@ description: Build and test motion tracks, timeline and playback.
 # motion-engineering
 Use when the described domain is current; read relevant contracts from repository root: docs/MOTION.md; spec/motion-presets.json.
 
-Workflow: Validate graph/keys/targets; pure evaluator and stage reducer; fixed frame tests; render start/mid/end; test reduced-motion, scrub, restart, undo, export mapping.
+Workflow: Validate graph/keys/targets; pure evaluator and stage reducer; fixed frame tests; render start/mid/end; test reduced-motion, scrub, restart, undo, export mapping. In PPTX timing exports, cover all foreground content shapes in 2–3 bounded waves (0ms / 140ms / 280ms) rather than truncating shape lists, while keeping full-bleed backgrounds and progress chrome static.
 
 Output: requirement IDs, actual commands/exits, findings with evidence, repair and recheck, checkpoint.
 

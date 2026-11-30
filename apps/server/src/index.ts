@@ -94,7 +94,7 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   if (method === 'GET' && audienceBrowserPath.test(path)) return respond(response, 200, 'text/html; charset=utf-8', shell);
   const [, audienceToken, audienceResource] = audiencePath.exec(path) ?? [];
   if (method === 'GET' && audienceToken) {
-    if (audienceResource === 'svg') return svg(response, studio.presentationSvg(audienceToken));
+    if (audienceResource === 'svg') return svg(response, studio.presentationSvg(audienceToken, new URLSearchParams(request.url?.split('?')[1]).get('play') === '1'));
     return json(response, 200, studio.presentations.audience(audienceToken));
   }
   if (method === 'GET' && (path === '/' || browserPath.test(path))) {
@@ -118,6 +118,21 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   if (method === 'POST' && path === '/api/commands') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     return json(response, 200, studio.execute(await parseRequest(request)));
+  }
+  if (method === 'POST' && path === '/api/preview') {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    const raw = await parseRequest(request);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new StudioError('invalid', 'Provide a JSON preview payload.');
+    }
+    const { renderSlideId, locale: rawLocale, ...batch } = raw as Record<string, unknown>;
+    const slideIdParam = typeof renderSlideId === 'string' ? renderSlideId : undefined;
+    const locale = typeof rawLocale === 'string' ? localeTagSchema.safeParse(rawLocale) : undefined;
+    if (locale && !locale.success) throw new StudioError('invalid', 'Unsupported content language.');
+    return json(response, 200, studio.previewCommands(
+      { operation: 'batch_commands', ...batch },
+      { renderSlideId: slideIdParam, locale: locale?.data },
+    ));
   }
   if (method === 'POST' && path === '/api/generate') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
@@ -155,9 +170,22 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     }
   }
   if (method === 'GET') {
-    if (path === '/api/decks') return json(response, 200, studio.list());
+    if (path === '/api/decks') {
+      const trash = new URLSearchParams(request.url?.split('?')[1]).get('trash') === '1';
+      return json(response, 200, studio.list(trash ? { trashedOnly: true } : undefined));
+    }
     if (path === '/api/templates') return json(response, 200, studio.listTemplates());
     if (path === '/api/themes') return json(response, 200, studio.listThemes());
+    if (path === '/api/icons') {
+      const params = new URLSearchParams(request.url?.split('?')[1]);
+      const query = params.get('q') ?? '';
+      const rawLimit = Number(params.get('limit') ?? '20');
+      const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.round(rawLimit))) : 20;
+      const langParam = params.get('locale');
+      const locale = langParam === null ? undefined : localeTagSchema.safeParse(langParam);
+      if (locale && !locale.success) throw new StudioError('invalid', 'Unsupported content language.');
+      return json(response, 200, studio.searchIcons(query, limit, locale?.data));
+    }
     if (sessionId && !sessionCommand) return json(response, 200, studio.presentations.presenter(sessionId));
     const [, previewSession, previewSlide] = sessionPreviewPath.exec(path) ?? [];
     if (previewSession && previewSlide) return svg(response, studio.presenterPreview(previewSession, previewSlide));

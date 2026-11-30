@@ -38,6 +38,7 @@
     "local-data": "node apps/cli/dist/index.js",
     "mcp:stdio": "node apps/mcp-server/dist/index.js",
     "mcp:http": "node apps/mcp-server/dist/index.js --http",
+    "mcp:tunnel": "node scripts/mcp-tunnel.mjs",
     "mcp:host": "node apps/mcp-server/dist/host-cli.js",
     "test:architecture": "node --test tests/unit/architecture.test.mjs"
   },

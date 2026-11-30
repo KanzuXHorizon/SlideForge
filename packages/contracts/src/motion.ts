@@ -63,3 +63,8 @@ export type MotionTimeline = z.infer<typeof motionTimelineSchema>;
 export type MotionTrack = MotionTimeline['tracks'][number];
 export type MotionProperty = MotionTrack['property'];
 export type Transition = z.infer<typeof transitionSchema>;
+export type TransitionPlayback = {
+  durationMs: number;
+  incoming: Array<{ opacity: number; transform: string; clipPath: string }>;
+  outgoing: Array<{ opacity: number; transform: string; clipPath: string }>;
+};

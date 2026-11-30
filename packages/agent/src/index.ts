@@ -14,14 +14,71 @@ const stable = (seed: string, label: string) => {
   return [bytes.slice(0, 8), bytes.slice(8, 12), '5' + bytes.slice(13, 16), '8' + bytes.slice(17, 20), bytes.slice(20, 32)].join('-');
 };
 const list = (columns: number): TemplateChoice => ({ id: 'list', columns, marker: 'bullet' });
+type Candidate = { template: TemplateChoice; layout?: string };
 
-function ranked(input: Outline): TemplateChoice[] {
-  if (input.rows.length && input.items.length === 0) return [{ id: 'standard' }];
-  if (input.rows.length && input.items.length <= 3) return [{ id: 'dashboard' }, list(2), list(3)];
-  if (input.items.length === 0) return [{ id: 'standard' }];
-  if (input.intent === 'process') return [{ id: 'process' }, list(2), list(3)];
-  if (input.intent === 'comparison') return [{ id: 'cards' }, list(2), list(3)];
-  return input.items.length < 4 ? [{ id: 'cards' }, list(1), list(2)] : [list(2), list(3), { id: 'cards' }];
+function candidateKey({ template, layout }: Candidate): string {
+  const base = template.id === 'list' ? `${template.id}-${template.columns}` : template.id;
+  return layout && layout !== 'default' ? `${base}:${layout}` : base;
+}
+
+function avoidRecent(candidates: Candidate[], recent: readonly string[]): Candidate[] {
+  const prev = recent.at(-1);
+  if (!prev) return candidates;
+  const fresh = candidates.filter((c) => candidateKey(c) !== prev && c.template.id !== prev.split(':')[0]);
+  const stale = candidates.filter((c) => !fresh.includes(c));
+  return [...fresh, ...stale];
+}
+
+function ranked(input: Outline, index: number, total: number, recent: readonly string[]): Candidate[] {
+  if (input.rows.length && input.items.length === 0) {
+    return avoidRecent([
+      { template: { id: 'chart_column' } },
+      { template: { id: 'chart_bar' } },
+      { template: { id: 'standard' } },
+    ], recent);
+  }
+  if (input.rows.length && input.items.length <= 3) {
+    return avoidRecent([
+      { template: { id: 'dashboard' } },
+      { template: list(2) },
+      { template: list(3) },
+    ], recent);
+  }
+  if (input.items.length === 0) return [{ template: { id: 'standard' } }];
+  if (input.intent === 'process') {
+    const base: Candidate[] = [
+      { template: { id: 'process' } },
+      { template: { id: 'step_chevrons' } },
+      { template: list(2) },
+      { template: list(3) },
+    ];
+    return index === 0 ? base : avoidRecent(base, recent);
+  }
+  if (input.intent === 'comparison') {
+    const base: Candidate[] = input.items.length === 2
+      ? [
+          { template: { id: 'stackDiagram' }, layout: 'compare-neutral' },
+          { template: { id: 'cards' } },
+          { template: list(2) },
+        ]
+      : [{ template: { id: 'cards' } }, { template: list(2) }, { template: list(3) }];
+    return avoidRecent(base, recent);
+  }
+  const pool: Candidate[] = input.items.length <= 4
+    ? [
+        { template: { id: 'textgrid_vertical_icons' }, layout: 'open-metaphor' },
+        ...(input.items.length >= 3
+          ? [{ template: { id: 'textBoxGrid' } as TemplateChoice, layout: 'bento' }]
+          : [{ template: { id: 'stackDiagram' } as TemplateChoice, layout: 'compare-clean' }]),
+        { template: { id: 'cards' } },
+        { template: list(2) },
+        { template: list(3) },
+      ]
+    : [{ template: list(2) }, { template: list(3) }, { template: { id: 'cards' } }];
+  if (index === total - 1 && total >= 3 && input.items.length <= 3) {
+    return [{ template: { id: 'headline2' }, layout: 'manifesto' }, ...avoidRecent(pool, recent)];
+  }
+  return avoidRecent(pool, recent);
 }
 
 export function generateOffline(studio: Studio, input: unknown, options?: { signal?: { cancelled: boolean } }): GenerationResult {
@@ -42,6 +99,7 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
   trace.push({ slide: 1, attempts: ['cover'], renderSha256: verdict.renderSha256 });
   if (!verdict.renderSha256) return { status: 'quality-failed' as const, trace, issue: verdict.issue };
 
+  const recent: string[] = [];
   for (const [index, section] of outline.slides.entries()) {
     if (options?.signal?.cancelled) {
       return { status: 'cancelled', trace, issue: 'CANCELLED' };
@@ -55,15 +113,17 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
     const attempts: string[] = [];
     let saved = false;
     let issue: string | undefined;
-    for (const template of ranked(section)) {
-      attempts.push(template.id === 'list' ? template.id + '-' + template.columns : template.id);
-      const candidate = { ...draft, template };
+    for (const option of ranked(section, index, outline.slides.length, recent)) {
+      const key = candidateKey(option);
+      attempts.push(key);
+      const candidate: Slide = { ...draft, template: option.template, ...(option.layout ? { layout: option.layout } : {}) };
       const review = studio.checkDraftSlide(candidate, outline.locale);
       if (!review.renderSha256) {
         issue = review.issue;
         continue;
       }
       deck.slides.push(candidate);
+      recent.push(key);
       trace.push({ slide: index + 2, attempts, renderSha256: review.renderSha256 });
       saved = true;
       break;

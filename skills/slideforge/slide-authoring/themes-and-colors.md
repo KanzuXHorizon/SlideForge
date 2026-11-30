@@ -6,11 +6,11 @@ A SlideForge theme is a complete design grammar (`displayFont`, `headerStyle`, `
 
 | Theme ID | Display Font | Header / Surface / Plot | Aesthetic & Best Domain |
 |---|---|---|---|
-| `academic-professional` | `Lora` (`serif`) | `accent-bar` / `bordered` (12px) / `framed` | Scholarly warm paper (`#F8F9FA`), navy ink (`#0B2545`), terracotta accent (`#A83C08`). Lectures, thesis defenses, reviews. |
+| `academic-professional` | `Lora` (`serif`) | `accent-bar` / `bordered` (12px) / `framed` | Scholarly warm paper (`#F8F9FA`), navy ink (`#0B2545`), terracotta accent (`#A83C08`), harmonized indigo-slate series. Lectures, thesis defenses, reviews. |
 | `editorial-premium` | `Lora` (`serif`) | `editorial-rule` / `open` (6px) / `open` | Warm ivory (`#FAF7F2`), charcoal ink (`#1C1917`), rust accent (`#9A3412`). Storytelling, essays, personal reflections, case studies. |
 | `modern-technology` | `Inter` (`sans`) | `clean-pill` / `elevated` (16px) / `framed` | Crisp slate (`#F8FAFC`), cobalt accent (`#1D4ED8`). Software architecture, engineering, product strategy. |
 | `scientific-research` | `Inter` (`sans`) | `scientific-rule` / `open` (4px) / `open` | Pure clinical white (`#FFFFFF`), deep teal accent (`#0F766E`). Lab findings, benchmarks, data-heavy evidence. |
-| `minimal-swiss` | `Inter` (`sans`) | `swiss-index` / `swiss-sharp` (0px) / `open` | Warm stone (`#F5F5F4`), stark `#171717` rules, vermilion (`#B91C1C`) accent. Modernist clarity, sharp comparisons, design talks. |
+| `minimal-swiss` | `Inter` (`sans`) | `swiss-index` / `swiss-sharp` (0px) / `open` | Warm paper (`#F7F6F3`), crisp white `#FFFFFF` cards, hairline `#D6D2C9` borders, vermilion (`#B91C1C`) accent. Modernist clarity, sharp comparisons, design talks. |
 | `dark-professional` | `Inter` (`sans`) | `dark-accent` / `elevated` (14px) / `framed` | Obsidian canvas (`#0B1220`), luminous amber (`#F59E0B`) & cyan (`#38BDF8`). Projection halls, keynotes, demos. |
 
 Apply themes via `applyTheme` / `apply_theme` with `{ id: "<themeId>", name: "<Theme Name>" }`.
@@ -22,5 +22,6 @@ Apply themes via `applyTheme` / `apply_theme` with `{ id: "<themeId>", name: "<T
   - Neutral comparison (`layout: "compare-neutral"`): Identical border weight and muted neutral badges (`A` vs `B`) so neither choice is visually favored prematurely.
   - Transformation (`layout: "before-after"`): Muted `surface` for Before → crisp high-contrast `accent` frame + directional arrow for After.
   - Flow status (`status: "active"` vs `"planned"` vs `"done"`): Accent highlight solely on the current focus node; calm neutral surfaces for waiting nodes.
+  - Custom item accents (`item.accentColor`): `open-metaphor` halos and icon badges automatically derive a harmonious tinted fill (`softTint`) and ring border (`mixHex`) while enforcing WCAG contrast.
   - Charts: Use `theme.series` for distinct categories, `positive`/`negative` for gains/losses, and `focusSeriesIndex` when highlighting one series among peers.
 - Never scatter random hex fills across shapes when theme tokens suffice.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { create, type Font } from 'fontkit';
 
-export { resolveSlideTheme, slideThemeList, slideThemes, uiTokens, wcagContrastRatio } from './themes.js';
+export { mixHex, resolveSlideTheme, slideThemeList, slideThemes, softTint, uiTokens, wcagContrastRatio } from './themes.js';
 export type { SlideHeaderStyle, SlideSurfaceStyle, SlideThemeId, SlideThemeSpec } from './themes.js';
 export { typographyRoles } from './typography.js';
 export type { TypographyRole, TypographyToken } from './typography.js';

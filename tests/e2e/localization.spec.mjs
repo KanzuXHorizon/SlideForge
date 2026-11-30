@@ -35,7 +35,11 @@ test('Vietnamese UI persists and a manual translation can be approved and presen
     expect(render).toContain('24 phản hồi');
     await page.screenshot({ path: 'artifacts/localization/editor-vi.png' });
     await page.getByRole('link', { name: 'Trình chiếu', exact: true }).click();
-    await expect(page.getByRole('img', { name: 'Trang chiếu 1' })).toHaveAttribute('src', /locale=vi-VN/);
+    const presentedImg = page.getByRole('img', { name: 'Trang chiếu 1' });
+    await expect(presentedImg).toBeVisible();
+    const presentedSrc = new URL(await presentedImg.getAttribute('src'), page.url());
+    const presentedSvg = await (await page.request.get(presentedSrc.href)).text();
+    expect(presentedSvg).toContain('Khảo sát tại văn phòng');
     await page.keyboard.press('Escape');
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi-VN');
     await expect(page.getByLabel('Tiêu đề trang chiếu')).toHaveValue('Office survey');

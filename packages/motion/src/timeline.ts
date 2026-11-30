@@ -134,6 +134,20 @@ export function evaluateTimeline(plan: ReadonlyArray<PlannedTrack>, timeMs: numb
   return frames;
 }
 
+export function presentationStage(plan: ReadonlyArray<PlannedTrack>, timeline: MotionTimeline, count: number) {
+  const clickStarts = new Map<string, number>();
+  let start = 0;
+  let end = plan.reduce((latest, { anchor, offset, span }) =>
+    anchor.trigger === 'onClick' ? latest : Math.max(latest, startsAt(anchor) + offset + span), 0);
+  for (const { id } of timeline.stages.filter(({ trigger }) => trigger === 'onClick').slice(0, count)) {
+    start = end + 1;
+    clickStarts.set(id, start);
+    end = start + plan.reduce((latest, { anchor, offset, span }) =>
+      anchor.id === id ? Math.max(latest, offset + span) : latest, 0);
+  }
+  return { start, end, clickStarts };
+}
+
 export function createStageState(): StageState {
   return { clickStarts: new Map(), activeClickCount: 0 };
 }

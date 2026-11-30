@@ -36,18 +36,52 @@ test('studio polish UX workflows support live themes, split layouts, template se
     await expect(darkThemeBtn).toHaveAttribute('aria-pressed', 'true');
 
     const splitBtn = page.getByRole('button', { name: 'Split left' });
-    await splitBtn.click();
-    await expect(splitBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(splitBtn).toHaveCount(0);
 
     await page.locator('summary', { hasText: 'Template and content groups' }).click();
     await page.getByPlaceholder('Search templates').fill('Column');
     await page.getByLabel('Slide template').selectOption('chart_column');
     await page.getByRole('button', { name: 'Apply template' }).click();
     await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    const preview = page.getByAltText('Slide preview');
+    const initialUrl = await preview.getAttribute('src');
+    const initialSvg = await (await page.request.get(new URL(initialUrl, app.origin).href)).text();
+    await splitBtn.click();
+    await expect(splitBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(preview).not.toHaveAttribute('src', initialUrl);
+    const splitSvg = await (await page.request.get(new URL(await preview.getAttribute('src'), app.origin).href)).text();
+    expect(initialSvg).toContain('<svg');
+    expect(splitSvg).toContain('<svg');
+    expect(splitSvg).not.toBe(initialSvg);
+
+    const deckIdBeforePreview = new URL(page.url()).pathname.split('/').at(-1);
+    const revBeforePreview = (await (await page.request.get(`${app.origin}/api/decks/${deckIdBeforePreview}`)).json()).revision;
+    await page.getByRole('button', { name: 'Preview layout alternatives' }).click();
+    const previewList = page.getByRole('list', { name: 'Preview layout alternatives' });
+    await expect(previewList).toBeVisible();
+    await expect(previewList.locator('img')).toHaveCount(3);
+    const revAfterPreview = (await (await page.request.get(`${app.origin}/api/decks/${deckIdBeforePreview}`)).json()).revision;
+    expect(revAfterPreview).toBe(revBeforePreview);
+    await previewList.getByRole('listitem').filter({ hasText: 'Split right' }).getByRole('button', { name: 'Apply layout' }).click();
+    await expect(page.getByRole('button', { name: 'Split right', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.locator('summary', { hasText: 'Brand Kit & Slide Master' }).click();
+    await page.getByLabel('Organization').fill('FPT Research Lab');
+    await page.getByLabel('Footer left').fill('FPT University');
+    await page.getByRole('checkbox', { name: 'Show slide numbers' }).check();
+    await page.getByRole('button', { name: 'Save brand & master' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.reload();
+    await page.locator('summary', { hasText: 'Design theme' }).click();
+    await page.locator('summary', { hasText: 'Brand Kit & Slide Master' }).click();
+    await expect(page.getByLabel('Organization')).toHaveValue('FPT Research Lab');
+    await expect(page.getByLabel('Footer left')).toHaveValue('FPT University');
+    await expect(page.getByRole('checkbox', { name: 'Show slide numbers' })).toBeChecked();
 
     await page.locator('summary', { hasText: 'Design critique & preflight' }).click();
     await expect(page.getByText('Design review pending')).toBeVisible();
     await expect(page.getByText('Technical checks passed')).toBeVisible();
+    await expect(splitBtn).toHaveCount(1);
     await expect(page.getByText(/\/100|Ready to present/i)).toHaveCount(0);
     await page.route('**/preflight', (route) => route.abort(), { times: 1 });
     await page.getByRole('button', { name: 'Refresh audit' }).click();
@@ -73,9 +107,13 @@ test('studio polish UX workflows support live themes, split layouts, template se
     await page.getByPlaceholder('Search commands…').fill('Editorial');
     const editorialBtn = dialog.getByRole('button', { name: /Theme: Editorial Premium/i });
     await expect(editorialBtn).toBeVisible();
+    const darkPreviewUrl = await preview.getAttribute('src');
     await editorialBtn.click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: /Editorial Premium/i })).toHaveAttribute('aria-pressed', 'true');
+    await expect(preview).not.toHaveAttribute('src', darkPreviewUrl);
+    await preview.evaluate((image) => image.decode());
+    await expect(page.getByText('Running audit…')).toHaveCount(0);
 
     await page.screenshot({ path: 'artifacts/polish/studio-smoke/studio-editor.png' });
 

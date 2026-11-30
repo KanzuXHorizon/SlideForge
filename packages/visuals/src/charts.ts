@@ -1,5 +1,5 @@
 import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
-import { measureText, wrapMeasuredText } from '@slideforge/design-tokens';
+import { wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
 import { endpointGutter, endpointMarks } from './line-labels.js';
@@ -17,7 +17,48 @@ import {
 
 export type DataValidationIssue = { code: 'INVALID_PIE_VALUE' | 'NON_MONOTONIC_FUNNEL' | 'MISSING_DATA'; message: string };
 
+function hasChartInput(slide: Slide): boolean {
+  const visual = slide.visualData;
+  switch (slide.template?.id) {
+    case 'chart_column':
+    case 'compare_vertical_bars':
+    case 'chart_bar':
+    case 'compare_horizontal_bars':
+    case 'arrow_bars':
+    case 'chart_line':
+    case 'chart_area':
+    case 'heatmap':
+    case 'radar':
+      return visual?.series?.length
+        ? visual.series.some(({ values }) => values.some((value) => value !== null))
+        : slide.rows.length > 0;
+    case 'chart_waterfall':
+      return waterfallStages(slide).length > 0;
+    case 'chart_pie':
+    case 'slicechart':
+    case 'radial_bar_chart':
+    case 'compare_radial_bars':
+    case 'compare_circles':
+    case 'visual_percentage':
+    case 'compare_vertical_pictograph':
+      return slide.rows.length > 0;
+    case 'xygraph':
+      return Boolean(visual?.points?.length);
+    case 'boxplot':
+      return Boolean(visual?.boxes?.length);
+    case 'histogram':
+      return Boolean(visual?.bins?.length);
+    case 'world_map':
+      return Boolean(visual?.regions?.length);
+    case 'wordCloud':
+      return Boolean(slide.items?.some(({ title }) => title.trim()));
+    default:
+      return true;
+  }
+}
+
 export function validateChartData(slide: Slide): DataValidationIssue[] {
+  if (!hasChartInput(slide)) return [{ code: 'MISSING_DATA', message: 'Add source data for this chart.' }];
   const issues: DataValidationIssue[] = [];
   const id = slide.template?.id;
   if (id === 'chart_pie' || id === 'slicechart') {
@@ -401,12 +442,7 @@ function arcPath(cx: number, cy: number, rOuter: number, rInner: number, a0: num
 }
 
 function compilePieOrDonut(slide: Slide, slot: Rect, locale: LocaleTag, donut: boolean, theme: SlideThemeSpec): Mark[] {
-  const vi = locale === 'vi-VN';
-  const rows = slide.rows.length ? slide.rows : [
-    { label: vi ? 'Nhóm A' : 'Group A', value: 45 },
-    { label: vi ? 'Nhóm B' : 'Group B', value: 35 },
-    { label: vi ? 'Nhóm C' : 'Group C', value: 20 },
-  ];
+  const rows = slide.rows;
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const valid = rows.every((r) => r.value >= 0);
   const total = rows.reduce((s, r) => s + Math.max(0, r.value), 0);
@@ -446,7 +482,7 @@ function compilePieOrDonut(slide: Slide, slot: Rect, locale: LocaleTag, donut: b
 }
 
 function compileRadialBars(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const rows = slide.rows.length ? slide.rows : [{ label: 'Alpha', value: 82 }, { label: 'Beta', value: 64 }, { label: 'Gamma', value: 48 }];
+  const rows = slide.rows;
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
   const cx = slot.x + slot.width * 0.35;
@@ -476,10 +512,7 @@ function compileRadialBars(slide: Slide, slot: Rect, locale: LocaleTag, theme: S
 }
 
 function compileScatter(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const points = slide.visualData?.points ?? [
-    { x: -30, y: 20, label: 'A' }, { x: 40, y: 55, label: 'B' },
-    { x: 18, y: -28, label: 'C' }, { x: -22, y: -15, label: 'D' },
-  ];
+  const points = slide.visualData?.points ?? [];
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const plot: Rect = { x: slot.x + 110, y: slot.y + 48, width: slot.width - 200, height: slot.height - 116 };
   const xs = points.map((p) => p.x).concat([0]);
@@ -510,12 +543,7 @@ function compileScatter(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slid
 }
 
 function compileProportionalCircles(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const vi = locale === 'vi-VN';
-  const rows = slide.rows.length ? slide.rows : [
-    { label: vi ? 'Nhóm A' : 'Cohort A', value: 64 },
-    { label: vi ? 'Nhóm B' : 'Cohort B', value: 36 },
-    { label: vi ? 'Nhóm C' : 'Cohort C', value: 16 },
-  ];
+  const rows = slide.rows;
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const max = Math.max(1, ...rows.map((r) => Math.max(0, r.value)));
   const colW = (slot.width - 64) / rows.length;
@@ -533,7 +561,7 @@ function compileProportionalCircles(slide: Slide, slot: Rect, locale: LocaleTag,
 }
 
 function compilePictograph(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const rows = slide.rows.length ? slide.rows.slice(0, 3) : [{ label: locale === 'vi-VN' ? 'Hoàn thành' : 'Completed', value: 72 }];
+  const rows = slide.rows.slice(0, 3);
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const rowH = Math.min(130, (slot.height - 80) / rows.length);
   rows.forEach((row, ri) => {
@@ -637,11 +665,7 @@ function compileRadar(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
 }
 
 function compileBoxplot(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const vi = locale === 'vi-VN';
-  const boxes = slide.visualData?.boxes ?? [
-    { label: vi ? 'Đối chứng' : 'Control', min: 12, q1: 24, median: 35, q3: 48, max: 62 },
-    { label: vi ? 'Thử nghiệm' : 'Treatment', min: 20, q1: 34, median: 48, q3: 60, max: 76 },
-  ];
+  const boxes = slide.visualData?.boxes ?? [];
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const plot: Rect = { x: slot.x + 110, y: slot.y + 52, width: slot.width - 150, height: slot.height - 124 };
   const min = Math.min(...boxes.map((b) => b.min));
@@ -668,9 +692,7 @@ function compileBoxplot(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slid
 }
 
 function compileHistogram(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const bins = slide.visualData?.bins ?? [
-    { label: '0-25', count: 8 }, { label: '25-50', count: 19 }, { label: '50-75', count: 14 }, { label: '75-100', count: 5 },
-  ];
+  const bins = slide.visualData?.bins ?? [];
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const plot: Rect = { x: slot.x + 110, y: slot.y + 52, width: slot.width - 150, height: slot.height - 124 };
   const drawTop = plot.y + 36;
@@ -692,42 +714,35 @@ function compileHistogram(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
   return marks;
 }
 
-function compileWordCloud(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const vi = locale === 'vi-VN';
-  const words = (slide.items?.length ? slide.items.map((i, idx) => ({ text: i.title || `${vi ? 'Mục' : 'Term'} ${idx + 1}`, weight: 8 - idx })) : [
-    { text: vi ? 'Bằng chứng' : 'Evidence', weight: 8 },
-    { text: vi ? 'Bố cục' : 'Layout', weight: 7 },
-    { text: vi ? 'Chỉ số' : 'Metrics', weight: 6 },
-    { text: vi ? 'Song ngữ' : 'Bilingual', weight: 5 },
-  ]);
+function compileWordCloud(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
+  const terms = (slide.items ?? []).map(({ title }) => title.trim()).filter(Boolean);
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
-  const placed: Rect[] = [];
-  const cols = 3;
-  words.slice(0, 9).forEach((entry, idx) => {
+  const cols = Math.min(3, terms.length);
+  const colWidth = slot.width / cols;
+  const rowHeight = slot.height / Math.ceil(terms.length / cols);
+  terms.forEach((term, idx) => {
     const size = Math.max(24, 48 - idx * 3);
+    const lineHeight = size + 8;
     const col = idx % cols;
     const row = Math.floor(idx / cols);
-    const cx = slot.x + (col + 0.5) * (slot.width / cols);
-    const cy = slot.y + (row + 0.55) * (slot.height / Math.ceil(words.length / cols));
-    const m = measureText(entry.text, size, 700);
-    const box: Rect = { x: cx - m.width / 2, y: cy + m.top, width: m.width, height: m.height };
-    const overlaps = placed.some((p) => box.x < p.x + p.width && box.x + box.width > p.x && box.y < p.y + p.height && box.y + box.height > p.y);
-    const finalY = overlaps ? cy + 44 : cy;
-    placed.push({ ...box, y: finalY + m.top });
-    marks.push(makeText(entry.text, cx, finalY, size, {
-      align: 'middle', weight: 700, fill: theme.series[idx % theme.series.length]!, backgroundFill: bg, targetId: 'chart',
-    }));
+    const cx = slot.x + (col + 0.5) * colWidth;
+    const cy = slot.y + (row + 0.5) * rowHeight;
+    const lines = wrapMeasuredText(term, colWidth - 32, size, 700);
+    const limit = Math.max(1, Math.floor((rowHeight - 20) / lineHeight));
+    const visible = lines.slice(0, limit);
+    const baseline = cy - (visible.length - 1) * lineHeight / 2 + size * 0.3;
+    visible.forEach((text, line) => {
+      const mark = makeText(text, cx, baseline + line * lineHeight, size, {
+        align: 'middle', weight: 700, fill: theme.series[idx % theme.series.length]!, backgroundFill: bg, targetId: 'chart',
+      });
+      marks.push(lines.length > limit && line === visible.length - 1 ? { ...mark, truncated: true } : mark);
+    });
   });
   return marks;
 }
 
 function compileWorldMap(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const vi = locale === 'vi-VN';
-  const regions = slide.visualData?.regions ?? [
-    { iso: 'NA', name: vi ? 'Bắc Mỹ' : 'North America', value: 42 },
-    { iso: 'EU', name: vi ? 'Châu Âu' : 'Europe', value: 58 },
-    { iso: 'AS', name: vi ? 'Châu Á - Thái Bình Dương' : 'Asia-Pacific', value: 76 },
-  ];
+  const regions = slide.visualData?.regions ?? [];
   const byIso = new Map(regions.map((r) => [r.iso, r]));
   const { marks } = plotBox(slot, theme, slide, 'chart');
   const mapBoxes: Array<{ iso: 'NA' | 'SA' | 'EU' | 'AF' | 'AS' | 'OC'; x: number; y: number; w: number; h: number }> = [
@@ -761,6 +776,11 @@ export function compileChartTemplate(
   locale: LocaleTag,
   theme: SlideThemeSpec = resolveSlideTheme(),
 ): Mark[] | undefined {
+  if (!hasChartInput(slide)) return [makeText(
+    locale === 'vi-VN' ? 'Chưa có dữ liệu biểu đồ' : 'No chart data',
+    slot.x + slot.width / 2, slot.y + slot.height / 2, 28,
+    { align: 'middle', fill: theme.muted, backgroundFill: theme.background, targetId: 'chart-empty' },
+  )];
   switch (slide.template?.id) {
     case 'chart_column':
     case 'compare_vertical_bars':
@@ -799,7 +819,7 @@ export function compileChartTemplate(
     case 'histogram':
       return compileHistogram(slide, slot, locale, theme);
     case 'wordCloud':
-      return compileWordCloud(slide, slot, locale, theme);
+      return compileWordCloud(slide, slot, theme);
     case 'world_map':
       return compileWorldMap(slide, slot, locale, theme);
     default:

@@ -107,7 +107,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
     </header>
     <main className="presenter-workspace">
       <section className="presenter-previews" aria-label={t("Slide previews")}>
-        <figure className="presenter-current"><img src={preview(snapshot.slideId)} alt={t("Current slide preview")} /><figcaption>{t("Current slide")}</figcaption></figure>
+        <figure className="presenter-current"><img key={snapshot.slideId} className="slide-anim-fade" src={preview(snapshot.slideId)} alt={t("Current slide preview")} /><figcaption>{t("Current slide")}</figcaption></figure>
         {next && <figure><img src={preview(next.id)} alt={t("Next slide preview")} /><figcaption>{t("Next slide")}</figcaption></figure>}
       </section>
       <section className="presenter-controls" aria-label={t("Presentation controls")}>
@@ -153,7 +153,7 @@ export function AudienceView({ token }: { token: string }) {
         const fresh = await audienceSession(token);
         if (!ended) {
           setError('');
-          setFrame((old) => old?.seq === fresh.seq ? old : fresh);
+          setFrame((old) => old?.frameSeq === fresh.frameSeq ? old : fresh);
         }
       } catch (error) {
         if (!ended) { setFrame(undefined); setError(message(error)); }
@@ -164,7 +164,7 @@ export function AudienceView({ token }: { token: string }) {
     return () => { ended = true; clearTimeout(timer); };
   }, [token]);
   return <main className="presenter">
-    {frame ? <img src={`/api/audience/${token}/svg?seq=${frame.seq}`}
+    {frame ? <img src={`/api/audience/${token}/svg?seq=${frame.frameSeq}&play=1`}
       alt={frame.screen === 'slide' ? t('Slide {number}', { number: frame.index + 1 }) : t(frame.screen === 'black' ? 'Black screen' : 'White screen')} />
       : <p role="status">{error || t('Connecting to presentation…')}</p>}
   </main>;

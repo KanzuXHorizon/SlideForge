@@ -26,6 +26,7 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
             delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }] }],
         } },
         { operation: 'addSlide', slideId: second, afterId: first },
+        { operation: 'setTransition', slideId: second, transition: { type: 'fade', easing: 'linear', durationMs: 500 } },
         { operation: 'updateText', slideId: second, title: 'Conclusions', body: 'Schedule another review.' },
         { operation: 'switchTemplate', slideId: second, template: { id: 'vennDiagram' } },
         { operation: 'updateSmartItems', slideId: second, items: [
@@ -76,7 +77,14 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     assert.match(slide, /<p:graphicFrame[ >]/);
     assert.match(slide, /<p:transition spd="med" advClick="1"><p:push dir="l"\/><\/p:transition>/);
     assert.match(slide, /<p:timing>/);
-    assert.match(slide, /<p:spTgt spid="/);
+    assert.match(slide, /<p:animEffect transition="in" filter="fade"/);
+    assert.match(slide, /dur="400"/);
+    const titleObject = [...slide.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/gu)]
+      .find(([xml]) => xml.includes('<a:t>Đo lường thực địa</a:t>'))?.[0];
+    const titleSpid = titleObject?.match(/<p:cNvPr id="(\d+)"/u)?.[1];
+    assert.ok(titleSpid);
+    const animationTargets = [...slide.matchAll(/<p:spTgt spid="(\d+)"\/>/gu)].map(([, id]) => id);
+    assert.deepEqual([...new Set(animationTargets)], [titleSpid]);
     assert.equal(bundle.file('ppt/slides/slide3.xml'), null);
     const venn = await bundle.file('ppt/slides/slide2.xml').async('string');
     assert.match(venn, /<a:t>Engineering reviewers<\/a:t>|<a:t>A Engineering reviewers<\/a:t>/);
@@ -95,12 +103,14 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     assert.ok(embedded);
     const workbook = await JSZip.loadAsync(await bundle.file(embedded).async('uint8array'));
     assert.match(await workbook.file('xl/worksheets/sheet1.xml').async('string'), /<v>-7.5<\/v>/);
-    assert.ok(pptx.fidelity.diagnostics.includes('PPTX_TRACKS_STATIC'));
+    assert.ok(pptx.fidelity.diagnostics.includes('PPTX_NATIVE_FADE'));
+    assert.ok(!pptx.fidelity.diagnostics.includes('PPTX_TRACKS_STATIC'));
     await write('field-editable', pptx);
 
     const html = await studio.exportDeck({ ...options, format: 'html' });
     assert.equal(html.extension, 'html');
     assert.deepEqual(html.fidelity.slides.map(({ frames }) => frames), [2, 1]);
+    assert.ok(html.fidelity.diagnostics.includes('HTML_SAMPLED_TRANSITIONS'));
     const markup = Buffer.from(html.bytes).toString('utf8');
     assert.doesNotMatch(markup, /Private speaker cue|https?:\/\//);
     assert.match(markup, /lang="vi-VN"/);
@@ -138,6 +148,53 @@ test('typed waterfall exports cumulative geometry as editable PowerPoint objects
     assert.match(xml, /<a:noFill\s*\/>/);
     assert.doesNotMatch(xml, /Legacy row|<p:graphicFrame/);
     assert.ok(output.fidelity.diagnostics.includes('PPTX_WATERFALL_EDITABLE_SHAPES'));
+  } finally {
+    studio.close();
+  }
+});
+
+test('pyramid trapezoids and toothed/puzzle/cycle diagrams export to valid OOXML without flattening trapezoids to diamonds', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const start = studio.execute({ operation: 'createDeck', title: 'Diagram PPTX fidelity', requestId: 'diag-pptx-1' });
+    const s1 = start.slides[0].id;
+    const s2 = '00000000-0000-4000-8000-000000000202';
+    const s3 = '00000000-0000-4000-8000-000000000203';
+    const s4 = '00000000-0000-4000-8000-000000000204';
+    const items = [
+      { id: '00000000-0000-4000-8000-000000000301', title: 'Scope', body: 'Define boundaries.' },
+      { id: '00000000-0000-4000-8000-000000000302', title: 'Measure', body: 'Collect baseline.' },
+      { id: '00000000-0000-4000-8000-000000000303', title: 'Verify', body: 'Check outputs.' },
+    ];
+    const deck = studio.execute({
+      operation: 'batch_commands', deckId: start.id, expectedRevision: start.revision, requestId: 'diag-pptx-2',
+      commands: [
+        { operation: 'switchTemplate', slideId: s1, template: { id: 'pyramid' } },
+        { operation: 'updateSlide', slideId: s1, title: 'Evidence Pyramid' },
+        { operation: 'updateSmartItems', slideId: s1, items },
+        { operation: 'addSlide', slideId: s2, afterId: s1, template: { id: 'gears' } },
+        { operation: 'updateSlide', slideId: s2, title: 'Meshing Gears' },
+        { operation: 'updateSmartItems', slideId: s2, items },
+        { operation: 'addSlide', slideId: s3, afterId: s2, template: { id: 'puzzle' } },
+        { operation: 'updateSlide', slideId: s3, title: 'Interlocking Puzzle' },
+        { operation: 'updateSmartItems', slideId: s3, items },
+        { operation: 'addSlide', slideId: s4, afterId: s3, template: { id: 'cycle_diagram' } },
+        { operation: 'updateSlide', slideId: s4, title: 'Feedback Cycle' },
+        { operation: 'updateSmartItems', slideId: s4, items },
+      ],
+    });
+    const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const bundle = await JSZip.loadAsync(output.bytes);
+    const pyramidXml = await bundle.file('ppt/slides/slide1.xml').async('string');
+    assert.match(pyramidXml, /<a:t>1\. Scope<\/a:t>/);
+    assert.doesNotMatch(pyramidXml, /prst="diamond"/, 'Pyramid trapezoids must not export as diamonds');
+    const gearsXml = await bundle.file('ppt/slides/slide2.xml').async('string');
+    const puzzleXml = await bundle.file('ppt/slides/slide3.xml').async('string');
+    const cycleXml = await bundle.file('ppt/slides/slide4.xml').async('string');
+    assert.match(gearsXml, /<a:t>Scope<\/a:t>/);
+    assert.match(puzzleXml, /<a:t>Measure<\/a:t>/);
+    assert.match(cycleXml, /prst="triangle"/);
+    assert.match(cycleXml, /rot="\d+"/);
   } finally {
     studio.close();
   }

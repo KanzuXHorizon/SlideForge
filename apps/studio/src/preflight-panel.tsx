@@ -85,7 +85,7 @@ export function PreflightPanel({ deck, slide, previewLocale, disabled, selectSli
               ))}
             </ul>
           )}
-          {critique.recommendedVariants.length > 1 && (
+          {critique.technicalStatus === 'issues-found' && critique.recommendedVariants.length > 1 && (
             <div className="layout-variants">
               {critique.recommendedVariants.map((variant) => (
                 <button

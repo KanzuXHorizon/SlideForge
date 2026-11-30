@@ -95,6 +95,88 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
   }
 });
 
+test('SDK renders the requested locale and validates exactly the requested revision', { timeout: 25000 }, async (t) => {
+  const database = await fixture(t);
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'], env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  });
+  const client = new Client({ name: 'slideforge-revision-test', version: '1.0.0' });
+  try {
+    await client.connect(transport);
+    async function call(name, args) {
+      const result = await client.callTool({ name, arguments: args });
+      assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+      return result.structuredContent;
+    }
+    const { deck } = await call('create_deck', { title: 'Field samples', locale: 'en-US', requestId: 'snapshot-deck' });
+    const deckId = deck.id;
+    const slideId = deck.slides[0].id;
+    await call('batch_commands', {
+      deckId, expectedRevision: 1, requestId: 'snapshot-content',
+      commands: [{ operation: 'updateText', slideId, title: 'Field samples', body: 'Compare both sites.' }],
+    });
+    const { translation } = await call('get_translation_status', { deckId, slideId });
+    const { deck: localized } = await call('batch_commands', {
+      deckId, expectedRevision: 2, requestId: 'snapshot-translation',
+      commands: [{
+        operation: 'reviewTranslation', slideId, locale: 'vi-VN',
+        translation: { title: 'Mẫu thực địa', body: 'So sánh hai địa điểm.', sourceHash: translation.sourceHash, status: 'approved', provenance: 'manual' },
+      }],
+    });
+    const revision = localized.revision;
+    await call('batch_commands', {
+      deckId, expectedRevision: revision, requestId: 'snapshot-empty-chart',
+      commands: [
+        { operation: 'updateText', slideId, title: 'Current chart draft', body: '' },
+        { operation: 'switchTemplate', slideId, template: { id: 'chart_column' } },
+        { operation: 'updateNotes', slideId, notes: 'Private snapshot cue' },
+      ],
+    });
+    const localizedFrame = await call('render_slide', { deckId, slideId, revision, locale: 'vi-VN' });
+    const sourceFrame = await call('render_slide', { deckId, slideId, revision });
+    assert.notEqual(localizedFrame.uri, sourceFrame.uri);
+    const resource = await client.readResource({ uri: localizedFrame.uri });
+    assert.match(resource.contents[0].text, /Mẫu thực địa/u);
+    assert.doesNotMatch(resource.contents[0].text, /Field samples|Current chart draft/u);
+    const timedFrame = await call('render_slide', { deckId, slideId, revision, timeMs: 0, locale: 'vi-VN' });
+    assert.ok(timedFrame.uri.endsWith('/frames/0.vi-VN'));
+    assert.match((await client.readResource({ uri: timedFrame.uri })).contents[0].text, /Mẫu thực địa/u);
+    const historical = await call('validate_slide', { deckId, slideId, revision, locale: 'vi-VN' });
+    assert.equal(historical.revision, revision);
+    assert.equal(historical.locale, 'vi-VN');
+    assert.equal(historical.ok, true);
+    assert.equal(historical.critique.technicalStatus, 'checks-passed');
+    const current = await call('validate_slide', { deckId, slideId });
+    assert.equal(current.revision, revision + 1);
+    assert.equal(current.ok, false);
+    assert.ok(current.critique.issues.some(({ code }) => code === 'MISSING_DATA'));
+    assert.equal((await call('list_templates', {})).templates.find(({ id }) => id === 'stackDiagram').itemLimitsByLayout['priority-focus'], 5);
+    const preview = await call('preview_commands', {
+      deckId, expectedRevision: current.revision, requestId: 'snapshot-layout-preview',
+      renderSlideId: slideId, locale: 'en-US',
+      commands: [
+        { operation: 'updateDataset', slideId, rows: [{ label: 'Observed', value: 24 }] },
+        { operation: 'setSlideLayout', slideId, layout: 'split-left' },
+        { operation: 'updateText', slideId, title: 'Proposed evidence layout', body: 'Reviewed before committing.' },
+      ],
+    });
+    assert.equal(preview.slides[0].quality.ok, true);
+    assert.equal(preview.artifact.fidelity.revision, current.revision);
+    assert.deepEqual(preview.artifact.fidelity.diagnostics, ['DRAFT_PREVIEW']);
+    const draft = await client.readResource({ uri: preview.artifact.uri });
+    const svg = Buffer.from(draft.contents[0].blob, 'base64').toString('utf8');
+    assert.match(svg, /Proposed evidence layout/u);
+    assert.match(svg, /Observed/u);
+    assert.doesNotMatch(svg, /Private snapshot cue/u);
+    const { deck: recorded } = await call('get_deck', { deckId });
+    assert.equal(recorded.revision, current.revision);
+    assert.equal(recorded.slides[0].title, 'Current chart draft');
+    assert.equal(recorded.slides[0].layout, undefined);
+  } finally {
+    await client.close();
+  }
+});
+
 test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS checks', { timeout: 35000 }, async (t) => {
   const database = await fixture(t);
   const studio = new Studio(database);

@@ -111,7 +111,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     headerStyle: 'accent-bar',
     surfaceStyle: 'bordered',
     radius: 12,
-    series: ['#A83C08', '#155B98', '#166534', '#6D28D9', '#0F766E', '#9F1239'],
+    series: ['#A83C08', '#155B98', '#0F766E', '#4F467A', '#166534', '#9F1239'],
     sequentialPalette: ['#E2E8F0', '#93C5FD', '#3B82F6', '#155B98', '#0B2545'],
     divergingPalette: ['#A83C08', '#F29F67', '#E2E8F0', '#60A5FA', '#155B98'],
   },
@@ -220,36 +220,36 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
   'minimal-swiss': {
     id: 'minimal-swiss',
     name: 'Minimal Swiss',
-    description: 'Zero-radius modernist grid with stark ink borders, mono index tags, and vermilion accent.',
+    description: 'Zero-radius modernist grid with crisp editorial surfaces, Swiss index rules, and vermilion accent.',
     isDark: false,
     displayFont: 'sans',
     bodyFont: 'sans',
     monoFont: 'mono',
     plotStyle: 'open',
-    background: '#F5F5F4',
-    surface: '#E7E5E4',
-    surfaceAlt: '#D6D3D1',
-    border: '#171717',
-    grid: '#A8A29E',
-    ink: '#0A0A0A',
-    muted: '#44403C',
+    background: '#F7F6F3',
+    surface: '#FFFFFF',
+    surfaceAlt: '#EFECE6',
+    border: '#D6D2C9',
+    grid: '#D6D2C9',
+    ink: '#111111',
+    muted: '#4A4640',
     accent: '#B91C1C',
-    accentSoft: '#FEE2E2',
+    accentSoft: '#FDE8E8',
     onAccent: '#FFFFFF',
     positive: '#166534',
     negative: '#B91C1C',
     warning: '#92400E',
     info: '#1D4ED8',
     coverBg: '#0A0A0A',
-    coverInk: '#F5F5F4',
-    coverMuted: '#D6D3D1',
+    coverInk: '#F7F6F3',
+    coverMuted: '#D6D2C9',
     coverAccent: '#EF4444',
     headerStyle: 'swiss-index',
     surfaceStyle: 'swiss-sharp',
     radius: 0,
     series: ['#B91C1C', '#171717', '#1D4ED8', '#525252', '#0F766E', '#A16207'],
-    sequentialPalette: ['#E7E5E4', '#A8A29E', '#57534E', '#292524', '#0A0A0A'],
-    divergingPalette: ['#B91C1C', '#FCA5A5', '#E7E5E4', '#93C5FD', '#1D4ED8'],
+    sequentialPalette: ['#EFECE6', '#A8A29E', '#57534E', '#292524', '#0A0A0A'],
+    divergingPalette: ['#B91C1C', '#FCA5A5', '#EFECE6', '#93C5FD', '#1D4ED8'],
   },
   'dark-professional': {
     id: 'dark-professional',
@@ -303,6 +303,19 @@ function parseHex(hex: string): [number, number, number] | undefined {
     parseInt(clean.slice(2, 4), 16),
     parseInt(clean.slice(4, 6), 16),
   ];
+}
+
+export function mixHex(foregroundHex: string, backgroundHex: string, ratio: number): string {
+  const fg = parseHex(foregroundHex);
+  const bg = parseHex(backgroundHex);
+  if (!fg || !bg) return backgroundHex;
+  const t = Math.max(0, Math.min(1, ratio));
+  const blend = (a: number, b: number) => Math.round(b + (a - b) * t).toString(16).padStart(2, '0').toUpperCase();
+  return `#${blend(fg[0], bg[0])}${blend(fg[1], bg[1])}${blend(fg[2], bg[2])}`;
+}
+
+export function softTint(accentHex: string, backgroundHex: string, isDark: boolean): string {
+  return mixHex(accentHex, backgroundHex, isDark ? 0.24 : 0.14);
 }
 
 export function wcagContrastRatio(foregroundHex: string, backgroundHex: string): number {

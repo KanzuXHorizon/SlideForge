@@ -45,12 +45,58 @@ export async function bundleSlides(files: Uint8Array[], extension: string, fidel
 
 export function htmlSlides(deck: Deck, views: ExportSlide[], fidelity: ExportFidelity) {
   const sources = JSON.stringify(views.map(({ svg, frames }) => (frames.length ? frames : [svg]).map(svgImage)));
+  const transitions = JSON.stringify(views.map(({ transitionPlayback }) => transitionPlayback ?? null));
   const vi = fidelity.locale === 'vi-VN';
-  const css = 'html{background:#0d1420;color:white;font:16px system-ui}body{margin:0;height:100dvh;display:grid;grid-template-rows:1fr auto}main{display:grid;place-items:center;min-height:0}img{display:block;width:min(100vw,calc((100dvh - 64px) * 16 / 9));aspect-ratio:16/9}nav{height:64px;display:flex;justify-content:center;align-items:center;gap:14px}button{font:inherit;padding:8px 14px;border-radius:6px;cursor:pointer}button:focus-visible{outline:3px solid #facf95}output{min-width:110px;text-align:center}';
-  const script = `const slides=${sources};let i=0,j=0;const image=document.querySelector('img'),status=document.querySelector('output'),prev=document.querySelector('#prev'),next=document.querySelector('#next');function draw(){image.src=slides[i][j];image.alt=${JSON.stringify(vi ? 'Trang chiếu ' : 'Slide ')}+(i+1);status.value=(i+1)+' / '+slides.length+' · '+j+' / '+(slides[i].length-1);prev.disabled=i===0&&j===0;next.disabled=i===slides.length-1&&j===slides[i].length-1;}function step(d){if(d>0){if(j<slides[i].length-1)j++;else if(i<slides.length-1){i++;j=0;}}else if(j>0)j--;else if(i>0){i--;j=slides[i].length-1;} draw();}prev.addEventListener('click',()=>step(-1));next.addEventListener('click',()=>step(1));document.addEventListener('keydown',e=>{if(e.target instanceof HTMLButtonElement&&e.key===' ')return;if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();step(1);}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();step(-1);}else if(e.key==='Home'){i=0;j=0;draw();}else if(e.key==='End'){i=slides.length-1;j=slides[i].length-1;draw();}});draw();`;
+  const css = 'html{background:#0d1420;color:white;font:16px system-ui}body{margin:0;height:100dvh;display:grid;grid-template-rows:1fr auto}main{display:grid;place-items:center;min-height:0;overflow:hidden}img{display:block;grid-area:1/1;width:min(100vw,calc((100dvh - 64px) * 16 / 9));aspect-ratio:16/9}img[hidden]{display:none}nav{height:64px;display:flex;justify-content:center;align-items:center;gap:14px}button{font:inherit;padding:8px 14px;border-radius:6px;cursor:pointer}button:focus-visible{outline:3px solid #facf95}output{min-width:110px;text-align:center}';
+  const script = `
+const slides=${sources},transitions=${transitions};
+let i=0,j=0,version=0;
+const image=document.querySelector('#slide'),outgoing=document.querySelector('#outgoing');
+const status=document.querySelector('output'),prev=document.querySelector('#prev'),next=document.querySelector('#next');
+function draw(transition){
+  const epoch=++version,oldSource=image.getAttribute('src');
+  outgoing.hidden=true;
+  for(const node of [image,outgoing])for(const animation of node.getAnimations())animation.cancel();
+  image.src=slides[i][j];
+  image.alt=${JSON.stringify(vi ? 'Trang chiếu ' : 'Slide ')}+(i+1);
+  status.value=(i+1)+' / '+slides.length+' · '+j+' / '+(slides[i].length-1);
+  prev.disabled=i===0&&j===0;
+  next.disabled=i===slides.length-1&&j===slides[i].length-1;
+  if(!transition||!oldSource||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  outgoing.src=oldSource;
+  Promise.all([image.decode(),outgoing.decode()]).then(()=>{
+    if(epoch!==version)return;
+    outgoing.hidden=false;
+    const options={duration:transition.durationMs,fill:'both',easing:'linear'};
+    outgoing.animate(transition.outgoing,options);
+    const arrival=image.animate(transition.incoming,options);
+    arrival.finished.then(()=>{
+      if(epoch===version){outgoing.hidden=true;outgoing.removeAttribute('src');}
+    }).catch(()=>{});
+  }).catch(()=>{});
+}
+function step(d){
+  const previous=i;
+  if(d>0){
+    if(j<slides[i].length-1)j++;
+    else if(i<slides.length-1){i++;j=0;}
+  }else if(j>0)j--;
+  else if(i>0){i--;j=slides[i].length-1;}
+  draw(i!==previous?transitions[i]:null);
+}
+prev.addEventListener('click',()=>step(-1));
+next.addEventListener('click',()=>step(1));
+document.addEventListener('keydown',e=>{
+  if(e.target instanceof HTMLButtonElement&&e.key===' ')return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();step(1);}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();step(-1);}
+  else if(e.key==='Home'){i=0;j=0;draw();}
+  else if(e.key==='End'){i=slides.length-1;j=slides[i].length-1;draw();}
+});
+draw();`;
   const hash = (text: string) => createHash('sha256').update(text).digest('base64');
   const csp = `default-src 'none'; img-src data:; script-src 'sha256-${hash(script)}'; style-src 'sha256-${hash(css)}'; base-uri 'none'; form-action 'none'`;
   const title = htmlEscape(deck.title);
-  const body = `<main><img alt=""></main><nav aria-label="${vi ? 'Điều khiển trình chiếu' : 'Presentation controls'}"><button id="prev">${vi ? 'Quay lại' : 'Previous'}</button><output aria-live="polite"></output><button id="next">${vi ? 'Tiếp theo' : 'Next'}</button></nav>`;
+  const body = `<main><img id="outgoing" alt="" aria-hidden="true" hidden><img id="slide" alt=""></main><nav aria-label="${vi ? 'Điều khiển trình chiếu' : 'Presentation controls'}"><button id="prev">${vi ? 'Quay lại' : 'Previous'}</button><output aria-live="polite"></output><button id="next">${vi ? 'Tiếp theo' : 'Next'}</button></nav>`;
   return Buffer.from(`<!doctype html><html lang="${fidelity.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${title}</title><style>${css}</style></head><body>${body}<script>${script}</script></body></html>`);
 }

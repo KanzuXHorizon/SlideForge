@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Slide, SmartItem, TemplateChoice, TemplateListing, VisualData } from '@slideforge/contracts';
-import { listTemplates } from './client';
+import { listTemplates, searchIcons, type IconListing } from './client';
 import { useLocale } from './locale';
 import { SetIntersectionFields } from './set-intersection-fields';
 
@@ -24,13 +24,14 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   onDirty: (dirty: boolean) => void;
   save: (template: TemplateChoice, items: SmartItem[], intersections?: Intersections) => Promise<unknown>;
 }) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const initial: TemplateChoice = slide.template ?? { id: 'standard' };
   const [config, setConfig] = useState<TemplateChoice>(initial);
   const [items, setItems] = useState(slide.items ?? []);
   const originalIntersections = slide.visualData?.venn?.intersections ?? [];
   const [intersections, setIntersections] = useState(originalIntersections);
   const [options, setOptions] = useState<TemplateListing[]>();
+  const [iconSuggestions, setIconSuggestions] = useState<IconListing[]>([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryKey>('all');
   const [loadError, setLoadError] = useState(false);
@@ -38,7 +39,9 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   const current = options?.find(({ id }) => id === config.id);
   const changedIntersections = JSON.stringify(intersections) !== JSON.stringify(originalIntersections);
   const dirty = JSON.stringify(config) !== JSON.stringify(initial) || JSON.stringify(items) !== JSON.stringify(slide.items ?? []) || changedIntersections;
-  const overLimit = items.length > (current?.maxItems ?? 0);
+  const layout = initial.id === config.id ? slide.layout ?? 'default' : 'default';
+  const maxItems = current?.itemLimitsByLayout?.[layout] ?? current?.maxItems ?? 0;
+  const overLimit = items.length > maxItems;
   const editingIntersections = config.id === 'vennDiagram' || changedIntersections;
   const invalidIntersections = editingIntersections && intersections.some(({ setIds }) =>
     setIds.length < 2 || setIds.length > 4 || setIds.some((id) => !items.some((item) => item.id === id)));
@@ -49,8 +52,11 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
     listTemplates().then((result) => {
       if (!cancelled) setOptions(result);
     }).catch(() => { if (!cancelled) setLoadError(true); });
+    searchIcons('', 30, locale).then((icons) => {
+      if (!cancelled) setIconSuggestions(icons);
+    }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [open, options]);
+  }, [open, options, locale]);
 
   useEffect(() => {
     onDirty(dirty);
@@ -135,23 +141,84 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
             <option value="bullet">{t('Bullet')}</option><option value="number">{t('Number')}</option><option value="check">{t('Check')}</option>
           </select></label>
         </>}
-        {overLimit && <p className="problem">This template supports up to {current?.maxItems} groups. Remove groups or choose a different template.</p>}
+        {overLimit && <p className="problem">{t('This layout supports up to {count} groups.', { count: String(maxItems) })}</p>}
         {items.map((item, index) => <fieldset key={item.id} className="template-item">
           <legend>Group {index + 1}</legend>
           <label>Group {index + 1} heading<input required maxLength={100} value={item.title}
             onChange={(event) => modify(item.id, 'title', event.target.value)} /></label>
           <label>Group {index + 1} details<textarea rows={2} maxLength={240} value={item.body}
             onChange={(event) => modify(item.id, 'body', event.target.value)} /></label>
-          {config.id === 'icon-grid' && <label>Group {index + 1} icon<select value={item.icon ?? 'circle'} onChange={(event) => {
+          {config.id === 'icon-grid' ? <label>Group {index + 1} icon<select value={item.icon ?? 'circle'} onChange={(event) => {
             const icon = event.target.value;
             if (icon === 'circle' || icon === 'check' || icon === 'diamond') {
               setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, icon } : entry));
             }
-          }}><option value="circle">Circle</option><option value="check">{t('Check')}</option><option value="diamond">Diamond</option></select></label>}
+          }}><option value="circle">Circle</option><option value="check">{t('Check')}</option><option value="diamond">Diamond</option></select></label> : <>
+            <label>{t('Group {index} Lucide icon', { index: index + 1 })}
+              <input
+                list={`lucide-icons-${slide.id}`}
+                pattern="[a-z0-9-]*"
+                maxLength={64}
+                placeholder="book-open"
+                value={item.icon ?? ''}
+                onChange={(event) => {
+                  const val = event.target.value.trim().toLowerCase();
+                  if (val.length >= 2) {
+                    void searchIcons(val, 20, locale).then(setIconSuggestions).catch(() => undefined);
+                  }
+                  setItems((previous) => previous.map((entry) => {
+                    if (entry.id !== item.id) return entry;
+                    if (!val) {
+                      const next = { ...entry };
+                      delete next.icon;
+                      return next;
+                    }
+                    return { ...entry, icon: val };
+                  }));
+                }}
+              />
+            </label>
+            <label>{t('Group {index} badge', { index: index + 1 })}
+              <input
+                maxLength={40}
+                value={item.badge ?? ''}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  setItems((previous) => previous.map((entry) => {
+                    if (entry.id !== item.id) return entry;
+                    if (!val.trim()) {
+                      const next = { ...entry };
+                      delete next.badge;
+                      return next;
+                    }
+                    return { ...entry, badge: val };
+                  }));
+                }}
+              />
+            </label>
+            <label>{t('Group {index} emphasis', { index: index + 1 })}
+              <select
+                value={item.state ?? 'default'}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  if (val === 'default' || val === 'active' || val === 'muted') {
+                    setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, state: val } : entry));
+                  }
+                }}
+              >
+                <option value="default">{t('Emphasis: default')}</option>
+                <option value="active">{t('Emphasis: active focus')}</option>
+                <option value="muted">{t('Emphasis: muted')}</option>
+              </select>
+            </label>
+          </>}
           <button type="button" className="secondary" onClick={() => setItems((previous) => previous.filter(({ id }) => id !== item.id))}>Remove group {index + 1}</button>
         </fieldset>)}
-        {current && current.maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= current.maxItems}
+        {current && maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= maxItems}
           onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>{t('Add group')}</button>}
+        <datalist id={`lucide-icons-${slide.id}`}>
+          {iconSuggestions.map((ic) => <option key={ic.id} value={ic.id}>{ic.title}</option>)}
+        </datalist>
         {editingIntersections && <SetIntersectionFields items={items} intersections={intersections} change={setIntersections} />}
         {invalidIntersections && <p role="status">{t('Choose at least two existing sets for each intersection.')}</p>}
         <button className="secondary" disabled={!dirty || !current || overLimit || invalidIntersections}>{t('Apply template')}</button>

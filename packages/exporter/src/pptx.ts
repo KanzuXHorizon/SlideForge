@@ -69,7 +69,7 @@ function vectorMarkSvg(mark: Mark): string {
   }
 }
 
-function addIconCluster(page: ReturnType<Writer['addSlide']>, cluster: Mark[]) {
+function addIconCluster(page: ReturnType<Writer['addSlide']>, cluster: Mark[], objectName?: string) {
   const boxes = cluster.map((m) => markBounds(m));
   const pad = 2;
   const minX = Math.min(...boxes.map((b) => b.x)) - pad;
@@ -80,15 +80,17 @@ function addIconCluster(page: ReturnType<Writer['addSlide']>, cluster: Mark[]) {
   const height = Math.max(4, maxY - minY);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}">${cluster.map(vectorMarkSvg).join('')}</svg>`;
   page.addImage({
+    objectName,
     data: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
     x: inch(minX), y: inch(minY), w: inch(width), h: inch(height),
   });
 }
 
-function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark, resolve: (id: string) => AssetBlob | undefined) {
+function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark, resolve: (id: string) => AssetBlob | undefined, objectName?: string) {
   switch (mark.kind) {
     case 'ellipse':
       page.addShape(pptx.ShapeType.ellipse, {
+        objectName,
         x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height),
         ...shapePaint(mark),
       });
@@ -100,6 +102,7 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       const align = mark.align === 'middle' ? 'center' : mark.align === 'end' ? 'right' : 'left';
       const padX = align === 'center' ? 12 : align === 'right' ? 24 : 0;
       page.addText(mark.text, {
+        objectName,
         x: inch(bounds.x - padX), y: inch(bounds.y - 4), w: inch(bounds.width + 24),
         h: inch(Math.max(bounds.height + 12, mark.size * 1.2)), margin: 0,
         fontFace, fontSize: mark.size / 2, bold: (mark.weight ?? 400) >= 600,
@@ -109,12 +112,14 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
     }
     case 'rect':
       page.addShape(mark.radius ? pptx.ShapeType.roundRect : pptx.ShapeType.rect, {
+        objectName,
         x: inch(mark.x), y: inch(mark.y), w: inch(mark.width), h: inch(mark.height), rectRadius: inch(mark.radius ?? 0),
         ...shapePaint(mark),
       });
       break;
     case 'line':
       page.addShape(pptx.ShapeType.line, {
+        objectName,
         x: inch(Math.min(mark.x1, mark.x2)), y: inch(Math.min(mark.y1, mark.y2)),
         w: inch(Math.abs(mark.x2 - mark.x1)), h: inch(Math.abs(mark.y2 - mark.y1)),
         flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0, line: { color: hex(mark.stroke), width: Math.max(1, (mark.strokeWidth ?? 2) / 2) },
@@ -126,6 +131,7 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       const data = `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
       if (mark.fit === 'cover') {
         page.addImage({
+          objectName,
           data,
           x: inch(mark.x),
           y: inch(mark.y),
@@ -137,7 +143,7 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
         const scale = Math.min(mark.width / image.descriptor.width, mark.height / image.descriptor.height);
         const width = image.descriptor.width * scale;
         const height = image.descriptor.height * scale;
-        page.addImage({ data, x: inch(mark.x + (mark.width - width) / 2), y: inch(mark.y + (mark.height - height) / 2), w: inch(width), h: inch(height) });
+        page.addImage({ objectName, data, x: inch(mark.x + (mark.width - width) / 2), y: inch(mark.y + (mark.height - height) / 2), w: inch(width), h: inch(height) });
       }
       break;
     }
@@ -154,20 +160,38 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
         const cy = y + height / 2;
         const dx = tipX - cx;
         const dy = tipY - cy;
-        const rotate = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 90 : 270) : (dy >= 0 ? 180 : 0);
+        const rotate = Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360);
         page.addShape(pptx.ShapeType.triangle, {
+          objectName,
           x: inch(x), y: inch(y), w: inch(Math.max(4, width)), h: inch(Math.max(4, height)),
           rotate, line: { transparency: 100 }, fill: { color: hex(mark.fill) },
         });
       } else {
-        page.addShape(mark.points.length === 4 ? pptx.ShapeType.diamond : pptx.ShapeType.chevron, {
-          x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
-        });
+        const isDiamond = mark.points.length === 4 && (() => {
+          const midX = x + width / 2;
+          const midY = y + height / 2;
+          const eps = 2.5;
+          const expected: Array<[number, number]> = [[midX, y], [x + width, midY], [midX, y + height], [x, midY]];
+          return expected.every(([ex, ey]) => mark.points.some(([px, py]) => Math.abs(px - ex) <= eps && Math.abs(py - ey) <= eps));
+        })();
+        if (isDiamond) {
+          page.addShape(pptx.ShapeType.diamond, {
+            objectName,
+            x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+          });
+        } else if (mark.points.length === 4) {
+          addIconCluster(page, [mark], objectName);
+        } else {
+          page.addShape(pptx.ShapeType.chevron, {
+            objectName,
+            x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+          });
+        }
       }
       break;
     }
     case 'path':
-      addIconCluster(page, [mark]);
+      addIconCluster(page, [mark], objectName);
       break;
   }
 }
@@ -181,12 +205,62 @@ function transitionXml(transition?: Slide['transition']) {
   return `<p:transition spd="${speed}" advClick="1"><p:${effect}${dir}/></p:transition>`;
 }
 
-function timingXml(slide: Slide, slideXml: string) {
-  if (!slide.motion?.tracks.length) return '';
-  const ids = [...slideXml.matchAll(/<p:cNvPr id="(\d+)"/g)].map((m) => m[1]!).filter((id) => id !== '1');
-  const spid = ids[0];
-  if (!spid) return '';
-  return `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`;
+type NativeTarget = { targetId: string; text: boolean };
+
+function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, NativeTarget>) {
+  const motion = slide.motion;
+  if (!motion?.tracks.length) return { xml: '', native: 0 };
+  const targets = new Map<string, Array<{ id: string; text: boolean }>>();
+  for (const [, id, name] of slideXml.matchAll(/<p:cNvPr\s+id="(\d+)"\s+name="(sf-motion-\d+)"/gu)) {
+    const record = objects.get(name!);
+    if (!record) continue;
+    const list = targets.get(record.targetId) ?? [];
+    list.push({ id: id!, text: record.text });
+    targets.set(record.targetId, list);
+  }
+
+  const opacityCounts = new Map<string, number>();
+  for (const track of motion.tracks) {
+    if (track.property === 'opacity') opacityCounts.set(track.targetId, (opacityCounts.get(track.targetId) ?? 0) + 1);
+  }
+  const fadeTracks = motion.tracks.filter((track) => track.property === 'opacity' &&
+    opacityCounts.get(track.targetId) === 1 && targets.has(track.targetId) &&
+    !track.pathPoints && (track.repeat ?? 1) === 1 && (track.fill ?? 'both') === 'both' &&
+    track.keyframes.length === 2 && track.keyframes[0]?.offset === 0 && track.keyframes[0]?.value === 0 &&
+    track.keyframes[1]?.offset === 1 && track.keyframes[1]?.value === 1);
+
+  const builds = new Set<string>();
+  let nextId = 3;
+  let native = 0;
+  function sequence(automatic: boolean, stages: NonNullable<Slide['motion']>['stages']) {
+    const effects: string[] = [];
+    const outer = nextId++;
+    const group = nextId++;
+    for (const stage of stages) {
+      for (const track of fadeTracks.filter(({ stageId, trigger }) => stageId === stage.id && trigger === stage.trigger)) {
+        native++;
+        const delay = track.delayMs + (stage.timeMs ?? 0);
+        for (const { id: spid, text } of targets.get(track.targetId)!) {
+          const effect = nextId++;
+          const set = nextId++;
+          const anim = nextId++;
+          if (text) builds.add(spid);
+          const nodeType = !automatic && effects.length === 0 ? 'clickEffect' : 'withEffect';
+          effects.push(`<p:par><p:cTn id="${effect}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="${nodeType}"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${set}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${anim}" dur="${Math.max(1, track.durationMs)}"/><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>`);
+        }
+      }
+    }
+    if (!effects.length) return '';
+    const onBegin = automatic ? '<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>' : '';
+    return `<p:par><p:cTn id="${outer}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>${onBegin}</p:stCondLst><p:childTnLst><p:par><p:cTn id="${group}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${effects.join('')}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+  }
+
+  const automatic = sequence(true, motion.stages.filter(({ trigger }) => trigger !== 'onClick'));
+  const clicks = motion.stages.filter(({ trigger }) => trigger === 'onClick').map((stage) => sequence(false, [stage]));
+  if (!native) return { xml: '', native };
+  const buildList = builds.size ? `<p:bldLst>${[...builds].map((spid) => `<p:bldP spid="${spid}" grpId="0"/>`).join('')}</p:bldLst>` : '';
+  const xml = `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${automatic}${clicks.join('')}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>${buildList}</p:timing>`;
+  return { xml, native };
 }
 
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined) {
@@ -194,13 +268,24 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
+  const nativeObjects: Array<Map<string, NativeTarget>> = [];
   for (const { slide, scene } of views) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
     const nativeRows = slide.rows.length > 0 && !waterfallUsesShapes(slide);
+    const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
+    const objects = new Map<string, NativeTarget>();
+    nativeObjects.push(objects);
+    const nameObject = (targetId: string | undefined, text = false) => {
+      if (!targetId || !animatedTargets.has(targetId)) return undefined;
+      const name = 'sf-motion-' + objects.size;
+      objects.set(name, { targetId, text });
+      return name;
+    };
     const filtered = scene.marks.filter((mark) => mark.targetId !== 'chart' || !nativeRows);
     for (let i = 0; i < filtered.length; i++) {
       const mark = filtered[i]!;
+      const objectName = nameObject(mark.targetId, mark.kind === 'text');
       if (isIconVectorMark(mark)) {
         const cluster = [mark];
         const firstBox = markBounds(mark);
@@ -212,14 +297,15 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
           cluster.push(next);
           i += 1;
         }
-        addIconCluster(page, cluster);
+        addIconCluster(page, cluster, objectName);
       } else {
-        addMark(pptx, page, mark, resolve);
+        addMark(pptx, page, mark, resolve, objectName);
       }
     }
     const plot = targetBounds(scene).get('chart');
     if (plot && nativeRows) {
       page.addChart(pptx.ChartType.bar, [{ name: 'Values', labels: slide.rows.map(({ label }) => label), values: slide.rows.map(({ value }) => value) }], {
+        objectName: nameObject('chart'),
         x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height), barDir: 'bar',
         showLegend: false, showValue: true, dataLabelFormatCode: 'General', chartColors: ['9A431B'],
         catAxisLabelPos: 'low', catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
@@ -229,16 +315,18 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   }
   const bytes = await pptx.write({ outputType: 'nodebuffer' });
   if (!(bytes instanceof Uint8Array)) throw new Error('PPTX writer did not return binary output.');
-  if (!views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length)) return Buffer.from(bytes);
+  if (!views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length)) return { bytes: Buffer.from(bytes), nativeTracks: 0 };
   const zip = await JSZip.loadAsync(bytes);
+  let nativeTracks = 0;
   for (const [index, { slide }] of views.entries()) {
     const transition = transitionXml(slide.transition);
     const name = `ppt/slides/slide${index + 1}.xml`;
     const xml = await zip.file(name)?.async('string');
     if (!xml?.includes('</p:sld>')) throw new Error('PPTX slide XML could not be patched.');
-    const timing = timingXml(slide, xml);
-    if (!transition && !timing) continue;
-    zip.file(name, xml.replace('</p:sld>', transition + timing + '</p:sld>'));
+    const timing = timingXml(slide, xml, nativeObjects[index]!);
+    nativeTracks += timing.native;
+    if (!transition && !timing.xml) continue;
+    zip.file(name, xml.replace('</p:sld>', transition + timing.xml + '</p:sld>'));
   }
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  return { bytes: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), nativeTracks };
 }

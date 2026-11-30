@@ -25,11 +25,7 @@ const manifest = {
     plotStyle: t.plotStyle,
     fonts: { display: t.displayFont, body: t.bodyFont, mono: t.monoFont },
   })),
-  layoutModes: [
-    'default', 'split-left', 'split-right', 'before-after', 'compare-neutral', 'compare-clean', 'light',
-    'bento', 'open-metaphor', 'priority-focus', 'visual-before-after', 'manifesto',
-    'photo-full-bleed', 'photo-split-left', 'photo-split-right',
-  ],
+  layoutModes: [...new Set(templateRegistry.flatMap(({ id }) => describeTemplate(id).supportedLayouts ?? ['default']))],
   templateCount: templateRegistry.length,
   iconCount,
   brandKit: {
@@ -52,6 +48,14 @@ const manifest = {
     'MONOTONOUS_COMPOSITION_FINGERPRINT',
     'CARD_MONOCULTURE',
     'REPETITIVE_SUBTITLE_STACK',
+  ],
+  slideAntiSlopChecks: [
+    'WEAK_HEADLINE_HIERARCHY',
+    'UNDERUSED_PANEL',
+    'EXCESSIVE_LETTER_SPACING',
+    'BIASED_COMPARISON_ACCENT',
+    'DENSE_PROJECTION_COPY',
+    'GENERIC_PLACEHOLDER_COPY',
   ],
   skillGuides: guideFiles,
   templates: templateRegistry.map((t) => {

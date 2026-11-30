@@ -1,4 +1,4 @@
-import { measureText, resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
+import { measureText, mixHex, resolveSlideTheme, softTint, wcagContrastRatio, type SlideThemeSpec } from '@slideforge/design-tokens';
 import type { planSlide } from '@slideforge/layout';
 import { positionText } from '@slideforge/layout';
 import type { Mark } from '@slideforge/scene';
@@ -52,8 +52,19 @@ export function compileGroups(
     if (openMetaphor) {
       const cx = x + width / 2;
       const haloSize = 136;
-      const haloFill = emphasized ? accent : theme.accentSoft;
-      const iconInk = emphasized ? contrastTextFor(haloFill) : accent;
+      const haloFill = emphasized
+        ? accent
+        : item.accentColor
+          ? softTint(accent, theme.background, theme.isDark)
+          : theme.accentSoft;
+      const candidateInk = emphasized ? contrastTextFor(haloFill) : accent;
+      const deepenedInk = mixHex(theme.ink, accent, 0.55);
+      const iconInk = wcagContrastRatio(candidateInk, haloFill) >= 3.0
+        ? candidateInk
+        : wcagContrastRatio(deepenedInk, haloFill) >= 3.5
+          ? deepenedInk
+          : contrastTextFor(haloFill);
+      const haloStroke = emphasized ? undefined : mixHex(accent, theme.background, theme.isDark ? 0.45 : 0.28);
       const iconId = item.icon ?? 'circle-dot';
       marks.push({
         kind: 'ellipse',
@@ -62,8 +73,7 @@ export function compileGroups(
         width: haloSize,
         height: haloSize,
         fill: haloFill,
-        stroke: theme.border,
-        strokeWidth: 1.25,
+        ...(haloStroke ? { stroke: haloStroke, strokeWidth: 1.5 } : {}),
         allowOverlapGroup: 'icon',
       });
       marks.push(...iconMarks(iconId, cx - 36, y + 16 + (haloSize - 72) / 2, 72, {
@@ -109,8 +119,13 @@ export function compileGroups(
     if (showLucide) {
       const iconId = item.icon ?? 'circle-dot';
       const boxSize = 48;
-      const boxFill = emphasized ? accent : theme.accentSoft;
-      const iconColor = emphasized ? contrastTextFor(boxFill) : accent;
+      const boxFill = emphasized
+        ? accent
+        : item.accentColor
+          ? softTint(accent, cardBg, theme.isDark)
+          : theme.accentSoft;
+      const candidateColor = emphasized ? contrastTextFor(boxFill) : accent;
+      const iconColor = wcagContrastRatio(candidateColor, boxFill) >= 3.0 ? candidateColor : contrastTextFor(boxFill);
       marks.push({
         kind: 'rect', x: x + 32, y: y + 24, width: boxSize, height: boxSize, radius: badgeRadius,
         fill: boxFill, allowOverlapGroup: 'icon',

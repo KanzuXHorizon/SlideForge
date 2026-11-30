@@ -4,6 +4,7 @@ export const presentationRequestSchema = z.strictObject({
   deckId: z.uuid(),
   expectedRevision: z.number().int().positive(),
   slideId: z.uuid().optional(),
+  locale: z.enum(['en-US', 'vi-VN']).optional(),
 });
 
 const expectedSeq = z.number().int().positive();
@@ -17,6 +18,7 @@ export type PresentationAction = z.infer<typeof presentationActionSchema>;
 export type Screen = 'slide' | 'black' | 'white';
 export type AudienceSnapshot = {
   seq: number;
+  frameSeq: number;
   slideId: string;
   stage: number;
   stageCount: number;

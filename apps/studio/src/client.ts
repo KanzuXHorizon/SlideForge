@@ -1,5 +1,22 @@
-import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, PresentationAction, PresenterSnapshot, TemplateListing, TranslationStatus } from '@slideforge/contracts';
+import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
 import type { ExportRequest, LocalExport } from '@slideforge/contracts';
+
+export type IconListing = {
+  id: string;
+  title: string;
+  categories: string[];
+};
+
+export type PreviewResult = {
+  deckId: string;
+  expectedRevision: number;
+  slides: Array<{
+    slideId: string;
+    quality: { ok: boolean; diagnostics: Array<{ code: string; message: string }> };
+    renderSha256: string;
+  }>;
+  renderedPreview?: { slideId: string; locale: LocaleTag; svg: string };
+};
 
 export type ThemeListing = {
   id: string;
@@ -70,9 +87,26 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export function execute(command: Command) { return request<Deck>('/api/commands', command); }
-export function listDecks() { return request<DeckSummary[]>('/api/decks'); }
+export function listDecks(trash = false) { return request<DeckSummary[]>(trash ? '/api/decks?trash=1' : '/api/decks'); }
 export function listTemplates() { return request<TemplateListing[]>('/api/templates'); }
 export function listThemes() { return request<ThemeListing[]>('/api/themes'); }
+export function searchIcons(query = '', limit = 20, locale?: LocaleTag) {
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  params.set('limit', String(limit));
+  if (locale) params.set('locale', locale);
+  return request<IconListing[]>(`/api/icons?${params.toString()}`);
+}
+export function previewCommands(input: {
+  deckId: string;
+  expectedRevision: number;
+  requestId: string;
+  commands: SlideCommand[];
+  renderSlideId?: string;
+  locale?: LocaleTag;
+}) {
+  return request<PreviewResult>('/api/preview', input);
+}
 export function getDeck(id: string) { return request<Deck>(`/api/decks/${id}`); }
 export function getHistory(id: string) { return request<HistoryState>(`/api/decks/${id}/history`); }
 export function getTranslation(deck: string, slide: string) {
@@ -92,7 +126,7 @@ export function requestExport(options: ExportRequest) {
   return request<Omit<LocalExport, 'bytes'> & { base64: string }>('/api/export', options);
 }
 
-export function startSession(input: { deckId: string; expectedRevision: number; slideId?: string }) {
+export function startSession(input: { deckId: string; expectedRevision: number; slideId?: string; locale?: LocaleTag }) {
   return request<PresenterSnapshot>('/api/presentation-sessions', input);
 }
 export function presenterSession(id: string) { return request<PresenterSnapshot>(`/api/presentation-sessions/${id}`); }

@@ -62,6 +62,25 @@ test('layout repair changes structure and preserves supplied item text', () => {
   }
 });
 
+test('repair reports missing chart data without replacing the chart or editing its revision', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const created = studio.execute({ operation: 'createDeck', requestId: 'data-repair-deck', title: 'Chart draft' });
+    const slideId = created.slides[0].id;
+    const draft = studio.execute({
+      operation: 'batch_commands', deckId: created.id, expectedRevision: created.revision, requestId: 'data-repair-chart',
+      commands: [{ operation: 'switchTemplate', slideId, template: { id: 'chart_column' } }],
+    });
+    const result = repairSlideOffline(studio, {
+      deckId: draft.id, expectedRevision: draft.revision, slideId, requestId: 'data-repair',
+    });
+    assert.deepEqual(result, { status: 'quality-failed', attempts: ['current'], issue: 'MISSING_DATA' });
+    assert.deepEqual(studio.get(draft.id), draft);
+  } finally {
+    studio.close();
+  }
+});
+
 test('unrepairable content and invalid provider-shaped input commit no partial deck', () => {
   const studio = new Studio(':memory:');
   try {
@@ -329,4 +348,21 @@ test('32-scenario autonomy and failure-injection evaluation achieves >=90% routi
 
   assert.ok(passRate >= 0.90, `Routine pass rate ${passRate} below 0.90 (${JSON.stringify(routine.filter((r) => !r.passed))})`);
   assert.equal(adversarialPassed, adversarial.length, `Adversarial failures: ${JSON.stringify(adversarial.filter((r) => !r.passed))}`);
+});
+
+test('offline planner produces diverse layouts without card-grid monoculture across EN and VI decks', () => {
+  for (const locale of ['en-US', 'vi-VN']) {
+    const studio = new Studio(':memory:');
+    try {
+      const res = generateOffline(studio, outline(6, locale, 'auto'));
+      assert.equal(res.status, 'created');
+      const report = studio.preflightDeck(res.deck.id, res.deck.revision, locale);
+      assert.ok(report.storyAudit.maxConsecutiveSameTemplate < 3, `${locale} repeated template run: ${report.storyAudit.maxConsecutiveSameTemplate}`);
+      const findingCodes = report.deckFindings.map((f) => f.code);
+      assert.equal(findingCodes.includes('CARD_MONOCULTURE'), false, `${locale} triggered CARD_MONOCULTURE`);
+      assert.equal(findingCodes.includes('CONSECUTIVE_TEMPLATE_REPEAT'), false, `${locale} triggered CONSECUTIVE_TEMPLATE_REPEAT`);
+    } finally {
+      studio.close();
+    }
+  }
 });

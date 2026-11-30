@@ -4,8 +4,10 @@ import {
   embeddedTypography,
   fontStackCss,
   measureText,
+  mixHex,
   resolveSlideTheme,
   slideThemeList,
+  softTint,
   typographyRoles,
   uiTokens,
   wcagContrastRatio,
@@ -81,4 +83,14 @@ test('UI light/dark tokens remain separate and meet WCAG AA contrast, and all 14
     assert.ok(typographyRoles[r].size >= typographyRoles[r].minSize);
   }
   assert.equal(typographyRoles.code.family, 'mono');
+});
+
+test('mixHex and softTint produce deterministic bounded blends and fall back cleanly on invalid hex', () => {
+  assert.equal(mixHex('#FF0000', '#FFFFFF', 0), '#FFFFFF');
+  assert.equal(mixHex('#FF0000', '#FFFFFF', 1), '#FF0000');
+  assert.equal(mixHex('#000000', '#FFFFFF', 0.5), '#808080');
+  assert.equal(mixHex('#FF0000', '#000000', 2), '#FF0000');
+  assert.equal(mixHex('invalid', '#F7F6F3', 0.5), '#F7F6F3');
+  assert.equal(softTint('#0F766E', '#F7F6F3', false), mixHex('#0F766E', '#F7F6F3', 0.14));
+  assert.equal(softTint('#0F766E', '#0B1220', true), mixHex('#0F766E', '#0B1220', 0.24));
 });

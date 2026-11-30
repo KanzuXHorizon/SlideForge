@@ -53,8 +53,8 @@
     {
       "name": "render_slide",
       "readOnly": true,
-      "inputSketch": "deckId, slideId, revision, locale, stage, timeMs, resolution",
-      "output": "structured result or diagnostic/artifact ref"
+      "inputSketch": "deckId, slideId, revision, locale, timeMs",
+      "output": "revision and locale bound SVG resource URI"
     },
     {
       "name": "validate_slide",
@@ -333,8 +333,8 @@
     {
       "name": "preview_commands",
       "readOnly": true,
-      "inputSketch": "scope, expectedRevision, typed commands",
-      "output": "structured result or typed error"
+      "inputSketch": "deckId, expectedRevision, requestId, typed commands, optional renderSlideId and locale",
+      "output": "dry-run diagnostics and optional draft SVG artifact"
     },
     {
       "name": "list_session_state",
@@ -352,6 +352,7 @@
     }
   ],
   "resources": [
+    "slideforge://decks/{deckId}/slides/{slideId}/revisions/{revision}/frames/{frame}",
     "slideforge://decks/{id}",
     "slideforge://decks/{id}/slides/{slideId}",
     "slideforge://templates/{id}",

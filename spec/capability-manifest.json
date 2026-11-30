@@ -86,18 +86,18 @@
     "default",
     "split-left",
     "split-right",
-    "before-after",
-    "compare-neutral",
-    "compare-clean",
     "light",
     "bento",
     "open-metaphor",
-    "priority-focus",
-    "visual-before-after",
-    "manifesto",
     "photo-full-bleed",
     "photo-split-left",
-    "photo-split-right"
+    "photo-split-right",
+    "manifesto",
+    "compare-neutral",
+    "compare-clean",
+    "before-after",
+    "visual-before-after",
+    "priority-focus"
   ],
   "templateCount": 90,
   "iconCount": 2151,
@@ -166,6 +166,14 @@
     "MONOTONOUS_COMPOSITION_FINGERPRINT",
     "CARD_MONOCULTURE",
     "REPETITIVE_SUBTITLE_STACK"
+  ],
+  "slideAntiSlopChecks": [
+    "WEAK_HEADLINE_HIERARCHY",
+    "UNDERUSED_PANEL",
+    "EXCESSIVE_LETTER_SPACING",
+    "BIASED_COMPARISON_ACCENT",
+    "DENSE_PROJECTION_COPY",
+    "GENERIC_PLACEHOLDER_COPY"
   ],
   "skillGuides": [
     "anti-patterns",
@@ -258,7 +266,7 @@
       "avoidWhen": "Body content slides, dense charts, or multi-step diagrams.",
       "supportedLayouts": [
         "default",
-        "photo-full-bleed"
+        "light"
       ]
     },
     {
@@ -295,9 +303,7 @@
       "avoidWhen": "Using 3-card grids on every consecutive slide or forcing sequential steps into unordered cards.",
       "supportedLayouts": [
         "default",
-        "bento",
-        "split-left",
-        "split-right"
+        "bento"
       ]
     },
     {
@@ -308,9 +314,7 @@
       "supportedLayouts": [
         "default",
         "open-metaphor",
-        "bento",
-        "split-left",
-        "split-right"
+        "bento"
       ]
     },
     {
@@ -410,9 +414,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -434,9 +436,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -502,9 +502,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -515,9 +513,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -528,9 +524,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -722,9 +716,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -735,9 +727,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -759,9 +749,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -772,9 +760,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -785,9 +771,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -809,9 +793,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -866,9 +848,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -924,8 +904,7 @@
       "whenToUse": "High-impact closing takeaways, key theses, or attributed quotations (`headline2` supports `layout: \"light\"` or dark cover, plus optional `visualData.subtitle` eyebrow and anchor `items`).",
       "avoidWhen": "Quantitative analysis or dense multi-item comparisons.",
       "supportedLayouts": [
-        "default",
-        "light"
+        "default"
       ]
     },
     {
@@ -1022,9 +1001,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1035,9 +1012,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1048,9 +1023,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1061,9 +1034,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1118,9 +1089,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {

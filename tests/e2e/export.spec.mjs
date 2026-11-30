@@ -14,8 +14,17 @@ test('offline HTML works from a local file without network and preserves build o
   expect(await svg()).toContain('opacity="0"');
   await page.getByRole('button', { name: 'Tiếp theo' }).click();
   await expect.poll(svg).toContain('opacity="1"');
+  expect(await svg()).toContain('@keyframes sf-target-');
   await page.getByRole('button', { name: 'Tiếp theo' }).click();
-  await expect(page.getByRole('img', { name: 'Trang chiếu 2' })).toBeVisible();
+  const nextSlide = page.getByRole('img', { name: 'Trang chiếu 2' });
+  await expect(nextSlide).toBeVisible();
+  await expect.poll(() => nextSlide.evaluate((image) => {
+    const animation = image.getAnimations()[0];
+    if (!animation) return null;
+    animation.pause();
+    animation.currentTime = 250;
+    return Number(globalThis.getComputedStyle(image).opacity);
+  })).toBe(0.5);
   await page.keyboard.press('Home');
   await expect(view).toBeVisible();
   expect(await svg()).not.toContain('Private speaker cue');

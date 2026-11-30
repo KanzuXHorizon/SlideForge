@@ -20,12 +20,12 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
       diagnostics.push('PPTX_ICONS_EMBEDDED_SVG');
     }
     if (views.some(({ slide }) => waterfallUsesShapes(slide))) diagnostics.push('PPTX_WATERFALL_EDITABLE_SHAPES');
-    if (animated) diagnostics.push('PPTX_TRACKS_STATIC');
     if (transitions) diagnostics.push('PPTX_TRANSITION_SPEED_APPROXIMATED');
     if (views.some(({ slide }) => slide.transition?.type === 'zoom' || slide.transition?.type === 'morph')) diagnostics.push('PPTX_ADVANCED_TRANSITION_OMITTED');
   } else if (format === 'html') {
-    if (animated) diagnostics.push('HTML_CLICK_STAGE_SNAPSHOTS');
-    if (transitions) diagnostics.push('HTML_TRANSITIONS_OMITTED');
+    if (animated) diagnostics.push('HTML_SAMPLED_STAGE_PLAYBACK');
+    if (views.some(({ transitionPlayback }) => transitionPlayback)) diagnostics.push('HTML_SAMPLED_TRANSITIONS');
+    if (views.some(({ slide }) => slide.transition?.type === 'morph')) diagnostics.push('HTML_MORPH_CROSSFADE_FALLBACK');
   } else if (animated || transitions) diagnostics.push('STATIC_SCENE');
   if (options.includeNotes && !notesIncluded) diagnostics.push('NOTES_OMITTED');
   const fidelity: ExportFidelity = {
@@ -34,7 +34,12 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
     notesIncluded, diagnostics,
   };
   const single = (bytes: Uint8Array): LocalExport => ({ bytes, extension: format, mimeType: mime[format], fidelity });
-  if (format === 'pptx') return single(await encodePptx(deck, views, notesIncluded, resolve));
+  if (format === 'pptx') {
+    const { bytes, nativeTracks } = await encodePptx(deck, views, notesIncluded, resolve);
+    if (nativeTracks > 0) diagnostics.push('PPTX_NATIVE_FADE', 'PPTX_FADE_EASING_APPROXIMATED');
+    if (nativeTracks < views.reduce((total, { slide }) => total + (slide.motion?.tracks.length ?? 0), 0)) diagnostics.push('PPTX_TRACKS_STATIC');
+    return single(bytes);
+  }
   if (format === 'html') return single(htmlSlides(deck, views, fidelity));
   const files = format === 'svg' ? views.map(({ svg }) => Buffer.from(svg)) : await printSlides(views, format);
   if (files.length === 1) return single(files[0]!);

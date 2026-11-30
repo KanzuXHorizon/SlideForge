@@ -75,12 +75,15 @@ test('create, edit semantic text and chart data, reopen and present', async ({ p
     } finally {
       await render.close();
     }
-    const audienceResponse = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/api/present/'));
+    const audienceResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/presentation-sessions');
     await page.getByRole('link', { name: 'Present', exact: true }).click();
     const audienceData = await (await audienceResponse).json();
-    expect(audienceData).toHaveLength(1);
-    expect(typeof audienceData[0]).toBe('string');
-    expect(JSON.stringify(audienceData)).not.toContain('Presenter-only reminder');
+    expect(audienceData.slides).toHaveLength(1);
+    expect(typeof audienceData.slides[0].id).toBe('string');
+    const audienceState = await (await page.request.get(new URL(`/api/audience/${audienceData.audienceToken}/state`, page.url()).href)).text();
+    const audienceSvg = await (await page.request.get(new URL(`/api/audience/${audienceData.audienceToken}/svg`, page.url()).href)).text();
+    expect(audienceState).not.toContain('Presenter-only reminder');
+    expect(audienceSvg).not.toContain('Presenter-only reminder');
     const slide = page.getByRole('img', { name: 'Slide 1' });
     await expect(slide).toBeVisible();
     expect(await slide.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);

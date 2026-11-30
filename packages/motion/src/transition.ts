@@ -1,4 +1,4 @@
-import type { Transition } from '@slideforge/contracts';
+import type { Transition, TransitionPlayback } from '@slideforge/contracts';
 import { ease } from './ease.js';
 import type { MotionPolicy } from './timeline.js';
 
@@ -38,4 +38,28 @@ export function resolveTransition(transition: Transition, timeMs: number, size: 
       break;
   }
   return { incoming, outgoing };
+}
+
+export function transitionPlayback(transition?: Transition): TransitionPlayback | undefined {
+  if (!transition || transition.type === 'cut' || transition.durationMs === 0) return;
+  const samples = Array.from({ length: 21 }, (_, index) =>
+    resolveTransition(transition, transition.durationMs * index / 20, { width: 100, height: 100 }));
+  if (transition.type === 'push') {
+    const nearEnd = resolveTransition(transition, transition.durationMs * (1 - 1e-9), { width: 100, height: 100 });
+    samples[samples.length - 1]!.outgoing = { ...nearEnd.outgoing, opacity: 0 };
+  }
+  const trim = (value: number) => Number(value.toFixed(6));
+  const toFrame = (entry: Layer) => {
+    const remaining = `${trim((1 - entry.clip) * 100)}%`;
+    const insets = {
+      left: `0 0 0 ${remaining}`, right: `0 ${remaining} 0 0`,
+      up: `${remaining} 0 0 0`, down: `0 0 ${remaining} 0`,
+    };
+    return {
+      opacity: trim(entry.opacity),
+      transform: `translate(${trim(entry.translateX)}%,${trim(entry.translateY)}%) scale(${trim(entry.scale)})`,
+      clipPath: `inset(${insets[transition.direction ?? 'left']})`,
+    };
+  };
+  return { durationMs: transition.durationMs, incoming: samples.map(({ incoming }) => toFrame(incoming)), outgoing: samples.map(({ outgoing }) => toFrame(outgoing)) };
 }

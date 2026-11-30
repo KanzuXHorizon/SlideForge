@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { presentationActionSchema, StudioError } from '@slideforge/contracts';
-import type { AudienceSnapshot, Deck, PresenterSnapshot, Screen, Slide } from '@slideforge/contracts';
+import type { AudienceSnapshot, Deck, LocaleTag, PresenterSnapshot, Screen, Slide } from '@slideforge/contracts';
 
 type Session = {
   id: string; token: string; revision: number; deck: Deck; slides: Slide[];
-  index: number; stage: number; screen: Screen; seq: number;
+  index: number; stage: number; screen: Screen; seq: number; frameSeq: number; rewind: boolean;
   timerMs: number; runningSince: number | null; accessed: number;
+  previous?: { slide: Slide; stage: number };
+  locale?: LocaleTag;
 };
 const lifetime = 30 * 60 * 1000;
 const stages = (slide: Slide) => slide.motion?.stages.filter(({ trigger }) => trigger === 'onClick').length ?? 0;
@@ -14,7 +16,7 @@ const elapsed = (session: Session, now: number) => Math.trunc(session.timerMs + 
 function audienceState(session: Session): AudienceSnapshot {
   const slide = session.slides[session.index]!;
   return {
-    seq: session.seq, slideId: slide.id, index: session.index, count: session.slides.length,
+    seq: session.seq, frameSeq: session.frameSeq, slideId: slide.id, index: session.index, count: session.slides.length,
     stage: session.stage, stageCount: stages(slide), screen: session.screen,
   };
 }
@@ -23,7 +25,7 @@ export class Presentations {
   private readonly sessions = new Map<string, Session>();
   private readonly audiences = new Map<string, Session>();
 
-  create(deck: Deck, selected?: string) {
+  create(deck: Deck, selected?: string, locale?: LocaleTag) {
     const slides = deck.slides.filter(({ hidden, trashed }) => !hidden && !trashed);
     if (!slides.length) throw new StudioError('conflict', 'This deck has no visible slides.');
     const now = performance.now();
@@ -34,7 +36,7 @@ export class Presentations {
     const session: Session = {
       id: randomUUID(), token: randomBytes(24).toString('hex'), deck, slides,
       revision: deck.revision, index: Math.max(0, slides.findIndex(({ id }) => id === selected)), stage: 0,
-      screen: 'slide', seq: 1, timerMs: 0, runningSince: now, accessed: now,
+      screen: 'slide', seq: 1, frameSeq: 1, rewind: false, timerMs: 0, runningSince: now, accessed: now, locale,
     };
     this.sessions.set(session.id, session);
     this.audiences.set(session.token, session);
@@ -77,14 +79,17 @@ export class Presentations {
 
   audienceFrame(token: string) {
     const session = this.require(this.audiences.get(token));
-    return { deck: session.deck, slide: session.slides[session.index]!, stage: session.stage, screen: session.screen };
+    return {
+      deck: session.deck, slide: session.slides[session.index]!, stage: session.stage,
+      screen: session.screen, previous: session.previous, locale: session.locale, rewind: session.rewind,
+    };
   }
 
   hostFrame(id: string, slideId: string) {
     const session = this.require(this.sessions.get(id));
     const slide = session.slides.find((candidate) => candidate.id === slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found in this session.');
-    return { deck: session.deck, slide, stage: slide.id === session.slides[session.index]?.id ? session.stage : 0 };
+    return { deck: session.deck, slide, stage: slide.id === session.slides[session.index]?.id ? session.stage : 0, locale: session.locale };
   }
 
   dispatch(id: string, command: unknown) {
@@ -94,6 +99,9 @@ export class Presentations {
     const action = parsed.data;
     if (action.expectedSeq !== session.seq) throw new StudioError('conflict', 'Presentation state changed. Retry with its current sequence.');
     const now = performance.now();
+    const lastIndex = session.index;
+    const lastStage = session.stage;
+    const lastScreen = session.screen;
     switch (action.action) {
       case 'next':
         if (session.stage < stages(session.slides[session.index]!)) session.stage++;
@@ -130,6 +138,15 @@ export class Presentations {
         session.timerMs = 0;
         if (session.runningSince !== null) session.runningSince = now;
         break;
+    }
+    if (session.index !== lastIndex) {
+      session.previous = { slide: session.slides[lastIndex]!, stage: lastStage };
+    } else if (session.stage !== lastStage || action.action === 'jump' || action.action === 'screen') {
+      session.previous = undefined;
+    }
+    if (session.index !== lastIndex || session.stage !== lastStage || session.screen !== lastScreen || action.action === 'jump') {
+      session.frameSeq++;
+      session.rewind = action.action === 'previous' || action.action === 'screen';
     }
     session.seq++;
     return this.presenter(id);

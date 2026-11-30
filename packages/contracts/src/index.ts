@@ -21,7 +21,7 @@ import {
 } from './commands.js';
 
 export { easingSchema, motionPresetIdSchema, motionPresetIds, motionTimelineSchema, transitionSchema } from './motion.js';
-export type { Easing, MotionPresetId, MotionTimeline, MotionTrack, MotionProperty, Transition } from './motion.js';
+export type { Easing, MotionPresetId, MotionTimeline, MotionTrack, MotionProperty, Transition, TransitionPlayback } from './motion.js';
 export { presentationActionSchema, presentationRequestSchema } from './presentation.js';
 export type { AudienceSnapshot, PresentationAction, PresenterSnapshot, Screen } from './presentation.js';
 export { exportRequestSchema } from './export.js';
@@ -99,10 +99,25 @@ export type TemplateListing = {
   id: TemplateChoice['id'];
   label: string;
   maxItems: number;
+  supportedLayouts?: readonly string[];
+  itemLimitsByLayout?: Readonly<Record<string, number>>;
   capability?: string;
   role?: 'visual' | 'lifecycle' | 'classic' | 'extension';
 };
 export type SmartItem = z.infer<typeof smartItemsSchema>[number];
+export function stackItemRange(layout?: string): { min: number; max: number } {
+  switch (layout) {
+    case 'compare-neutral':
+    case 'compare-clean':
+    case 'before-after':
+    case 'visual-before-after':
+      return { min: 2, max: 2 };
+    case 'priority-focus':
+      return { min: 2, max: 5 };
+    default:
+      return { min: 0, max: 4 };
+  }
+}
 export type EditableShape = z.infer<typeof objectShapeSchema>;
 
 export const generationRequestSchema = z.strictObject({

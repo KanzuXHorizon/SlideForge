@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Deck, DeckSummary, LocaleTag } from '@slideforge/contracts';
-import { deckUrl, execute, getDeck, getPresentation, listDecks, svgUrl } from './client';
+import type { Deck, DeckSummary, LocaleTag, PresenterSnapshot } from '@slideforge/contracts';
+import { closePresenter, deckUrl, execute, getDeck, listDecks, sendPresenterAction, startSession } from './client';
 import { Editor } from './editor';
 import { AudienceView, PresenterView } from './presentation';
 import { LocaleProvider, LocaleSwitcher, useLocale } from './locale';
@@ -21,11 +21,31 @@ function Brand() {
 function Library() {
   const { locale, t } = useLocale();
   const [decks, setDecks] = useState<DeckSummary[]>();
+  const [trashed, setTrashed] = useState<DeckSummary[]>([]);
   const [title, setTitle] = useState('');
   const [sourceLocale, setSourceLocale] = useState<LocaleTag>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { listDecks().then(setDecks).catch((error: unknown) => setError(failure(error))); }, []);
+  async function refreshLibrary() {
+    const [active, removed] = await Promise.all([listDecks(), listDecks(true)]);
+    setDecks(active);
+    setTrashed(removed);
+  }
+  useEffect(() => { void refreshLibrary().catch((error: unknown) => setError(failure(error))); }, []);
+
+  async function changeTrash(deck: DeckSummary, operation: 'trashDeck' | 'restoreDeck') {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await execute({ operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(), commands: [{ operation }] });
+      await refreshLibrary();
+    } catch (error) {
+      setError(failure(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -58,8 +78,22 @@ function Library() {
       {decks === undefined && !error && <p role="status">{t("Loading presentations…")}</p>}
       {decks?.length === 0 && <p className="muted">{t("Create a presentation to start editing your first slide.")}</p>}
       {decks && decks.length > 0 && <ul className="deck-list">
-        {decks.map((deck) => <li key={deck.id}><a href={deckUrl(deck.id)}>{deck.title}</a></li>)}
+        {decks.map((deck) => <li key={deck.id}><a href={deckUrl(deck.id)}>{deck.title}</a>{' '}
+          <button className="secondary" type="button" disabled={busy}
+            aria-label={t('Move {title} to Trash', { title: deck.title })}
+            onClick={() => { void changeTrash(deck, 'trashDeck'); }}>{t('Move to Trash')}</button>
+        </li>)}
       </ul>}
+      <details>
+        <summary>{t('Presentation Trash')}</summary>
+        {trashed.length === 0 ? <p className="muted">{t('Trash is empty.')}</p> : <ul className="deck-list">
+          {trashed.map((deck) => <li key={deck.id}><span>{deck.title}</span>{' '}
+            <button className="secondary" type="button" disabled={busy}
+              aria-label={t('Restore {title}', { title: deck.title })}
+              onClick={() => { void changeTrash(deck, 'restoreDeck'); }}>{t('Restore presentation')}</button>
+          </li>)}
+        </ul>}
+      </details>
     </main>
   </>;
 }
@@ -79,40 +113,55 @@ function Studio({ id }: { id: string }) {
 
 function Presenter({ id }: { id: string }) {
   const { t } = useLocale();
-  const [slides, setSlides] = useState<string[]>();
-  const [index, setIndex] = useState(0);
+  const [snapshot, setSnapshot] = useState<PresenterSnapshot>();
   const [error, setError] = useState('');
+  const pending = useRef(false);
   useEffect(() => {
-    const requested = new URLSearchParams(location.search).get('slide');
-    getPresentation(id).then((available) => {
-      setSlides(available);
-      setIndex(Math.max(0, requested ? available.indexOf(requested) : 0));
-    }).catch((error: unknown) => setError(failure(error)));
+    let active = true;
+    async function open() {
+      const settings = new URLSearchParams(location.search);
+      const language = settings.get('locale');
+      const locale = language === 'vi-VN' || language === 'en-US' ? language : undefined;
+      const deck = await getDeck(id);
+      if (!active) return;
+      const session = await startSession({ deckId: id, expectedRevision: deck.revision, slideId: settings.get('slide') ?? undefined, locale });
+      if (active) setSnapshot(session);
+      else await closePresenter(session.sessionId);
+    }
+    open().catch((error: unknown) => { if (active) setError(failure(error)); });
+    return () => { active = false; };
   }, [id]);
-  const count = slides?.length ?? 0;
+  const exit = useCallback(() => {
+    const navigate = () => location.assign(deckUrl(id));
+    if (snapshot) void closePresenter(snapshot.sessionId).then(navigate, navigate);
+    else navigate();
+  }, [id, snapshot]);
   useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') location.assign(deckUrl(id));
-      if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return;
-      if (['ArrowRight', 'PageDown', ' '].includes(event.key)) {
-        event.preventDefault();
-        setIndex((current) => Math.max(0, Math.min(count - 1, current + 1)));
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        exit();
+        return;
       }
-      if (['ArrowLeft', 'PageUp'].includes(event.key)) {
-        event.preventDefault();
-        setIndex((current) => Math.max(0, current - 1));
-      }
-    };
+      if (!snapshot || pending.current || (event.target instanceof HTMLElement && event.target.closest('button,a'))) return;
+      const action = ['ArrowRight', 'PageDown', ' '].includes(event.key) ? 'next'
+        : ['ArrowLeft', 'PageUp'].includes(event.key) ? 'previous' : undefined;
+      if (!action) return;
+      event.preventDefault();
+      pending.current = true;
+      setError('');
+      sendPresenterAction(snapshot.sessionId, { action, expectedSeq: snapshot.seq })
+        .then(setSnapshot).catch((error: unknown) => setError(failure(error)))
+        .finally(() => { pending.current = false; });
+    }
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [id, count]);
-  const slide = slides?.[index];
-  const requestedLocale = new URLSearchParams(location.search).get('locale');
-  const localeQuery = requestedLocale === 'vi-VN' || requestedLocale === 'en-US' ? `?locale=${requestedLocale}` : '';
+  }, [exit, snapshot]);
   return <main className="presenter">
     {error && <p role="alert">{error}</p>}
-    {slide ? <img src={svgUrl(id, slide) + localeQuery} alt={t('Slide {number}', { number: index + 1 })} /> : !error && <p role="status">{t(slides ? 'No visible slides.' : 'Loading slide…')}</p>}
-    <a className="present-exit" href={deckUrl(id)}>{t("Exit presentation")}</a>
+    {snapshot ? <img src={`/api/audience/${snapshot.audienceToken}/svg?seq=${snapshot.frameSeq}&play=1`}
+      alt={t('Slide {number}', { number: snapshot.index + 1 })} />
+      : !error && <p role="status">{t('Loading slide…')}</p>}
+    <a className="present-exit" href={deckUrl(id)} onClick={(event) => { event.preventDefault(); exit(); }}>{t('Exit presentation')}</a>
   </main>;
 }
 

@@ -228,6 +228,9 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
       }
       items.forEach((item, idx) => {
         const ix = slot.x + idx * (colW + gap);
+        if (manifesto) {
+          marks.push({ kind: 'rect', x: ix, y: top - 8, width: 36, height: 4, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 2, fill: accent, targetId: 'item:' + item.id });
+        }
         marks.push(makeText(item.title, ix, top + 24, 26, { weight: 700, maxWidth: colW, fill: ink, backgroundFill: bg, targetId: 'item:' + item.id }));
         if (item.body.trim()) {
           marks.push(...wrapTextLines(item.body, ix, top + 62, colW, 22, 30, 2, { fill: muted, backgroundFill: bg, targetId: 'item:' + item.id }));

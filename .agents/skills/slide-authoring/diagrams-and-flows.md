@@ -31,8 +31,12 @@ Each node supports:
 - `variant`: use `'icon-above'` for spacious conceptual/process cards (<=5 ranks, 1 row) with centered icon badge, bold label, and status sublabel; `'icon-leading'` or `'service-card'` for architecture topologies.
 - `status`: `'active' | 'done' | 'planned' | 'milestone'` — highlights the active focus node cleanly with accent stroke and badge fill while keeping planned/queued nodes calm.
 
-## 3. Connector & Routing Hygiene
+## 3. Engineered Diagram Families & Routing Hygiene
 
+- **Toothed Meshing `gears` & Interlocking `puzzle`**: `gears` renders staggered cogwheels with alternating tooth phase and numbered hubs; `puzzle` renders cubic Bézier interlocking tabs and sockets with measured column labels underneath.
+- **Clockwise Arrowed `cycle_diagram` vs `step_circular`**: Both emit true elliptical arc segments clipped cleanly outside node bounds with tangent-aligned directional arrowheads; `cycle_diagram` centers a feedback pill (`visualData.subtitle` or `"Cycle"`/`"Chu trình"`), while `step_circular` pairs crisp bordered cards with numbered step badges.
+- **Leader-Lined Tonal `pyramid`, `funnel` & `target`**: Ordered stages use cohesive theme-native tonal shading with horizontal leader lines (`pyramid`/`funnel`) or elbow callout paths + anchor dots (`target`) connecting each tier/ring to its description.
+- **Smooth Bézier `connection_diagram` & Stemmed `timeline`**: `connection_diagram` routes S-curve connectors into distinct vertical ports on the target node; `timeline` pairs numbered milestone nodes with vertical stems and measured alternating labels.
 - Every edge (`{ from, to, label? }`) must reference existing node IDs (`MISSING_NODE` / `INVALID_DIAGRAM_EDGE`).
 - Keep `sublabel` short (`2–6` words) on `icon-above` nodes so text never truncates.
 - If a sequence is illustrative rather than mandatory (e.g. "pick one task at a time"), state that clearly in `visualData.subtitle` and node `sublabel`s (`Focus now` vs `Set aside`).

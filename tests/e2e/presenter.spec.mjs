@@ -39,6 +39,7 @@ test('two real windows synchronize builds, screen state and revision-bound prese
         } },
         { operation: 'addSlide', slideId: second },
         { operation: 'updateText', slideId: second, title: 'Conclusions', body: 'Plan a larger sample.' },
+        { operation: 'setTransition', slideId: second, transition: { type: 'push', direction: 'left', durationMs: 400, easing: 'linear' } },
       ],
     });
     await page.goto(origin + '/deck/' + deck.id);
@@ -62,7 +63,7 @@ test('two real windows synchronize builds, screen state and revision-bound prese
       const response = await spectator.request.get(stateUrl);
       const audience = await response.json();
       expect(audience.stage).toBe(0);
-      expect(Object.keys(audience).sort()).toEqual(['count', 'index', 'screen', 'seq', 'slideId', 'stage', 'stageCount']);
+      expect(Object.keys(audience).sort()).toEqual(['count', 'frameSeq', 'index', 'screen', 'seq', 'slideId', 'stage', 'stageCount']);
       expect((await spectator.request.get(origin + '/api/presentation-sessions/' + host.sessionId)).status()).toBe(403);
       expect((await spectator.request.get(origin + '/api/decks/' + deck.id)).status()).toBe(403);
       expect(await (await spectator.request.get(firstFrame)).text()).toContain('opacity="0"');
@@ -72,6 +73,29 @@ test('two real windows synchronize builds, screen state and revision-bound prese
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(position).toContainText('Build 1 of 1');
     await expect.poll(async () => (await (await front.request.get(firstFrame)).text()).includes('opacity="1"')).toBe(true);
+    await expect(front.getByRole('img', { name: 'Slide 1' })).toHaveAttribute('src', /play=1$/u);
+    const playable = await (await front.request.get(firstFrame + '?play=1')).text();
+    const motionProbe = await front.context().newPage();
+    try {
+      await motionProbe.setContent(playable);
+      const opacity = await motionProbe.locator('svg').evaluate((svg) => {
+        const animations = svg.getAnimations({ subtree: true });
+        const target = animations[0]?.effect?.target;
+        if (!target) return [];
+        return [0, 200, 400].map((ms) => {
+          for (const animation of animations) {
+            animation.pause();
+            animation.currentTime = ms;
+          }
+          return Number(globalThis.getComputedStyle(target).opacity);
+        });
+      });
+      expect(opacity).toEqual([0, 0.5, 1]);
+      await motionProbe.emulateMedia({ reducedMotion: 'reduce' });
+      expect(await motionProbe.locator('svg').evaluate((svg) => svg.getAnimations({ subtree: true }).length)).toBe(0);
+    } finally {
+      await motionProbe.close();
+    }
     await expect(front.getByText('Private note for the pilot talk.')).toHaveCount(0);
 
     await command({
@@ -87,6 +111,9 @@ test('two real windows synchronize builds, screen state and revision-bound prese
     await page.getByRole('button', { name: 'Slide', exact: true }).click();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(front.getByRole('img', { name: 'Slide 2' })).toBeVisible();
+    const pushed = await (await front.request.get(firstFrame + '?play=1')).text();
+    expect(pushed).toContain('@keyframes sf-incoming');
+    expect(pushed).toContain('transform:translate(50%,0%)');
     await page.getByRole('button', { name: 'Previous', exact: true }).click();
     await expect(position).toContainText('Build 1 of 1');
     await page.getByRole('button', { name: 'Pause timer' }).click();

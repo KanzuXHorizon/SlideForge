@@ -179,10 +179,7 @@ export function extractCategoriesAndSeries(slide: Slide, locale: LocaleTag) {
       series: [{ name: locale === 'vi-VN' ? 'Giá trị' : 'Value', values: slide.rows.map((r) => r.value) }],
     };
   }
-  return {
-    categories: ['Q1', 'Q2', 'Q3', 'Q4'],
-    series: [{ name: locale === 'vi-VN' ? 'Chuỗi 1' : 'Series 1', values: [24, 38, 31, 46] }],
-  };
+  return { categories: [], series: [] };
 }
 
 export function panelBox(

@@ -14,9 +14,9 @@ Produce source-grounded, visually compelling 16:9 presentations—not generic ca
 4. **Design**: Choose 1 coherent theme family (`themes-and-colors.md`), establish typographic hierarchy (`typography.md`), and assign varied, content-driven layouts (`layout-selection.md`, `design-principles.md`).
 5. **Compose**: Build slides through `create_deck`, `create_slide`, `switch_template`, `update_slide`, `update_dataset`, `update_diagram`, `update_notes`, `upsert_source`, and `batch_commands` (`component-catalog.md`). Pass `expectedRevision` and unique `requestId` on every write. Use semantic templates (`stackDiagram`, `flow_chart`, `chart_*`, `textgrid_vertical_icons`, `headline2`) instead of freeform `authoring` unless art direction demands custom shapes.
 6. **Validate**: Run `validate_slide` and `validate_deck`. Read both `diagnostics` (structural/geometry/contrast) and `critique` / `preflight` (hierarchy, density, consecutive template repeats, untranslated boilerplate, decision branches, underused panels).
-7. **Render**: Call `render_slide` and read the SVG resource (`slideforge://decks/{deckId}/slides/{slideId}/revisions/{revision}/frames/static`), or export PNGs via `export_deck` (`format: "png"`).
-8. **Critique**: Inspect every rendered slide at projection scale using `visual-quality.md` and `anti-patterns.md`. Check hierarchy, focal point, alignment, icon relevance, diagram routing, whitespace balance, and message clarity.
-9. **Repair**: Fix weaknesses at the proper source/layout/component level (`switch_template`, `update_slide`, `update_diagram`, `repair_slide`), then re-validate and re-render. Never treat `ok: true` as design approval.
+7. **Render**: Call `render_slide` with the intended revision and locale. Read the SVG at the exact URI returned by the tool, or export PNGs via `export_deck` (`format: "png"`).
+8. **Critique**: Inspect every rendered slide at projection scale using `visual-quality.md` and `anti-patterns.md`. Check hierarchy, focal point, alignment, icon relevance and halo tints, diagram arrowheads/callouts, whitespace balance (avoid dead containers), and message clarity.
+9. **Repair**: Fix weaknesses at the proper source/layout/component level (`switch_template`, `update_slide`, `update_diagram`, `repair_slide`). When choosing between layouts, use `preview_commands` with `renderSlideId` (or Studio's Live Layout Alternatives Preview) to inspect drafts side-by-side before committing. Re-validate and re-render the saved revision.
 10. **Deliver**: Export verified outputs (`export_deck` for `pptx`, `pdf`, `svg`, `png`, `html`, or `create_backup` for `.slideforge`), preserve speaker notes privately, and report exact fidelity diagnostics (`export-fidelity.md`).
 
 ## Progressive Disclosure Routing
@@ -35,7 +35,7 @@ Produce source-grounded, visually compelling 16:9 presentations—not generic ca
 | `charts.md` | Choosing and configuring column, bar, line, area, waterfall, scatter, and KPI visuals |
 | `images-and-assets.md` | Importing local images via `import_asset` and framing media slides |
 | `speaker-notes.md` | Writing spoken scripts, delivery cues, and preserving presenter privacy |
-| `visual-quality.md` | Running the 5 validation layers, 28-point rubric, and inspect-repair loop |
+| `visual-quality.md` | Running the 5 validation layers, heuristic deck rubric and visual review standards, and inspect-repair loop |
 | `export-fidelity.md` | Understanding PPTX/PDF/SVG/PNG/HTML limits and fidelity diagnostics |
 | `anti-patterns.md` | Detecting and eliminating AI slop, biased comparisons, and decorative clutter |
 | `examples/README.md` | Inspecting executable golden JSON recipes and negative→repaired fixes |

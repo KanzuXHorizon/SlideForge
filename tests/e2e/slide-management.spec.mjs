@@ -4,8 +4,34 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { test, expect } from '@playwright/test';
+import { launchStudio } from './studio-launch.mjs';
 
 const entity = (index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+
+test('the library moves and restores a deck with its identity and slide content', async ({ page }) => {
+  const app = await launchStudio('deck-trash');
+  try {
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Restore my presentation');
+    await page.getByRole('button', { name: 'New presentation' }).click();
+    await page.getByLabel('Slide title').fill('A recoverable slide');
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    const original = page.url();
+    await page.goto(app.origin);
+    await page.getByRole('button', { name: 'Move Restore my presentation to Trash' }).click();
+    await expect(page.getByRole('link', { name: 'Restore my presentation' })).toHaveCount(0);
+    await page.getByText('Presentation Trash', { exact: true }).click();
+    await page.reload();
+    await page.getByText('Presentation Trash', { exact: true }).click();
+    await page.getByRole('button', { name: 'Restore Restore my presentation' }).click();
+    await page.getByRole('link', { name: 'Restore my presentation' }).click();
+    await expect(page).toHaveURL(original);
+    await expect(page.getByLabel('Slide title')).toHaveValue('A recoverable slide');
+  } finally {
+    await app.close();
+  }
+});
 
 test('navigate, reorder, hide and recover a real 200-slide presentation', async ({ page }) => {
   test.setTimeout(45_000);

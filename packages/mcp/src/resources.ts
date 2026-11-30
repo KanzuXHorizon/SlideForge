@@ -53,12 +53,16 @@ function readSkillResource(name: string): { mimeType: string; text: string } | u
 export function registerResourcesAndPrompts(server: McpServer, studio: Studio) {
   server.registerResource('slide-frame',
     new ResourceTemplate('slideforge://decks/{deckId}/slides/{slideId}/revisions/{revision}/frames/{frame}', { list: undefined }),
-    { description: 'Immutable revision-bound SlideForge scene.', mimeType: 'image/svg+xml' },
+    { description: 'Immutable revision-bound SlideForge scene. Use the URI returned by render_slide.', mimeType: 'image/svg+xml' },
     (uri, match) => {
       const parsed = slideInput.safeParse({ deckId: match.deckId, slideId: match.slideId, revision: Number(match.revision) });
-      const time = match.frame === 'static' ? undefined : z.number().int().min(0).max(120_000).safeParse(Number(match.frame));
-      if (!parsed.success || (time && !time.success)) throw new Error('Invalid slide resource.');
-      const content = studio.revisionSvg(getDeck(studio, parsed.data), parsed.data.slideId, time ? { timeMs: time.data, reduced: false } : undefined);
+      const parts = /^(static|0|[1-9]\d{0,5})(?:\.(en-US|vi-VN))?$/u.exec(String(match.frame));
+      if (!parsed.success || !parts) throw new Error('Invalid slide resource.');
+      const [, frame, requestedLocale] = parts;
+      const time = frame === 'static' ? undefined : z.number().int().min(0).max(120_000).parse(Number(frame));
+      const locale = localeTagSchema.optional().parse(requestedLocale);
+      const content = studio.revisionSvg(getDeck(studio, parsed.data), parsed.data.slideId,
+        time === undefined ? undefined : { timeMs: time, reduced: false }, locale);
       return { contents: [{ uri: uri.href, mimeType: 'image/svg+xml', text: content }] };
     });
 

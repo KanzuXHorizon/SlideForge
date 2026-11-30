@@ -32,8 +32,28 @@ export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideR
   if (currentQuality.ok) {
     return { status: 'unchanged', deck, attempts: ['current'] };
   }
+  const dataIssue = currentQuality.diagnostics.find(({ code }) =>
+    code === 'MISSING_DATA' || code === 'INVALID_PIE_VALUE' || code === 'NON_MONOTONIC_FUNNEL');
+  if (dataIssue) return { status: 'quality-failed', attempts: ['current'], issue: dataIssue.code };
 
   const attempts: string[] = [];
+  const currentId = slide.template?.id ?? 'standard';
+  const supported = studio.getTemplate(currentId).supportedLayouts ?? ['default'];
+  if (supported.includes('split-left') && slide.layout !== 'split-left') {
+    attempts.push(`${currentId}:split-left`);
+    const splitCandidate: Slide = { ...slide, layout: 'split-left' };
+    if (studio.inspectQuality(splitCandidate, locale).ok) {
+      const updated = studio.execute({
+        operation: 'batch_commands',
+        deckId,
+        expectedRevision,
+        requestId,
+        commands: [{ operation: 'setSlideLayout', slideId, layout: 'split-left' }],
+      });
+      return { status: 'repaired', deck: updated, attempts };
+    }
+  }
+
   for (const template of candidateTemplates(slide)) {
     const label = template.id === 'list' ? `list-${template.columns}` : template.id;
     attempts.push(label);

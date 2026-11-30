@@ -690,7 +690,7 @@ test('semantic icon-grid, stackDiagram before-after/compare-neutral, headline2 l
   };
   const closingScene = compileSlide(closing, undefined, 'en-US', { id: 'minimal-swiss' });
   assert.deepEqual(inspectSceneQuality(closingScene), []);
-  assert.equal(closingScene.background, '#F5F5F4');
+  assert.equal(closingScene.background, '#F7F6F3');
 
   const flow = {
     title: 'One task at a time',

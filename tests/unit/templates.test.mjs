@@ -10,9 +10,11 @@ import {
   templateRegistry,
 } from '../../packages/templates/dist/index.js';
 import { hitTestScene } from '../../packages/scene/dist/index.js';
+import { critiqueSlideDesign } from '../../packages/quality/dist/index.js';
 import { matrixFor } from '../../packages/motion/dist/index.js';
 import { evaluateCalculator, validateChartData, validateDiagramGraph } from '../../packages/visuals/dist/index.js';
 import { Studio } from '../../packages/service/dist/index.js';
+import { compileSlide } from '../../packages/service/dist/compile.js';
 
 const data = {
   title: 'Evidence overview',
@@ -20,6 +22,134 @@ const data = {
   rows: [],
 };
 const item = (index) => ({ id: String(index), title: `Research item ${index}`, body: 'Validated results for the current cohort.', icon: 'check' });
+
+test('priority focus retains short and wrapped Vietnamese details and diagnoses excess items', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const draft = {
+      id: 'priority-review',
+      title: 'Mỗi lần làm một việc',
+      body: 'Hoàn thành công việc quan trọng trước.',
+      rows: [],
+      template: { id: 'stackDiagram' },
+      layout: 'priority-focus',
+      items: [
+        { id: 'focus', title: 'Đọc tài liệu', body: 'Tập trung đọc hết một chương.', state: 'active' },
+        { id: '1', title: 'Tin nhắn', body: 'Đọc sau.' },
+        { id: '2', title: 'Luyện tiếng Anh', body: 'Đọc lại các ghi chú tiếng Việt và sửa những lỗi phát âm khó nhận thấy.' },
+        { id: '3', title: 'Chuẩn bị bài', body: 'Lên dàn ý.' },
+        { id: '4', title: 'Sắp xếp tài liệu', body: 'Cất tài liệu.' },
+      ],
+    };
+    const text = compileSlide(draft, undefined, 'vi-VN').marks.filter(({ kind }) => kind === 'text');
+    const copy = text.map(({ text: line }) => line).join(' ');
+    for (const { title, body } of draft.items) {
+      assert.ok(copy.includes(title), title);
+      assert.ok(copy.includes(body), body);
+    }
+    assert.ok(text.every(({ truncated, letterSpacing }) => !truncated && !letterSpacing));
+    assert.equal(studio.checkDraftSlide(draft, 'vi-VN').issue, undefined);
+    assert.ok(studio.inspectQuality({ ...draft, items: [...draft.items, item(6)] }, 'vi-VN')
+      .diagnostics.some(({ code }) => code === 'LAYOUT_OVERFLOW'));
+    assert.ok(studio.inspectQuality({ ...draft, layout: 'compare-neutral' }, 'vi-VN')
+      .diagnostics.some(({ code }) => code === 'LAYOUT_OVERFLOW'));
+  } finally {
+    studio.close();
+  }
+});
+
+test('deck preflight reports the actual repeated run and includes every blocking code', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const created = studio.execute({ operation: 'createDeck', requestId: 'repeat-run', title: 'Composition review' });
+    const ids = [created.slides[0].id, ...[2, 3, 4].map((index) => `00000000-0000-4000-8000-00000000000${index}`)];
+    const commands = ids.flatMap((slideId, index) => [
+      ...(index ? [{ operation: 'addSlide', slideId, afterId: ids[index - 1] }] : []),
+      { operation: 'updateSlide', slideId, title: `Independent slide ${index + 1}`, body: 'Short projection text.' },
+    ]);
+    const lastId = ids.at(-1);
+    commands.push(
+      { operation: 'switchTemplate', slideId: lastId, template: { id: 'stackDiagram' } },
+      { operation: 'updateSlide', slideId: lastId, layout: 'compare-neutral' },
+    );
+    const updated = studio.execute({
+      operation: 'batch_commands', deckId: created.id, requestId: 'repeat-run-slides',
+      expectedRevision: created.revision, commands,
+    });
+    const report = studio.preflightDeck(updated.id);
+    const finding = report.deckFindings.find(({ code }) => code === 'MONOTONOUS_COMPOSITION_FINGERPRINT');
+    assert.match(finding.message, /top-left:open-unboxed:standard/u);
+    assert.deepEqual(finding.slideIds, ids.slice(0, 3));
+    assert.ok(report.rubric.hardFailures.includes('INCOMPLETE_COMPARISON'));
+  } finally {
+    studio.close();
+  }
+});
+
+test('a chart with no supplied data stays empty and fails validation until data is entered', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const draft = { ...data, template: { id: 'chart_column' }, rows: [] };
+    const empty = compileSlide(draft, undefined, 'vi-VN');
+    assert.ok(empty.marks.every(({ targetId }) => targetId !== 'chart'));
+    const chart = empty.marks.filter(({ targetId }) => targetId === 'chart-empty');
+    assert.equal(chart.length, 1);
+    assert.equal(chart[0].text, 'Chưa có dữ liệu biểu đồ');
+    assert.ok(studio.inspectQuality(draft).diagnostics.some(({ code }) => code === 'MISSING_DATA'));
+    assert.equal(studio.checkDraftSlide(draft, 'en-US').issue, 'MISSING_DATA');
+    const withData = { ...draft, rows: [{ label: 'Khởi điểm', value: 0 }, { label: 'Tháng sau', value: 14 }] };
+    assert.ok(studio.inspectQuality(withData, 'vi-VN').ok);
+    assert.ok(compileSlide(withData, undefined, 'vi-VN').marks.some((mark) => mark.kind === 'text' && mark.text === 'Tháng sau'));
+  } finally {
+    studio.close();
+  }
+});
+
+test('applying a theme preset keeps the existing brand and slide master', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const created = studio.execute({ operation: 'createDeck', requestId: 'theme-preset-deck', title: 'Branded presentation' });
+    const brand = { organization: 'Research lab' };
+    const master = { footer: { left: 'Research lab' } };
+    const updated = studio.execute({
+      operation: 'batch_commands', deckId: created.id, requestId: 'brand-setup', expectedRevision: created.revision,
+      commands: [{ operation: 'updateTheme', theme: { id: 'academic-professional', name: 'Academic', brand, master } }],
+    });
+    const themed = studio.execute({
+      operation: 'batch_commands', deckId: updated.id, requestId: 'change-preset', expectedRevision: updated.revision,
+      commands: [{ operation: 'applyTheme', theme: { id: 'minimal-swiss', name: 'Minimal Swiss' } }],
+    });
+    assert.equal(themed.theme.id, 'minimal-swiss');
+    assert.deepEqual(themed.theme.brand, brand);
+    assert.deepEqual(themed.theme.master, master);
+  } finally {
+    studio.close();
+  }
+});
+
+test('the catalog offers applicable variants and word clouds fit when split in either direction', () => {
+  const studio = new Studio(':memory:');
+  try {
+    for (const id of ['flow_chart', 'vennDiagram', 'orgchart']) {
+      assert.deepEqual(studio.getTemplate(id).supportedLayouts, ['default', 'split-left', 'split-right']);
+    }
+    assert.deepEqual(studio.getTemplate('user_testimonial').supportedLayouts, ['default']);
+    for (const locale of ['en-US', 'vi-VN']) {
+      const slide = sampleSlideForTemplate('wordCloud', locale);
+      for (const layout of ['split-left', 'split-right']) {
+        const candidate = { ...slide, layout };
+        assert.ok(studio.inspectQuality(candidate, locale).ok, `${locale} ${layout}`);
+        const text = compileSlide(candidate, undefined, locale).marks
+          .filter(({ targetId, kind }) => targetId === 'chart' && kind === 'text');
+        assert.ok(text.every(({ truncated }) => !truncated), `${locale} ${layout}`);
+        const copy = text.map(({ text: line }) => line).join(' ');
+        for (const { title } of slide.items) assert.ok(copy.includes(title), title);
+      }
+    }
+  } finally {
+    studio.close();
+  }
+});
 
 test('first-wave templates place meaningful groups and adapt to user item counts', () => {
   assert.equal(referenceTemplates.length, 73);
@@ -165,4 +295,43 @@ test('all curated catalog fixtures use authentic copy and pass quality checks ac
   } finally {
     studio.close();
   }
+});
+
+test('anti-slop critique flags excessive letter spacing, dead-space containers, and biased question comparisons', () => {
+  const stretchedScene = {
+    width: 1920,
+    height: 1080,
+    background: '#FFFFFF',
+    title: 'Tracking test',
+    marks: [
+      {
+        kind: 'text', x: 100, y: 160, bounds: { x: 100, y: 120, width: 400, height: 44 },
+        text: 'S E T  A S I D E', fill: '#111111', backgroundFill: '#FFFFFF', size: 28, weight: 700,
+        letterSpacing: 0.45, textRole: 'body',
+      },
+      {
+        kind: 'rect', x: 100, y: 260, width: 820, height: 420, fill: '#F1F5F9', stroke: '#CBD5E1', strokeWidth: 1.5,
+      },
+      {
+        kind: 'text', x: 124, y: 310, bounds: { x: 124, y: 284, width: 140, height: 32 },
+        text: 'Tiny note', fill: '#111111', backgroundFill: '#F1F5F9', size: 28, weight: 600, textRole: 'body',
+      },
+    ],
+  };
+  const critique = critiqueSlideDesign({
+    id: 'poll-1',
+    title: 'Which is better — A or B?',
+    body: '',
+    rows: [],
+    template: { id: 'stackDiagram' },
+    layout: 'default',
+    items: [
+      { id: '1', title: 'Option A', body: 'First approach.' },
+      { id: '2', title: 'Option B', body: 'Second approach.' },
+    ],
+  }, stretchedScene);
+  const codes = critique.issues.map(({ code }) => code);
+  assert.ok(codes.includes('EXCESSIVE_LETTER_SPACING'));
+  assert.ok(codes.includes('UNDERUSED_PANEL'));
+  assert.ok(codes.includes('BIASED_COMPARISON_ACCENT'));
 });

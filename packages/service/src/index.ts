@@ -1,20 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
 import { slideThemeList } from '@slideforge/design-tokens';
-import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, StudioError } from '@slideforge/contracts';
+import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
 import type { RawImportMode } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
-import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
+import { evaluateTimeline, MotionError, planTimeline, presentationStage, transitionPlayback } from '@slideforge/motion';
 import { auditDeckPreflight, critiqueSlideDesign, validateSlideQuality } from '@slideforge/quality';
-import { renderSvg } from '@slideforge/renderer';
+import type { CritiqueIssue } from '@slideforge/quality';
+import { renderSvg, renderTransitionSvg } from '@slideforge/renderer';
+import type { SvgPlayback } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
-import { iconCount, searchIcons as searchLucideIcons } from '@slideforge/visuals';
+import { iconCount, searchIcons as searchLucideIcons, validateChartData } from '@slideforge/visuals';
 import { Artifacts } from './artifacts.js';
 import { compileSlide } from './compile.js';
 import { JobManager } from './jobs.js';
@@ -31,6 +33,10 @@ export { ImageError, StudioError, ArchiveError };
 export { localeTagSchema } from '@slideforge/contracts';
 export { writeDatabaseSnapshot } from '@slideforge/storage';
 export { maxArchiveBytes } from '@slideforge/importer';
+
+function chartCritiqueIssues(slide: Slide): CritiqueIssue[] {
+  return validateChartData(slide).map((issue) => ({ ...issue, category: 'communication', severity: 'error' }));
+}
 
 function deterministicUuid(seed: string) {
   const bytes = createHash('sha256').update(seed).digest('hex');
@@ -169,7 +175,7 @@ export class Studio {
         }
       }
     }
-    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'updateSmartItems', 'updateSlide', 'updateVisualData']);
+    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'setSlideLayout', 'updateSmartItems', 'updateSlide', 'updateVisualData']);
     const motionChecks = new Set(['updateMotion', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
     const changed = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
       'slideId' in item && layoutChecks.has(item.operation)).map(({ slideId }) => slideId));
@@ -185,7 +191,7 @@ export class Studio {
     }
   }
 
-  previewCommands(input: unknown) {
+  previewCommands(input: unknown, options: { renderSlideId?: string; locale?: LocaleTag } = {}) {
     const parsed = commandSchema.safeParse(input);
     if (!parsed.success || parsed.data.operation !== 'batch_commands') {
       throw new StudioError('invalid', 'Provide a valid batch_commands payload to preview.');
@@ -198,12 +204,23 @@ export class Studio {
     const batch = command.commands.filter((c): c is SlideCommand => c.operation !== 'undo' && c.operation !== 'redo');
     const previewDeck = batch.length ? editDeck(current, batch as SlideCommand[]) : structuredClone(current);
     this.validateBatchEdits(previewDeck, batch as SlideCommand[]);
-    const slideChecks = previewDeck.slides.filter((s) => !s.trashed).map((s) => ({
-      slideId: s.id,
-      quality: this.inspectQuality(s, previewDeck.sourceLocale ?? 'en-US'),
-      renderSha256: createHash('sha256').update(this.revisionSvg(previewDeck, s.id)).digest('hex'),
-    }));
-    return { deckId: previewDeck.id, expectedRevision: current.revision, slides: slideChecks };
+    const visible = previewDeck.slides.filter((slide) => !slide.trashed);
+    if (options.renderSlideId && !visible.some(({ id }) => id === options.renderSlideId)) {
+      throw new StudioError('missing', 'The preview slide was not found in the proposed deck.');
+    }
+    const locale = options.locale ?? previewDeck.sourceLocale ?? 'en-US';
+    let renderedPreview: { slideId: string; locale: LocaleTag; svg: string } | undefined;
+    const slides = visible.map((source) => {
+      const slide = localizedSlide(previewDeck, source, locale);
+      const svg = this.revisionSvg(previewDeck, slide.id, undefined, locale);
+      if (slide.id === options.renderSlideId) renderedPreview = { slideId: slide.id, locale, svg };
+      return {
+        slideId: slide.id,
+        quality: this.inspectQuality(slide, locale, previewDeck.theme, this.slideContext(previewDeck, source)),
+        renderSha256: createHash('sha256').update(svg).digest('hex'),
+      };
+    });
+    return { deckId: previewDeck.id, expectedRevision: current.revision, slides, ...(renderedPreview && { renderedPreview }) };
   }
 
   getRevision(deckId: string, revision: number): Deck {
@@ -224,7 +241,7 @@ export class Studio {
     return deck;
   }
 
-  list(filter?: { includeTrashed?: boolean; folder?: string; search?: string }) {
+  list(filter?: { includeTrashed?: boolean; folder?: string; search?: string; trashedOnly?: boolean }) {
     const items = this.store.list();
     if (!filter) {
       return items.filter(({ id }) => !this.store.get(id)?.trashed);
@@ -232,7 +249,7 @@ export class Studio {
     const q = filter.search?.toLocaleLowerCase();
     return items.filter((summary) => {
       const full = this.store.get(summary.id);
-      if (!filter.includeTrashed && full?.trashed) return false;
+      if (filter.trashedOnly ? !full?.trashed : !filter.includeTrashed && full?.trashed) return false;
       if (filter.folder !== undefined && (full?.folder ?? '') !== filter.folder) return false;
       if (q && !summary.title.toLocaleLowerCase().includes(q)) return false;
       return true;
@@ -240,7 +257,13 @@ export class Studio {
   }
 
   listTemplates() {
-    return templateRegistry.map(({ id, label, maxItems, capability, role }) => ({ id, label, maxItems, capability, role }));
+    return templateRegistry.map(({ id, label, maxItems, capability, role }) => {
+      const supportedLayouts = describeTemplate(id).supportedLayouts ?? ['default'];
+      const itemLimitsByLayout = id === 'stackDiagram'
+        ? Object.fromEntries(supportedLayouts.map((layout) => [layout, stackItemRange(layout).max]))
+        : undefined;
+      return { id, label, maxItems, capability, role, supportedLayouts, itemLimitsByLayout };
+    });
   }
 
   getTemplate(id: TemplateChoice['id']) {
@@ -303,7 +326,9 @@ export class Studio {
 
   inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: { index?: number; total?: number }) {
     const scene = compileSlide(slide, undefined, locale, deckTheme, context);
-    return validateSlideQuality(slide, scene);
+    const quality = validateSlideQuality(slide, scene);
+    const chart = validateChartData(slide);
+    return { ok: quality.ok && chart.length === 0, diagnostics: [...quality.diagnostics, ...chart] };
   }
 
   validateDeck(deckId: string, revision?: number, locales?: LocaleTag[]) {
@@ -318,14 +343,26 @@ export class Studio {
     return { deckId: deck.id, revision: deck.revision, ok: slides.every((s) => s.ok), slides };
   }
 
-  critiqueSlide(deckId: string, slideId: string, locale?: LocaleTag) {
-    const deck = this.get(deckId);
+  validateSlide(deckId: string, slideId: string, locale?: LocaleTag, revision?: number) {
+    const deck = revision === undefined ? this.get(deckId) : this.getRevision(deckId, revision);
     const slide = deck.slides.find(({ id }) => id === slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
     const lang = locale ?? deck.sourceLocale ?? 'en-US';
     const localized = localizedSlide(deck, slide, lang);
     const scene = compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide));
-    return critiqueSlideDesign(localized, scene, localizationAuditIssues(deck, slide, lang), lang);
+    const quality = validateSlideQuality(localized, scene);
+    const chartIssues = chartCritiqueIssues(localized);
+    const critique = critiqueSlideDesign(localized, scene, [...localizationAuditIssues(deck, slide, lang), ...chartIssues], lang);
+    return {
+      deckId, slideId, revision: deck.revision, locale: lang,
+      ok: quality.ok && chartIssues.length === 0,
+      diagnostics: [...quality.diagnostics, ...chartIssues.map(({ code, message }) => ({ code, message }))],
+      critique,
+    };
+  }
+
+  critiqueSlide(deckId: string, slideId: string, locale?: LocaleTag) {
+    return this.validateSlide(deckId, slideId, locale).critique;
   }
 
   preflightDeck(deckId: string, revision?: number, locale?: LocaleTag) {
@@ -338,16 +375,19 @@ export class Studio {
         return {
           slide: localized,
           scene: compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide)),
-          issues: localizationAuditIssues(deck, slide, lang),
+          issues: [...localizationAuditIssues(deck, slide, lang), ...chartCritiqueIssues(localized)],
         };
       });
     return auditDeckPreflight(deck, compiled, lang);
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {
+    const [chartIssue] = validateChartData(slide);
+    if (chartIssue) return { issue: chartIssue.code };
     const plan = planSlide(slide);
     const scene = compileSlide(slide, plan, locale);
     if (!plan.canFit || inspectTextGeometry(scene).length > 0) return { issue: 'LAYOUT_OVERFLOW' };
+    if (scene.marks.some((mark) => mark.kind === 'text' && mark.truncated)) return { issue: 'TRUNCATED_VISUAL_TEXT' };
     return { renderSha256: createHash('sha256').update(renderSvg(scene)).digest('hex') };
   }
 
@@ -421,9 +461,12 @@ export class Studio {
       const svg = this.render(deck, slide, undefined, locale, scene);
       const stages = slide.motion?.stages.filter(({ trigger }) => trigger === 'onClick').length ?? 0;
       const frames = options.format === 'html' && slide.motion
-        ? Array.from({ length: stages + 1 }, (_, index) => this.renderPresentationStage(deck, slide, index, locale))
+        ? Array.from({ length: stages + 1 }, (_, index) => this.renderPresentationStage(deck, slide, index, locale, true))
         : [];
-      return { slide, scene, svg, frames };
+      return {
+        slide, scene, svg, frames,
+        ...(options.format === 'html' && { transitionPlayback: transitionPlayback(slide.transition) }),
+      };
     });
     return exportScenes(deck, views, options, resolve);
   }
@@ -474,38 +517,41 @@ export class Studio {
   startPresentation(input: unknown) {
     const request = presentationRequestSchema.safeParse(input);
     if (!request.success) throw new StudioError('invalid', 'Invalid presentation request.');
-    const { deckId, expectedRevision, slideId } = request.data;
+    const { deckId, expectedRevision, slideId, locale } = request.data;
     const deck = this.get(deckId);
     if (deck.revision !== expectedRevision) throw new StudioError('conflict', 'Reopen the editor to present its current revision.');
-    return this.presentations.create(deck, slideId);
+    return this.presentations.create(deck, slideId, locale);
   }
 
-  presentationSvg(token: string) {
-    const { deck, slide, stage, screen } = this.presentations.audienceFrame(token);
+  presentationSvg(token: string, play = false) {
+    const { deck, slide, stage, screen, previous, locale, rewind } = this.presentations.audienceFrame(token);
     if (screen !== 'slide') {
       return renderSvg({ width: 1920, height: 1080, background: screen === 'black' ? '#000000' : '#ffffff', title: '', marks: [] });
     }
-    return this.renderPresentationStage(deck, slide, stage);
+    const current = this.renderPresentationStage(deck, localizedSlide(deck, slide, locale), stage, locale, play && !rewind);
+    const transition = play && previous && transitionPlayback(slide.transition);
+    return transition
+      ? renderTransitionSvg(this.renderPresentationStage(deck, localizedSlide(deck, previous.slide, locale), previous.stage, locale), current, transition)
+      : current;
   }
 
   presenterPreview(session: string, id: string) {
-    const { deck, slide, stage } = this.presentations.hostFrame(session, id);
-    return this.renderPresentationStage(deck, slide, stage);
+    const { deck, slide, stage, locale } = this.presentations.hostFrame(session, id);
+    return this.renderPresentationStage(deck, localizedSlide(deck, slide, locale), stage, locale);
   }
 
-  private renderPresentationStage(deck: Deck, slide: Slide, count: number, locale?: LocaleTag) {
+  private renderPresentationStage(deck: Deck, slide: Slide, count: number, locale?: LocaleTag, play = false) {
     if (!slide.motion) return this.render(deck, slide, undefined, locale);
     const plan = this.validateMotion(slide.motion, slide);
-    let timeMs = plan.reduce((max, { anchor, offset, span }) =>
-      anchor.trigger === 'onClick' ? max : Math.max(max, (anchor.timeMs ?? 0) + offset + span), 0);
-    const starts = new Map<string, number>();
-    const active = slide.motion.stages.filter(({ trigger }) => trigger === 'onClick').slice(0, count);
-    for (const { id } of active) {
-      timeMs += 1;
-      starts.set(id, timeMs);
-      timeMs += plan.reduce((max, { anchor, offset, span }) => anchor.id === id ? Math.max(max, offset + span) : max, 0);
-    }
-    return this.render(deck, slide, evaluateTimeline(plan, timeMs, starts), locale);
+    const { start, end, clickStarts } = presentationStage(plan, slide.motion, count);
+    const durationMs = end - start;
+    const samples = Math.min(120, Math.max(2, Math.ceil(durationMs * 0.03) + 1));
+    const playback = play && durationMs > 0 ? {
+      durationMs,
+      frames: Array.from({ length: samples }, (_, index) =>
+        evaluateTimeline(plan, start + index * durationMs / (samples - 1), clickStarts)),
+    } : undefined;
+    return this.render(deck, slide, evaluateTimeline(plan, end, clickStarts), locale, undefined, playback);
   }
 
   slideSvg(deckId: string, slideId: string, frame?: { timeMs: number; reduced: boolean }, locale?: LocaleTag) {
@@ -528,6 +574,7 @@ export class Studio {
     animated?: ReturnType<typeof evaluateTimeline>,
     locale?: LocaleTag,
     scene = compileSlide(slide, undefined, locale ?? deck.sourceLocale, deck.theme, this.slideContext(deck, slide)),
+    playback?: SvgPlayback,
   ) {
     const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     return renderSvg(scene, (sha256) => {
@@ -535,7 +582,7 @@ export class Studio {
       if (!descriptor) return;
       const { bytes } = this.store.asset(descriptor);
       return { mime: descriptor.mime, base64: Buffer.from(bytes).toString('base64') };
-    }, animated);
+    }, animated, playback);
   }
 
   close() {
