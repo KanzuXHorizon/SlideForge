@@ -137,11 +137,17 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       case 'updateDataset':
         slide.rows = command.rows;
         break;
-      case 'linkStatistic':
-        slide.linkedStats = [
-          ...(slide.linkedStats ?? []).filter((s) => s.id !== command.statId),
-          { id: command.statId, label: command.label, rowIndex: command.rowIndex, mode: command.mode },
-        ];
+      case 'linkStatistic': {
+        const stats = slide.linkedStats ?? [];
+        const existing = stats.findIndex(({ id }) => id === command.statId);
+        if (existing < 0 && stats.length >= 12) throw new StudioError('conflict', 'This slide has reached its linked KPI limit.');
+        const stat = { id: command.statId, label: command.label, rowIndex: command.rowIndex, mode: command.mode,
+          ...(command.source && { source: command.source }) };
+        slide.linkedStats = existing < 0 ? [...stats, stat] : stats.map((item, index) => index === existing ? stat : item);
+        break;
+      }
+      case 'unlinkStatistic':
+        slide.linkedStats = slide.linkedStats?.filter(({ id }) => id !== command.statId);
         break;
       case 'updateChartStyle':
         slide.chartStyle = { ...slide.chartStyle, ...command.style };

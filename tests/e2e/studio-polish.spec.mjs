@@ -27,6 +27,12 @@ test('authors named chart series with gaps and exports an editable grouped chart
     await expect(page.getByLabel('Value 2')).toHaveValue('');
     await page.getByLabel('Value 1').fill('13.5');
     await page.getByLabel('Slide title').fill('Kết quả hai đợt');
+    await page.getByText('Linked KPIs', { exact: true }).click();
+    await page.getByRole('button', { name: 'Add linked KPI' }).click();
+    await expect(page.getByLabel('KPI label')).toBeFocused();
+    await page.getByLabel('KPI label').fill('Tổng đợt 2');
+    await page.getByLabel('KPI data source').selectOption({ label: 'Đợt 2' });
+    await expect(page.getByRole('status').filter({ hasText: '13,5' })).toBeVisible();
     await page.getByRole('button', { name: 'Save slide' }).click();
     await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
     await page.reload();
@@ -39,12 +45,16 @@ test('authors named chart series with gaps and exports an editable grouped chart
       series: [{ name: 'Đợt 1', values: [0, -4.25, 5] }, { name: 'Đợt 2', values: [13.5, null, 0] }],
     });
     expect(deck.slides[0].rows).toEqual([{ label: 'Legacy row', value: 999 }]);
+    const preview = page.getByAltText(/^(Slide preview|Xem trước trang chiếu)$/u);
+    const readSvg = async () => (await page.request.get(new URL(await preview.getAttribute('src'), app.origin).href)).text();
+    expect(await readSvg()).toMatch(/Tổng đợt 2: 13,5/u);
     const output = await page.request.post(`${app.origin}/api/export`, {
       headers: { Origin: app.origin }, data: { deckId, expectedRevision: deck.revision, format: 'pptx' },
     });
     expect(output.ok()).toBe(true);
     const pptx = await JSZip.loadAsync(Buffer.from((await output.json()).base64, 'base64'));
     const chart = await pptx.file('ppt/charts/chart1.xml').async('string');
+    expect(await pptx.file('ppt/slides/slide1.xml').async('string')).toContain('Tổng đợt 2: 13,5');
     expect(chart).toContain('<c:barDir val="col"/>');
     expect(chart).toContain('Đợt 1');
     expect(chart).toContain('Đợt 2');
@@ -57,7 +67,23 @@ test('authors named chart series with gaps and exports an editable grouped chart
     expect(sheet).toContain('<c r="C4"><v>0</v></c>');
     expect(sheet).toContain('<c r="C3"><v></v></c>');
     expect(chart).toContain('<c:dispBlanksAs val="gap"/>');
+    await page.getByLabel('Value 1').fill('9.5');
+    const started = performance.now();
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect.poll(readSvg).toMatch(/Tổng đợt 2: 9,5/u);
+    console.log(JSON.stringify({ savedKpiToSvgMs: Math.round(performance.now() - started) }));
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(readSvg).toMatch(/Tổng đợt 2: 13,5/u);
+    await page.getByText('Linked KPIs', { exact: true }).click();
+    await page.getByLabel('KPI calculation').selectOption('value');
+    await page.getByLabel('KPI category').selectOption({ label: 'Huế' });
+    await page.getByLabel('KPI label').fill('Huế đợt 2');
+    await expect(page.getByRole('status').filter({ hasText: 'No observation' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect.poll(readSvg).toMatch(/Huế đợt 2: —/u);
     await page.getByLabel('Interface language').selectOption('vi-VN');
+    await page.getByText('KPI liên kết', { exact: true }).click();
+    await expect(page.getByLabel('Danh mục KPI')).toHaveValue('Huế');
     await page.getByAltText('Xem trước trang chiếu').evaluate((image) => image.decode());
     await page.screenshot({ path: testInfo.outputPath('chart-series-vi.png') });
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -65,6 +91,9 @@ test('authors named chart series with gaps and exports an editable grouped chart
     const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect(audit.violations.map(({ id }) => id)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('chart-series-vi-dark.png') });
+    await page.getByRole('button', { name: 'Xóa KPI liên kết' }).click();
+    await page.getByRole('button', { name: 'Lưu trang chiếu' }).click();
+    await expect.poll(readSvg).not.toMatch(/Huế đợt 2:/u);
   } finally {
     await app.close();
   }

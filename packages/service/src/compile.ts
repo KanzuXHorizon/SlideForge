@@ -1,6 +1,7 @@
 import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
-import { resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
-import { formatValue } from '@slideforge/i18n';
+import { linkedStatisticValue, visibleLinkedStatisticLimit } from '@slideforge/contracts';
+import { measureText, resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
+import { formatStatisticValue, formatValue } from '@slideforge/i18n';
 import { planSlide, positionText } from '@slideforge/layout';
 import type { Mark, Scene } from '@slideforge/scene';
 import { compileVisualTemplate } from '@slideforge/visuals';
@@ -124,7 +125,7 @@ function linkedStatMarks(
   occupiedTextMaxX: number,
   bodyBottomY: number,
 ): Mark[] {
-  const stats = slide.linkedStats?.slice(0, 3) ?? [];
+  const stats = slide.linkedStats?.slice(0, visibleLinkedStatisticLimit) ?? [];
   if (!stats.length) return [];
   const marks: Mark[] = [];
   const pillW = 240;
@@ -134,15 +135,15 @@ function linkedStatMarks(
   const py = startX > occupiedTextMaxX + 24 ? 102 : Math.max(102, Math.min(248, bodyBottomY + 14));
   stats.forEach((stat, idx) => {
     const px = startX + idx * (pillW + gap);
-    let raw = 0;
-    if (stat.mode === 'sum') {
-      raw = slide.rows.reduce((s, r) => s + r.value, 0);
-    } else if (stat.mode === 'avg') {
-      raw = slide.rows.length ? slide.rows.reduce((s, r) => s + r.value, 0) / slide.rows.length : 0;
-    } else {
-      raw = slide.rows[stat.rowIndex]?.value ?? 0;
+    const raw = linkedStatisticValue(stat, slide);
+    const formatted = raw === undefined ? '—' : formatStatisticValue(locale, raw, stat.mode === 'changePercent');
+    const fullLabel = stat.label.trim() || 'KPI';
+    const label = Array.from(fullLabel);
+    let text = `${fullLabel}: ${formatted}`;
+    while (label.length && measureText(text, 20, 600).width > pillW - 28) {
+      label.pop();
+      text = `${label.join('')}…: ${formatted}`;
     }
-    const formatted = formatValue(locale, Number.isInteger(raw) ? raw : Math.round(raw * 10) / 10);
     const pillFill = theme.surface;
     marks.push({
       kind: 'rect',
@@ -158,8 +159,8 @@ function linkedStatMarks(
     });
     marks.push({
       kind: 'text',
-      ...positionText(`${stat.label}: ${formatted}`, px + 14, py + 31, 20, 600),
-      fill: theme.accent,
+      ...positionText(text, px + 14, py + 31, 20, 600),
+      fill: theme.ink,
       backgroundFill: pillFill,
       textRole: 'chart',
       targetId: 'linked-stat:' + stat.id,

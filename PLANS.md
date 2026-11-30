@@ -56,6 +56,8 @@ The [chart import review](harness/reviews/studio-chart-import.md) covers UTF-8 C
 
 The [named chart series review](harness/reviews/studio-chart-series.md) covers multi-column import, direct series editing, missing values, dense column spacing and an editable grouped chart inspected in desktop PowerPoint 16.0. Linked statistics remain the next data-editing path.
 
+The [linked KPI review](harness/reviews/studio-linked-kpi.md) covers Studio and MCP editing of chart-linked values and aggregates, legacy row linkage, undo, missing observations, and the saved PowerPoint snapshot.
+
 ## Dependency sequencing and non-circular audit
 G5 implements and tests core protocol and currently available real tools; remaining generation/export tools are registered only when implemented, complete registry coverage is MCP-03 at G7. G4 MOT-05 tests the native presenter; G7 EXP-03 verifies offline equivalence. `pnpm test:release-hygiene` and `pnpm test:release-audit` are independent test suites, not calls back into the verifier. `pnpm verify` executes suites in dependency order and emits their evidence; `pnpm release:verify` reruns clean-checkout suites (or verifies an immediately preceding complete run bound to same immutable commit and fixture hashes, plus explicit release audit), validates ledger/hashes and package. Neither verifier can require evidence that its own current command has already succeeded. Final external command exits are logged after return. Do not use `release:verify` recursively. Recheck integration from G1–G9 after all tools are implemented.
 

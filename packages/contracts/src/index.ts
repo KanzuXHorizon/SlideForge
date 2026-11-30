@@ -7,6 +7,8 @@ import {
   deckTitle,
   displayText,
   localeTagSchema,
+  linkedStatisticModeSchema,
+  linkedStatisticSourceSchema,
   localizedTextSchema,
   notesSchema,
   objectShapeSchema,
@@ -31,6 +33,8 @@ export type { VisualData } from './visuals.js';
 export { flowchartDiagram } from './flowchart.js';
 export { chartRowLimits, chartSeriesLimits, isChartCategory, namedChartData, supportsNamedChartSeries } from './chart-rows.js';
 export type { NamedChartData } from './chart-rows.js';
+export { linkedStatisticModes, linkedStatisticValue, visibleLinkedStatisticLimit } from './linked-statistic.js';
+export type { LinkedStatistic } from './linked-statistic.js';
 export { validWaterfallOrder, waterfallStages, type WaterfallStages } from './waterfall.js';
 export {
   batchCommandSchema,
@@ -153,7 +157,8 @@ const slideSchema = z.strictObject({
   lockedElements: z.array(entityId).max(100).optional(),
   groups: z.array(z.strictObject({ id: entityId, elementIds: z.array(entityId).max(50) })).max(50).optional(),
   linkedStats: z.array(z.strictObject({
-    id: z.string().max(64), label: displayText.max(80), rowIndex: z.number().int().min(0).max(5), mode: z.enum(['value', 'sum', 'avg']),
+    id: z.string().max(64), label: displayText.max(80), rowIndex: z.number().int().min(0).max(5),
+    mode: linkedStatisticModeSchema, source: linkedStatisticSourceSchema.optional(),
   })).max(12).optional(),
   chartStyle: chartStyleSchema.optional(),
   hidden: z.boolean().optional(),

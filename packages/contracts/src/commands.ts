@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
 import { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
 import { chartCategoryPattern, chartRowLimits, displayTextPattern } from './chart-rows.js';
+import { linkedStatisticModes } from './linked-statistic.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -15,6 +16,12 @@ export const slideTitle = displayText.max(100);
 export const slideBody = displayText.max(320);
 export const notesSchema = displayText.max(65000);
 const hexColor = z.string().regex(/^#[a-fA-F0-9]{6}$/u);
+export const linkedStatisticModeSchema = z.enum(linkedStatisticModes);
+const statisticSourceLabel = displayText.min(1).max(120);
+export const linkedStatisticSourceSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('rows'), category: statisticSourceLabel.optional() }),
+  z.strictObject({ kind: z.literal('series'), name: statisticSourceLabel, category: statisticSourceLabel.optional() }),
+]);
 
 export const chartStyleSchema = z.strictObject({
   accent: hexColor.optional(),
@@ -178,7 +185,9 @@ export const slideCommandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('updateText'), slideId: entityId, title: slideTitle, body: slideBody }),
   z.strictObject({ operation: z.literal('createDataset'), slideId: entityId, rows: rowsSchema }),
   z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows: rowsSchema }),
-  z.strictObject({ operation: z.literal('linkStatistic'), slideId: entityId, statId: z.string().max(64), label: displayText.max(80), rowIndex: z.number().int().min(0).max(5), mode: z.enum(['value', 'sum', 'avg']).default('value') }),
+  z.strictObject({ operation: z.literal('linkStatistic'), slideId: entityId, statId: z.string().max(64), label: displayText.max(80),
+    rowIndex: z.number().int().min(0).max(5).default(0), mode: linkedStatisticModeSchema.default('value'), source: linkedStatisticSourceSchema.optional() }),
+  z.strictObject({ operation: z.literal('unlinkStatistic'), slideId: entityId, statId: z.string().max(64) }),
   z.strictObject({ operation: z.literal('updateChartStyle'), slideId: entityId, style: chartStyleSchema }),
   z.strictObject({ operation: z.literal('updateTable'), slideId: entityId, table: tableDataSchema }),
   z.strictObject({ operation: z.literal('updateDiagram'), slideId: entityId, diagram: diagramDataSchema }),

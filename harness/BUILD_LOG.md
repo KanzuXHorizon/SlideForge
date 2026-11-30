@@ -214,3 +214,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Studio imports and edits named series using the canonical visual data command. Browser assertions verified the saved values, missing cells, and column workbook. In the 12×5 split-left scene, overlapping adjacent bars decreased from 10 to 0.
 - The isolated PowerPoint 16.0 smoke opened the grouped column example and reported one editable chart. The inspected render, screenshot hashes and scope rating are in the [named chart series review](reviews/studio-chart-series.md).
+- Clean `pnpm release:verify` exited 0 at `e15c663a5e359880d56ac8762dca72342ab8e6f4` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 30 November 2026 · Studio linked KPI authoring
+
+- Added chart-based cell links and typed aggregates through the Studio inspector and MCP. Browser verified numeric recomputation, undo, missing values, removal and saved PPTX KPI text. The SDK compared the executed actions against all 69 registered operations. See the [KPI review, screenshots and benchmark](reviews/studio-linked-kpi.md).

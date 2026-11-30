@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { chartRowLimits, flowchartDiagram, namedChartData, supportsNamedChartSeries, validWaterfallOrder, type NamedChartData, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
+import { chartRowLimits, flowchartDiagram, namedChartData, supportsNamedChartSeries, validWaterfallOrder, type LinkedStatistic, type NamedChartData, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
 import { execute, getHistory, importLocalImage, listThemes, previewCommands, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
@@ -19,6 +19,7 @@ import { LineChartFields, lineChartDraft } from './line-chart-fields';
 import { WaterfallFields, serializeWaterfall, waterfallDraft } from './waterfall-fields';
 import { ChartImportFields } from './chart-import-fields';
 import { ChartSeriesFields, chartSeriesDraft } from './chart-series-fields';
+import { LinkedStatFields } from './linked-stat-fields';
 
 type SlideContentEdit = {
   title: string;
@@ -30,10 +31,12 @@ type SlideContentEdit = {
   chartStyle?: Slide['chartStyle'];
   waterfall?: VisualData['waterfall'];
   namedSeries?: NamedChartData | null;
+  linkedStats?: LinkedStatistic[];
 };
 
-function SlideInspector({ slide, busy, save, onDirty }: {
+function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
   slide: Slide;
+  contentLocale: LocaleTag;
   busy: boolean;
   save: (edit: SlideContentEdit) => Promise<unknown>;
   onDirty: (dirty: boolean) => void;
@@ -59,14 +62,23 @@ function SlideInspector({ slide, busy, save, onDirty }: {
     return data && chartSeriesDraft(data);
   });
   const [series, setSeries] = useState(originalSeries);
+  const [linkedStats, setLinkedStats] = useState(slide.linkedStats ?? []);
   const seriesDirty = JSON.stringify(series) !== JSON.stringify(originalSeries);
+  const statsDirty = JSON.stringify(linkedStats) !== JSON.stringify(slide.linkedStats ?? []);
+  const named = series && { categories: series.categories, series: series.series.map(({ values, ...item }) => ({
+    ...item, values: values.map((value) => value === '' ? null : Number(value)),
+  })) };
+  const numericRows = rows.map(({ label, value }) => ({
+    label: label.trim(), value: label.trim() && value !== '' ? Number(value) : NaN,
+  }));
+  const draftVisualData = seriesDirty ? { ...slide.visualData, categories: named?.categories, series: named?.series } : slide.visualData;
   const waterfallDirty = JSON.stringify(waterfall) !== JSON.stringify(originalWaterfall);
   const waterfallValid = !waterfall || validWaterfallOrder(waterfall);
   const lineStyleDirty = JSON.stringify(lineStyle) !== JSON.stringify(originalLineStyle);
   const graphDirty = JSON.stringify(graph) !== JSON.stringify(originalGraph);
   const pairDirty = JSON.stringify(pair) !== JSON.stringify(originalPair);
   const dirty = title !== slide.title || body !== slide.body || notes !== (slide.notes ?? '') ||
-    graphDirty || pairDirty || lineStyleDirty || waterfallDirty || seriesDirty || rows.length !== slide.rows.length ||
+    graphDirty || pairDirty || lineStyleDirty || waterfallDirty || seriesDirty || statsDirty || rows.length !== slide.rows.length ||
     rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
 
   useEffect(() => {
@@ -88,9 +100,8 @@ function SlideInspector({ slide, busy, save, onDirty }: {
       title, body, notes, rows: rows.map(({ label, value }) => ({ label, value: Number(value) })),
       diagram: graphDirty ? graph : undefined, bilingual: pairDirty ? pair : undefined,
       chartStyle, waterfall: waterfallDirty && waterfall ? serializeWaterfall(waterfall) : undefined,
-      namedSeries: seriesDirty ? series ? { categories: series.categories, series: series.series.map(({ values, ...item }) => ({
-        ...item, values: values.map((value) => value === '' ? null : Number(value)),
-      })) } : null : undefined,
+      namedSeries: seriesDirty ? named ?? null : undefined,
+      linkedStats: statsDirty ? linkedStats : undefined,
     });
   }
 
@@ -132,6 +143,8 @@ function SlideInspector({ slide, busy, save, onDirty }: {
       {waterfall && <WaterfallFields stages={waterfall} change={setWaterfall} />}
       {lineStyle && <LineChartFields draft={lineStyle} change={setLineStyle}
         series={series?.series.map(({ name }) => name) ?? []} />}
+      <LinkedStatFields stats={linkedStats} data={{ rows: numericRows, visualData: draftVisualData }}
+        locale={contentLocale} change={setLinkedStats} />
       <details className="notes">
         <summary>{t("Speaker notes")}</summary>
         <label><span className="sr-only">{t("Private speaker notes")}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -303,8 +316,8 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         {canvasHint && <span className="canvas-coords" role="status">{canvasHint}</span>}
       </section>
       <aside className="inspector-panel" hidden={focusMode}>
-        <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
-          save={({ title, body, rows, notes, diagram, bilingual, chartStyle, waterfall, namedSeries }) => {
+        <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} contentLocale={deck.sourceLocale ?? 'en-US'} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
+          save={({ title, body, rows, notes, diagram, bilingual, chartStyle, waterfall, namedSeries, linkedStats }) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
             ];
@@ -322,6 +335,16 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
                 ...slide.visualData, categories: namedSeries?.categories, series: namedSeries?.series,
               },
             });
+            if (linkedStats) {
+              const previous = new Map((slide.linkedStats ?? []).map((stat) => [stat.id, stat]));
+              for (const { id: statId, ...stat } of linkedStats) {
+                if (JSON.stringify(previous.get(statId)) !== JSON.stringify({ id: statId, ...stat })) {
+                  commands.push({ operation: 'linkStatistic', slideId, statId, ...stat });
+                }
+                previous.delete(statId);
+              }
+              for (const statId of previous.keys()) commands.push({ operation: 'unlinkStatistic', slideId, statId });
+            }
             return submit(commands);
           }} />
         <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />

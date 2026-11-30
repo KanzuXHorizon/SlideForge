@@ -177,7 +177,7 @@ test('SDK renders the requested locale and validates exactly the requested revis
   }
 });
 
-test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS checks', { timeout: 35000 }, async (t) => {
+test('all action-parity operations execute cleanly via MCP with lock and CAS checks', { timeout: 35000 }, async (t) => {
   const database = await fixture(t);
   const studio = new Studio(database);
   const transport = new StdioClientTransport({
@@ -335,6 +335,9 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     ]);
     deck = (await call('update_dataset', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, rows: [{ label: 'Alpha', value: 15 }, { label: 'Beta', value: 30 }] })).deck;
     seenOps.add('updateDataset');
+    assert.deepEqual(deck.slides.find(({ id }) => id === s1).linkedStats, [
+      { id: 'kpi-1', label: 'Beta KPI', rowIndex: 1, mode: 'value' },
+    ]);
     const diagram = {
       nodes: [
         { id: 'check', label: 'Fits?', role: 'decision' },
@@ -377,6 +380,18 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     const trendResource = (await client.readResource({ uri: trend.uri })).contents[0];
     assert.match(trendResource.text, /Review threshold · 20/);
     assert.match(trendResource.text, /Value · 30/);
+    assert.match(trendResource.text, /Beta KPI: 30/u);
+    const aggregate = { id: 'kpi-2', label: 'Beta total', mode: 'sum', source: { kind: 'series', name: 'Survey' } };
+    await batch([
+      { operation: 'updateVisualData', slideId: s1, visualData: { categories: ['Alpha', 'Beta'], series: [{ name: 'Survey', values: [null, 30] }] } },
+      { operation: 'linkStatistic', slideId: s1, statId: aggregate.id, label: aggregate.label, mode: aggregate.mode, source: aggregate.source },
+      { operation: 'unlinkStatistic', slideId: s1, statId: 'kpi-1' },
+    ]);
+    assert.deepEqual(deck.slides.find(({ id }) => id === s1).linkedStats, [{ ...aggregate, rowIndex: 0 }]);
+    const linked = await call('render_slide', { deckId, slideId: s1 });
+    const linkedResource = (await client.readResource({ uri: linked.uri })).contents[0].text;
+    assert.match(linkedResource, /Beta total: 30/u);
+    assert.doesNotMatch(linkedResource, /Beta KPI:/u);
     const waterfall = [
       { kind: 'opening', label: 'Opening', value: 20 },
       { kind: 'change', label: 'Gain', value: 4 },
@@ -531,11 +546,9 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     seenOps.add('controlPresenter');
     assert.equal(ctrl.state.seq, state.state.seq + 1);
 
-    // Assert every single one of the 67 operations in spec/action-parity.json was exercised
+    // Every operation in the parity matrix must be exercised.
     const expectedOps = paritySpec.operations.map((o) => o.operation);
-    const missing = expectedOps.filter((op) => !seenOps.has(op));
-    assert.deepEqual(missing, [], `Unexercised parity operations: ${missing.join(', ')}`);
-    assert.equal(seenOps.size, 67);
+    assert.deepEqual([...seenOps].sort(), expectedOps.sort());
   } finally {
     await client.close();
     studio.close();

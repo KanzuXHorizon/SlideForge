@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import JSZip from 'jszip';
+import { linkedStatisticValue } from '../../packages/contracts/dist/index.js';
 import { measureText } from '../../packages/design-tokens/dist/index.js';
 import { planSlide } from '../../packages/layout/dist/index.js';
 import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
@@ -9,6 +10,28 @@ import { Studio } from '../../packages/service/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
 import { getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from '../../packages/visuals/dist/index.js';
+
+test('linked KPI modes ignore gaps, preserve zero and avoid rebinding a renamed or ambiguous source', () => {
+  const data = {
+    rows: [{ label: 'Legacy', value: 999 }],
+    visualData: { categories: ['A', 'B', 'C', 'D'], series: [{ name: 'Survey', values: [-8, null, 0, 4] }] },
+  };
+  const kpi = { id: 'kpi', label: 'Metric', rowIndex: 0, source: { kind: 'series', name: 'Survey', category: 'C' } };
+  const result = (mode, draft = data) => linkedStatisticValue({ ...kpi, mode }, draft);
+  assert.equal(result('value'), 0);
+  assert.equal(result('sum'), -4);
+  assert.equal(result('avg'), -4 / 3);
+  assert.equal(result('count'), 3);
+  assert.equal(result('min'), -8);
+  assert.equal(result('max'), 4);
+  assert.equal(result('changePercent'), 150);
+  assert.equal(result('sum', { ...data, visualData: undefined }), undefined);
+  assert.equal(result('value', { ...data, visualData: { ...data.visualData, categories: ['A', 'C', 'C', 'D'] } }), undefined);
+  assert.equal(result('changePercent', { ...data, visualData: {
+    ...data.visualData, series: [{ name: 'Survey', values: [0, null, 2, 4] }],
+  } }), undefined);
+  assert.equal(linkedStatisticValue({ ...kpi, source: undefined, mode: 'value' }, data), 999);
+});
 
 test('font metrics distinguish wide glyphs and Vietnamese combining marks', () => {
   assert.ok(measureText('WWWW', 56, 700).width > measureText('iiii', 56, 700).width);

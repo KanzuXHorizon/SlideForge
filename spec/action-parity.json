@@ -240,6 +240,13 @@
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },
     {
+      "operation": "updateVisualData",
+      "mcpTool": "batch_commands",
+      "uiSurface": "Studio semantic chart and content inspector",
+      "scope": "deck",
+      "verification": "saved typed visual data through Studio and SDK with rendered chart and linked KPI evidence"
+    },
+    {
       "operation": "setElementLock",
       "mcpTool": "batch_commands",
       "uiSurface": "editor/library/presenter as applicable",
@@ -284,7 +291,14 @@
     {
       "operation": "linkStatistic",
       "mcpTool": "batch_commands",
-      "uiSurface": "editor/library/presenter as applicable",
+      "uiSurface": "Studio chart inspector linked KPI editor",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "unlinkStatistic",
+      "mcpTool": "batch_commands",
+      "uiSurface": "Studio chart inspector linked KPI removal",
       "scope": "deck",
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },
