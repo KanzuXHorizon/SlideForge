@@ -178,3 +178,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
   4. `harness/state.json` & `.gitignore`: refreshed stale `lastVerifiedCommit`/`nextAction` and committed `.gitignore` cleanly.
   - Also resolved P2 dynamic pill width sizing for `before-after` and `compare-neutral` badges and fixed `t.name`/`t.label` property reads in `scripts/generate-capability-manifest.mjs`.
 - Next: run targeted build/tests and clean-checkout `pnpm release:verify` on the consolidated commit.
+
+## 30 November 2026 · Studio viewport and focus benchmark
+
+- Baseline `2ca2096` cropped 106 px from the slide at 1920×720. The targeted viewport regression reproduced the issue with exit 1. The updated layout fits all six sampled viewport/appearance combinations with zero page overflow.
+- Added system appearance tokens and keyboard-operated focus mode. The 1280×720 preview expands from 668 to 1060 px while preserving unsaved inspector edits.
+- Build, lint and typecheck exited 0. The accessibility browser suite passed 2/2. See [measurements, screenshot hashes and rubric](reviews/studio-focus-benchmark.md).

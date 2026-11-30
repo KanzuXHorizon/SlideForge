@@ -280,6 +280,7 @@ const vietnamese = {
   'Information': 'Thông tin',
   'Refresh audit': 'Cập nhật kiểm tra',
   'Command palette': 'Bảng lệnh nhanh',
+  'Focus mode': 'Chế độ tập trung',
   'Search commands…': 'Tìm kiếm thao tác…',
   'Close': 'Đóng',
   'RAW import workflow': 'Quy trình nhập tệp RAW',

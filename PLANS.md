@@ -44,6 +44,10 @@ The 30 November review and follow-up upgrade pass cover the supplied six-slide F
 
 Remaining external/future items: same-content side-by-side execution inside Beautiful.ai's commercial editor, embedded desktop font binaries inside PPTX, and Studio asset upload UI.
 
+## Studio viewport and focus review
+
+The desktop Studio now fits the full slide on short screens, follows system appearance, and has a focus mode that preserves editing context. The scoped rating, browser benchmark, screenshots, research sources and unresolved UX coverage are in [the Studio focus review](harness/reviews/studio-focus-benchmark.md). Rerun clean release verification before carrying forward the previous G9 checkpoint.
+
 ## Dependency sequencing and non-circular audit
 G5 implements and tests core protocol and currently available real tools; remaining generation/export tools are registered only when implemented, complete registry coverage is MCP-03 at G7. G4 MOT-05 tests the native presenter; G7 EXP-03 verifies offline equivalence. `pnpm test:release-hygiene` and `pnpm test:release-audit` are independent test suites, not calls back into the verifier. `pnpm verify` executes suites in dependency order and emits their evidence; `pnpm release:verify` reruns clean-checkout suites (or verifies an immediately preceding complete run bound to same immutable commit and fixture hashes, plus explicit release audit), validates ledger/hashes and package. Neither verifier can require evidence that its own current command has already succeeded. Final external command exits are logged after return. Do not use `release:verify` recursively. Recheck integration from G1–G9 after all tools are implemented.
 

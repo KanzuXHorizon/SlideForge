@@ -9,11 +9,12 @@ const displayModes: Array<{ id: NavigationMode; label: 'Rail' | 'Outline' | 'Gri
   { id: 'rail', label: 'Rail' }, { id: 'outline', label: 'Outline' }, { id: 'grid', label: 'Grid' },
 ];
 
-export function SlideNavigator({ deck, active, selected, disabled, mode, setMode, select, submit }: {
+export function SlideNavigator({ deck, active, selected, disabled, hidden, mode, setMode, select, submit }: {
   deck: Deck;
   active: Slide[];
   selected: string;
   disabled: boolean;
+  hidden: boolean;
   mode: NavigationMode;
   setMode: (mode: NavigationMode) => void;
   select: (id: string) => void;
@@ -131,7 +132,7 @@ export function SlideNavigator({ deck, active, selected, disabled, mode, setMode
     reveal(index);
   }
 
-  return <nav className="rail" aria-label={t("Slides")}>
+  return <nav className="rail" aria-label={t("Slides")} hidden={hidden}>
     <div className="nav-options">
       <div className="nav-modes" role="group" aria-label={t("Slide navigation view")}>
         {displayModes.map(({ id, label }) => <button key={id} className="nav-mode" type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>{t(label)}</button>)}

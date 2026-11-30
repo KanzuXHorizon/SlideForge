@@ -124,6 +124,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [deck, setDeck] = useState(initial);
   const [selected, setSelected] = useState(initial.slides.find(({ trashed }) => !trashed)?.id);
   const [mode, setMode] = useState<NavigationMode>('rail');
+  const [focusMode, setFocusMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [templateDirty, setTemplateDirty] = useState(false);
@@ -138,6 +139,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [paletteThemes, setPaletteThemes] = useState<ThemeListing[]>([]);
   const [canvasHint, setCanvasHint] = useState<string>('');
   const { id, revision } = deck;
+  const hasDraft = dirty || templateDirty || translationDirty || shapeDirty;
   useEffect(() => {
     let cancelled = false;
     getHistory(id).then((state) => {
@@ -152,14 +154,14 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   }, [id, revision]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setPaletteOpen((prev) => !prev);
+        if (!busy && !hasDraft) setPaletteOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [busy, hasDraft]);
 
   useEffect(() => {
     if (!paletteOpen || paletteThemes.length > 0) return;
@@ -190,7 +192,6 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     }
   }
 
-  const hasDraft = dirty || templateDirty || translationDirty || shapeDirty;
   const historyUnavailable = busy || hasDraft || history?.revision !== revision;
 
   const paletteActions: PaletteAction[] = [
@@ -230,12 +231,15 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     }])),
   ];
 
-  return <>
+  return <div className="editor-shell">
     <header className="topbar editor-bar">
-      {brand}
-      <h1>{deck.title}</h1>
+      <div className="editor-identity">
+        {brand}
+        <h1 title={deck.title}>{deck.title}</h1>
+      </div>
       <span className="save-state" role="status" aria-label={t("Save status")}>{t(busy ? 'Saving…' : hasDraft || error ? 'Unsaved' : 'Saved')}</span>
-      <button type="button" className="secondary kbd-trigger" onClick={() => setPaletteOpen(true)} title={t('Command palette')}>
+      <button type="button" className="secondary kbd-trigger" disabled={busy || hasDraft}
+        onClick={() => setPaletteOpen(true)} title={t('Command palette')}>
         Ctrl+K
       </button>
       <div className="history-controls" role="group" aria-label={t("Edit history")}>
@@ -244,12 +248,17 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
       </div>
       <a className="primary" href={`/present/${deck.id}?slide=${slideId}${localeQuery}`}>{t("Present")}</a>
       <a className="secondary" href={`/rehearse/${deck.id}?slide=${slideId}&rev=${revision}`}>{t("Presenter view")}</a>
+      <button type="button" className="secondary focus-toggle" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>
+        {t('Focus mode')}
+      </button>
       <LocaleSwitcher />
     </header>
-    <main className={`editor editor-${mode}`}>
-      <SlideNavigator deck={deck} active={activeSlides} selected={slideId} mode={mode} setMode={setMode} disabled={busy || hasDraft}
+    {historyError && <p className="problem editor-problem" role="alert">{historyError}</p>}
+    {error && <p className="problem editor-problem" role="alert">{error}</p>}
+    <main className={`editor editor-${focusMode ? 'focus' : mode}`}>
+      <SlideNavigator deck={deck} active={activeSlides} selected={slideId} mode={mode} setMode={setMode} hidden={focusMode} disabled={busy || hasDraft}
         select={(value) => { setSelected(value); setFrameTime(undefined); }} submit={submit} />
-      <section className="canvas" aria-label={t("Canvas")} hidden={mode === 'grid'}>
+      <section className="canvas" aria-label={t("Canvas")} hidden={!focusMode && mode === 'grid'}>
         <img
           src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${localeQuery}${frameQuery}`}
           alt={t("Slide preview")}
@@ -261,16 +270,14 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
               sx >= sh.geometry.x && sx <= sh.geometry.x + sh.geometry.width &&
               sy >= sh.geometry.y && sy <= sh.geometry.y + sh.geometry.height);
             setCanvasHint(hitShape ? `${hitShape.shape} (${sx}, ${sy})` : `${sx}, ${sy}`);
-            if (!hitShape && sy < 280) {
+            if (!focusMode && !hitShape && sy < 280) {
               document.querySelector<HTMLInputElement>('.inspector input')?.focus();
             }
           }}
         />
         {canvasHint && <span className="canvas-coords" role="status">{canvasHint}</span>}
       </section>
-      <aside className="inspector-panel">
-        {historyError && <p className="problem" role="alert">{historyError}</p>}
-        {error && <p className="problem" role="alert">{error}</p>}
+      <aside className="inspector-panel" hidden={focusMode}>
         <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
           save={({ title, body, rows, notes, diagram, bilingual, chartStyle, waterfall }) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
@@ -310,6 +317,6 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
           editing={shapeDirty} onDirty={setShapeDirty} submit={submit} />
       </aside>
     </main>
-    <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
-  </>;
+    <CommandPalette open={paletteOpen && !busy && !hasDraft} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
+  </div>;
 }

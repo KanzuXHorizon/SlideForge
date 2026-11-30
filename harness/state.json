@@ -27,10 +27,11 @@
     "harness/reviews/catalog-visuals-motion.md",
     "harness/reviews/mcp-parity-agent.md",
     "harness/reviews/final-release-audit.md",
-    "harness/reviews/fpt-and-beautiful-ai.md"
+    "harness/reviews/fpt-and-beautiful-ai.md",
+    "harness/reviews/studio-focus-benchmark.md"
   ],
   "blockers": [],
-  "nextAction": "Verified consolidated main checkout with single worktree; run pnpm release:verify on HEAD when confirming release readiness.",
+  "nextAction": "Studio viewport and focus mode passed browser checks. Run pnpm release:verify on a clean checkout of the new checkpoint, then continue the Studio asset workflow.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",
