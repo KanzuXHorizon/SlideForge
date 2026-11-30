@@ -1,6 +1,6 @@
 import type { AssetBlob, Deck, ExportFidelity, ExportRequest, LocalExport } from '@slideforge/contracts';
 import type { ExportSlide } from './export-types.js';
-import { encodePptx, waterfallUsesShapes } from './pptx.js';
+import { encodePptx, namedSeriesExport, waterfallUsesShapes } from './pptx.js';
 import { bundleSlides, htmlSlides, printSlides } from './rendered.js';
 
 const mime = {
@@ -20,6 +20,9 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
       diagnostics.push('PPTX_ICONS_EMBEDDED_SVG');
     }
     if (views.some(({ slide }) => waterfallUsesShapes(slide))) diagnostics.push('PPTX_WATERFALL_EDITABLE_SHAPES');
+    if (views.some(({ slide }) => slide.template?.id !== 'chart_column' && namedSeriesExport(slide))) {
+      diagnostics.push('PPTX_NAMED_SERIES_AS_SHAPES');
+    }
     if (transitions) diagnostics.push('PPTX_TRANSITION_SPEED_APPROXIMATED');
     if (views.some(({ slide }) => slide.transition?.type === 'zoom' || slide.transition?.type === 'morph')) diagnostics.push('PPTX_ADVANCED_TRANSITION_OMITTED');
   } else if (format === 'html') {

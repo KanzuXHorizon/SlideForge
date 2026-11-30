@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { validWaterfallOrder } from './waterfall.js';
+import { chartSeriesLimits } from './chart-rows.js';
 
 // eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
 const safeText = z.string().regex(/^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u, 'Contains an unsupported control character.');
 const shortLabel = safeText.max(120);
+const chartLabel = safeText.max(chartSeriesLimits.labelLength);
 const mediumText = safeText.max(400);
 const stageLabel = shortLabel.trim().min(1);
 const stageValue = z.number().min(-1e12).max(1e12);
@@ -25,8 +27,8 @@ export const metricEntrySchema = z.strictObject({
 });
 
 export const visualSeriesSchema = z.strictObject({
-  name: shortLabel,
-  values: z.array(z.number().min(-1e12).max(1e12).nullable()).max(64),
+  name: chartLabel,
+  values: z.array(z.number().min(-chartSeriesLimits.absoluteValue).max(chartSeriesLimits.absoluteValue).nullable()).max(chartSeriesLimits.categories),
   color: z.string().regex(/^#[a-fA-F0-9]{6}$/u).optional(),
 });
 
@@ -96,8 +98,8 @@ export const visualDataSchema = z.strictObject({
   sourceLabel: mediumText.optional(),
   sectionNumber: shortLabel.optional(),
   metrics: z.array(metricEntrySchema).max(12).optional(),
-  categories: z.array(shortLabel).max(64).optional(),
-  series: z.array(visualSeriesSchema).max(12).optional(),
+  categories: z.array(chartLabel).max(chartSeriesLimits.categories).optional(),
+  series: z.array(visualSeriesSchema).max(chartSeriesLimits.count).optional(),
   chartMode: z.enum(['grouped', 'stacked', 'donut', 'pie', 'heatmap', 'quadrant']).optional(),
   valueUnit: safeText.max(32).optional(),
   waterfall: waterfallStagesSchema.optional(),

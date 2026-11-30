@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react';
-import type { Slide } from '@slideforge/contracts';
-import { chartImportLimit, parseChartImport } from './chart-import';
+import { chartImportLimit, parseChartImport, type ChartImportData } from './chart-import';
 import { useLocale } from './locale';
 
 const errors = {
   size: 'Chart data must be under 16 KB.',
   empty: 'Enter at least one data row.',
   count: 'This chart accepts up to six data rows.',
+  seriesHeader: 'Select the header option to name each series.',
+  seriesCount: 'Import up to five series and twelve categories.',
+  seriesNames: 'Use a distinct name of 1–24 characters for each series.',
+  missingSeriesValues: 'Enter at least one numeric value.',
   columns: 'Row {row} must have a category and a value.',
   category: 'Row {row} needs a category of 1–24 characters.',
   value: 'Row {row} needs a number from −1 billion to 1 billion.',
 } as const;
 
-export function ChartImportFields({ apply }: { apply: (rows: Slide['rows']) => void }) {
+export function ChartImportFields({ apply, acceptsSeries }: { apply: (data: ChartImportData) => void; acceptsSeries: boolean }) {
   const { t } = useLocale();
   const [text, setText] = useState('');
   const [header, setHeader] = useState(false);
@@ -21,7 +24,7 @@ export function ChartImportFields({ apply }: { apply: (rows: Slide['rows']) => v
   const request = useRef(0);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
-  const result = parseChartImport(text, header);
+  const result = parseChartImport(text, header, acceptsSeries);
   const error = result.error;
 
   async function readFile(file: File) {
@@ -59,15 +62,19 @@ export function ChartImportFields({ apply }: { apply: (rows: Slide['rows']) => v
           setText(event.target.value);
           setFileError('');
         }} /></label>
-      <p className="muted" id="chart-import-format">{t('Use two columns: category and value. Use a tab or semicolon when decimals use commas.')}</p>
+      <p className="muted" id="chart-import-format">{t(acceptsSeries
+        ? 'Put categories first, followed by value columns. Use a tab or semicolon with decimal commas.'
+        : 'Use two columns: category and value. Use a tab or semicolon when decimals use commas.')}</p>
       <label className="checkbox"><input type="checkbox" checked={header} onChange={(event) => setHeader(event.target.checked)} />
         {t('First row contains headers')}</label>
       {fileError ? <p className="problem" role="alert">{fileError}</p> : text.trim() && error &&
         <p className="problem" role="alert">{t(errors[error.code], 'row' in error ? { row: error.row } : undefined)}</p>}
-      {result.rows && !fileError && !reading && <p role="status">{t('{count} rows ready to replace the chart draft.', { count: result.rows.length })}</p>}
-      <button type="button" className="secondary" disabled={!result.rows || !!fileError || reading} onClick={() => {
-        if (result.rows) {
-          apply(result.rows);
+      {result.data && !fileError && !reading && <p role="status">{result.data.named
+        ? t('{rows} categories and {series} series ready.', { rows: result.data.named.categories.length, series: result.data.named.series.length })
+        : t('{count} rows ready to replace the chart draft.', { count: result.data.rows.length })}</p>}
+      <button type="button" className="secondary" disabled={!result.data || !!fileError || reading} onClick={() => {
+        if (result.data) {
+          apply(result.data);
           setText('');
           if (disclosure.current) disclosure.current.open = false;
           trigger.current?.focus();

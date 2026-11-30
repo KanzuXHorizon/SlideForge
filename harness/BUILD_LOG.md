@@ -208,3 +208,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Added local CSV/TSV file and paste staging, with bilingual row validation and the existing dataset save path. A six-row chart remained intact through layout previews, split-left application and reload.
 - Fixed zero-valued cells in the editable PPTX workbook and aligned native column orientation with the selected chart template. Browser and export checks passed. See the [chart review and task benchmark](reviews/studio-chart-import.md).
+- Clean `pnpm release:verify` exited 0 at `804208d559c61522008d1ccefaf6b9d3e788629d` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 30 November 2026 · Named chart series and dense grouping
+
+- Studio imports and edits named series using the canonical visual data command. Browser assertions verified the saved values, missing cells, and column workbook. In the 12×5 split-left scene, overlapping adjacent bars decreased from 10 to 0.
+- The isolated PowerPoint 16.0 smoke opened the grouped column example and reported one editable chart. The inspected render, screenshot hashes and scope rating are in the [named chart series review](reviews/studio-chart-series.md).

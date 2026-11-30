@@ -199,6 +199,25 @@ test('shared Cartesian axes label each gridline at its data position and keep mi
   }
 });
 
+test('a narrow grouped column chart keeps adjacent bars separate and zero distinct from a gap', () => {
+  const categories = Array.from({ length: 12 }, (_, index) => `T${index + 1}`);
+  const scene = compileSlide({
+    title: 'Chuỗi quan sát', body: '', template: { id: 'chart_column' }, layout: 'split-left', rows: [],
+    visualData: {
+      categories,
+      series: Array.from({ length: 5 }, (_, index) => ({
+        name: `Đợt ${index + 1}`, values: categories.map((_, category) => index === 0 && category === 0 ? null : category),
+      })),
+    },
+  }, undefined, 'vi-VN');
+  const bars = scene.marks.filter((mark) => mark.kind === 'rect' && mark.barBaseY !== undefined);
+  const overlap = bars.filter((bar, index) => index && bars[index - 1].x + bars[index - 1].width > bar.x + 1e-6).length;
+  console.log(JSON.stringify({ categories: 12, series: 5, overlappingBarPairs: overlap }));
+  assert.equal(overlap, 0);
+  assert.equal(bars.length, 59);
+  assert.equal(bars.filter(({ height }) => height === 2).length, 4);
+});
+
 test('waterfall connects cumulative levels and distinguishes starting and final amounts from changes', () => {
   const slide = {
     title: 'Variance bridge', body: '', template: { id: 'chart_waterfall' },

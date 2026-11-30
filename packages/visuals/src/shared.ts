@@ -1,4 +1,5 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { namedChartData } from '@slideforge/contracts';
 import { measureText, resolveSlideTheme, wcagContrastRatio, type FontFamily, type FontWeight, type SlideThemeSpec } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 
@@ -167,12 +168,8 @@ export function wrapTextLines(
 }
 
 export function extractCategoriesAndSeries(slide: Slide, locale: LocaleTag) {
-  if (slide.visualData?.series?.length) {
-    const categories = slide.visualData.categories?.length
-      ? slide.visualData.categories
-      : slide.visualData.series[0]!.values.map((_, i) => `C${i + 1}`);
-    return { categories, series: slide.visualData.series };
-  }
+  const named = namedChartData(slide);
+  if (named) return named;
   if (slide.rows.length) {
     return {
       categories: slide.rows.map((r) => r.label),

@@ -29,7 +29,8 @@ export type { ExportFidelity, ExportRequest, LocalExport } from './export.js';
 export { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
 export type { VisualData } from './visuals.js';
 export { flowchartDiagram } from './flowchart.js';
-export { chartRowLimits, isChartCategory } from './chart-rows.js';
+export { chartRowLimits, chartSeriesLimits, isChartCategory, namedChartData, supportsNamedChartSeries } from './chart-rows.js';
+export type { NamedChartData } from './chart-rows.js';
 export { validWaterfallOrder, waterfallStages, type WaterfallStages } from './waterfall.js';
 export {
   batchCommandSchema,

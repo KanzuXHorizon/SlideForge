@@ -159,6 +159,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chart-import[open] summary { margin-bottom: 8px; }
 .chart-import p { margin: 0; font-size: 12px; }
 .chart-import textarea { font-family: ui-monospace, monospace; font-weight: 400; tab-size: 4; }
+.chart-series-hint { margin: 0; font-size: 12px; }
+.chart-form .chart-series-grid th:last-child { width: 48%; }
 .notes summary { font-size: 13px; font-weight: 650; cursor: pointer; }
 .notes textarea { margin-top: 8px; }
 .motion-details { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 10px; margin-top: 12px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }

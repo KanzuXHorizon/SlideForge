@@ -128,7 +128,10 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
   marks.push(...axis.marks);
   const colGroupW = axis.width / Math.max(1, categories.length);
   const barCount = grouped ? series.length : 1;
-  const barW = Math.min(68, Math.max(18, (colGroupW - 28) / barCount));
+  const gap = Math.min(6, colGroupW / (barCount * 4));
+  const groupWidth = colGroupW - Math.min(28, colGroupW * 0.22);
+  const barW = Math.min(68, (groupWidth - (barCount - 1) * gap) / barCount);
+  const showValues = barCount === 1 || barW >= 44;
   categories.forEach((cat, ci) => {
     const cx = axis.x + ci * colGroupW + colGroupW / 2;
     marks.push(makeText(cat, cx, slot.y + slot.height - 36, 22, {
@@ -140,12 +143,14 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
       const color = s.color ?? theme.series[si % theme.series.length]!;
       const valueY = axis.position(val);
       const h = Math.abs(zeroY - valueY);
-      const bx = cx - (barCount * barW + (barCount - 1) * 6) / 2 + si * (barW + 6);
+      const bx = cx - (barCount * barW + (barCount - 1) * gap) / 2 + si * (barW + gap);
       const by = Math.min(valueY, zeroY);
       const barRadius = theme.surfaceStyle === 'swiss-sharp' ? 0 : 5;
-      if (h > 0) {
-        marks.push({ kind: 'rect', x: bx, y: by, width: barW, height: Math.max(2, h), radius: barRadius, fill: color, barBaseY: zeroY, targetId: 'chart' });
+      if (h > 0 || !showValues) {
+        marks.push({ kind: 'rect', x: bx, y: h === 0 ? zeroY - 1 : by, width: barW, height: Math.max(2, h),
+          radius: barRadius, fill: color, barBaseY: zeroY, targetId: 'chart' });
       }
+      if (!showValues) return;
       const labelY = val >= 0 ? by - 10 : by + h + 24;
       marks.push(makeText(formatNum(locale, val), bx + barW / 2, labelY, 22, {
         align: 'middle', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart',

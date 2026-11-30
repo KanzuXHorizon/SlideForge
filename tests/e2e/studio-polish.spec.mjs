@@ -4,6 +4,72 @@ import { expect, test } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
 import JSZip from 'jszip';
 
+test('authors named chart series with gaps and exports an editable grouped chart', async ({ page }, testInfo) => {
+  const app = await launchStudio('named-series');
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('So sánh hai đợt khảo sát');
+    await page.getByLabel('Presentation language').selectOption('vi-VN');
+    await page.getByLabel('Presentation name').press('Enter');
+    await page.getByText('Template and content groups', { exact: false }).first().click();
+    await page.getByLabel('Slide template').selectOption('chart_column');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.getByRole('button', { name: 'Add data row' }).click();
+    await page.getByLabel('Category 1').fill('Legacy row');
+    await page.getByLabel('Value 1').fill('999');
+    await page.getByText('Import chart data', { exact: true }).click();
+    await page.getByLabel('First row contains headers').check();
+    await page.getByLabel('CSV or TSV data').fill('Khu vực;Đợt 1;Đợt 2\nHà Nội;0;12,5\nHuế;-4,25;\nĐà Nẵng;5;0');
+    await page.getByRole('button', { name: 'Replace data rows' }).click();
+    await page.getByLabel('Series to edit').selectOption('1');
+    await expect(page.getByLabel('Value 2')).toHaveValue('');
+    await page.getByLabel('Value 1').fill('13.5');
+    await page.getByLabel('Slide title').fill('Kết quả hai đợt');
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.reload();
+    await page.getByLabel('Series to edit').selectOption('1');
+    await expect(page.getByLabel('Value 1')).toHaveValue('13.5');
+    const deckId = new URL(page.url()).pathname.split('/').at(-1);
+    const deck = await (await page.request.get(`${app.origin}/api/decks/${deckId}`)).json();
+    expect(deck.slides[0].visualData).toMatchObject({
+      categories: ['Hà Nội', 'Huế', 'Đà Nẵng'],
+      series: [{ name: 'Đợt 1', values: [0, -4.25, 5] }, { name: 'Đợt 2', values: [13.5, null, 0] }],
+    });
+    expect(deck.slides[0].rows).toEqual([{ label: 'Legacy row', value: 999 }]);
+    const output = await page.request.post(`${app.origin}/api/export`, {
+      headers: { Origin: app.origin }, data: { deckId, expectedRevision: deck.revision, format: 'pptx' },
+    });
+    expect(output.ok()).toBe(true);
+    const pptx = await JSZip.loadAsync(Buffer.from((await output.json()).base64, 'base64'));
+    const chart = await pptx.file('ppt/charts/chart1.xml').async('string');
+    expect(chart).toContain('<c:barDir val="col"/>');
+    expect(chart).toContain('Đợt 1');
+    expect(chart).toContain('Đợt 2');
+    expect(chart).not.toContain('Legacy row');
+    const embedded = Object.keys(pptx.files).find((name) => name.endsWith('.xlsx'));
+    expect(embedded).toBeDefined();
+    const xlsx = await JSZip.loadAsync(await pptx.file(embedded).async('uint8array'));
+    const sheet = await xlsx.file('xl/worksheets/sheet1.xml').async('string');
+    expect(sheet).toContain('<c r="B2"><v>0</v></c>');
+    expect(sheet).toContain('<c r="C4"><v>0</v></c>');
+    expect(sheet).toContain('<c r="C3"><v></v></c>');
+    expect(chart).toContain('<c:dispBlanksAs val="gap"/>');
+    await page.getByLabel('Interface language').selectOption('vi-VN');
+    await page.getByAltText('Xem trước trang chiếu').evaluate((image) => image.decode());
+    await page.screenshot({ path: testInfo.outputPath('chart-series-vi.png') });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(audit.violations.map(({ id }) => id)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('chart-series-vi-dark.png') });
+  } finally {
+    await app.close();
+  }
+});
+
 test('imports chart data as a draft and preserves six exact values through layout and PPTX', async ({ page }, testInfo) => {
   const app = await launchStudio('chart-import');
   try {

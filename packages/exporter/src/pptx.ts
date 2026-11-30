@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import JSZip from 'jszip';
 import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, Slide } from '@slideforge/contracts';
+import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
 import type { Mark } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
 
@@ -13,6 +14,10 @@ const hex = (value: string) => value.replace(/^#/u, '').toUpperCase();
 
 export function waterfallUsesShapes(slide: Slide): boolean {
   return slide.template?.id === 'chart_waterfall' && Boolean(slide.visualData?.waterfall?.length);
+}
+
+export function namedSeriesExport(slide: Slide) {
+  return supportsNamedChartSeries(slide.template?.id) ? namedChartData(slide) : undefined;
 }
 
 function shapePaint(mark: {
@@ -280,7 +285,7 @@ function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, 
   return { xml, native };
 }
 
-async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroRows: number[]) {
+async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroCells: string[]) {
   // PptxGenJS 4 writes blanks for zero-valued cells in its single-level chart worksheet.
   const slideRels = await zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`)?.async('string');
   const chart = slideRels?.match(/Target="(?:\/ppt|\.\.)\/charts\/(chart\d+\.xml)"/u)?.[1];
@@ -293,8 +298,8 @@ async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroRows: 
   const sheetPath = 'xl/worksheets/sheet1.xml';
   let sheet = await workbook.file(sheetPath)?.async('string');
   if (!sheet) throw new Error('PPTX chart worksheet could not be resolved.');
-  for (const row of zeroRows) {
-    const cell = `<c r="B${row}"><v>`;
+  for (const address of zeroCells) {
+    const cell = `<c r="${address}"><v>`;
     if (sheet.includes(`${cell}0</v></c>`)) continue;
     const blank = `${cell}</v></c>`;
     if (!sheet.includes(blank)) throw new Error('PPTX zero-valued chart cell could not be verified.');
@@ -310,11 +315,14 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
   const nativeObjects: Array<Map<string, NativeTarget>> = [];
-  const workbookZeros = new Map<number, number[]>();
+  const workbookZeros = new Map<number, string[]>();
   for (const [index, { slide, scene }] of views.entries()) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
-    const nativeRows = slide.rows.length > 0 && !waterfallUsesShapes(slide);
+    const named = namedSeriesExport(slide);
+    const grouped = slide.template?.id === 'chart_column' ? named : undefined;
+    const plot = targetBounds(scene).get('chart');
+    const nativeRows = plot && (grouped || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
     const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
     const objects = new Map<string, NativeTarget>();
     nativeObjects.push(objects);
@@ -344,15 +352,30 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         addMark(pptx, page, mark, resolve, objectName);
       }
     }
-    const plot = targetBounds(scene).get('chart');
     if (plot && nativeRows) {
-      const zeroRows = slide.rows.flatMap(({ value }, row) => value === 0 ? [row + 2] : []);
-      if (zeroRows.length) workbookZeros.set(index + 1, zeroRows);
-      page.addChart(pptx.ChartType.bar, [{ name: 'Values', labels: slide.rows.map(({ label }) => label), values: slide.rows.map(({ value }) => value) }], {
+      const data = grouped ?? {
+        categories: slide.rows.map(({ label }) => label),
+        series: [{ name: 'Values', values: slide.rows.map(({ value }) => value) }],
+      };
+      const zeroCells: string[] = [];
+      const workbookSeries = data.series.map(({ name, values }, series) => {
+        // A sparse numeric array leaves missing observations blank in PptxGenJS.
+        const numeric = new Array<number>(data.categories.length);
+        data.categories.forEach((_, row) => {
+          const value = values[row];
+          if (value != null) numeric[row] = value;
+          if (value === 0) zeroCells.push(`${String.fromCharCode(66 + series)}${row + 2}`);
+        });
+        return { name, labels: data.categories, values: numeric };
+      });
+      if (zeroCells.length) workbookZeros.set(index + 1, zeroCells);
+      page.addChart(pptx.ChartType.bar, workbookSeries, {
         objectName: nameObject('chart'),
         x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height),
         barDir: slide.template?.id === 'chart_column' ? 'col' : 'bar',
-        showLegend: false, showValue: true, dataLabelFormatCode: 'General', chartColors: ['9A431B'],
+        barGrouping: 'clustered', displayBlanksAs: 'gap',
+        showLegend: Boolean(grouped), showValue: true, dataLabelFormatCode: 'General',
+        ...(grouped ? {} : { chartColors: ['9A431B'] }),
         catAxisLabelPos: 'low', catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
       });
     }
