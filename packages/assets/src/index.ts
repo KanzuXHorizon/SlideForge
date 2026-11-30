@@ -10,9 +10,10 @@ export class ImageError extends Error {
 }
 
 const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' } as const;
+export const maxImageBytes = 20 * 1024 * 1024;
 
 export function prepareImage(input: Buffer, provenance: AssetDescriptor['provenance'] = 'user-local') {
-  if (input.length > 20 * 1024 * 1024) throw new ImageError('IMAGE_LIMIT');
+  if (input.length > maxImageBytes) throw new ImageError('IMAGE_LIMIT');
   const svg = sanitizeSvg(input);
   let bytes: Buffer;
   let mime: AssetDescriptor['mime'];

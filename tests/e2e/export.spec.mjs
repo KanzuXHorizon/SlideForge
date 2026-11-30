@@ -69,7 +69,7 @@ test('the Library imports PowerPoint and edits its recovered geometry', async ({
     await expect(page.getByRole('status')).toContainText('Imported 2 slides.');
     await page.getByRole('link', { name: 'Open imported presentation' }).click();
     await expect(page.getByLabel('Slide title')).toHaveValue('Đo lường thực địa');
-    await page.getByText('Editable shapes', { exact: true }).click();
+    await page.getByText('Shapes and images', { exact: true }).click();
     await expect(page.getByLabel('Horizontal position')).toBeVisible();
     await page.getByLabel('Horizontal position').fill('512');
     await page.getByRole('button', { name: 'Save shape' }).click();
@@ -78,7 +78,7 @@ test('the Library imports PowerPoint and edits its recovered geometry', async ({
     const uri = new URL(await preview.getAttribute('src'), page.url());
     expect(await (await page.request.get(uri.href)).text()).toMatch(/<rect x="512"/);
     await page.reload();
-    await page.getByText('Editable shapes', { exact: true }).click();
+    await page.getByText('Shapes and images', { exact: true }).click();
     await expect(page.getByLabel('Horizontal position')).toHaveValue('512');
   } finally {
     await app.close();

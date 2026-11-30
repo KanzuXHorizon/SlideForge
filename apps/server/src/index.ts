@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ArchiveError, localeTagSchema, maxArchiveBytes, Studio, StudioError } from '@slideforge/service';
+import { ArchiveError, localeTagSchema, maxArchiveBytes, maxImageBytes, Studio, StudioError } from '@slideforge/service';
 import { generateOffline } from '@slideforge/agent';
 
 const dbPath = process.env.SLIDEFORGE_DB ?? join(
@@ -118,6 +118,11 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   if (method === 'POST' && path === '/api/commands') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     return json(response, 200, studio.execute(await parseRequest(request)));
+  }
+  if (method === 'POST' && path === '/api/assets/import') {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    if (request.headers['content-type'] !== 'application/octet-stream') return json(response, 400, { error: 'Use a binary image file.' });
+    return json(response, 200, studio.importLocalAsset(await readBody(request, maxImageBytes)));
   }
   if (method === 'POST' && path === '/api/preview') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });

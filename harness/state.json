@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "149c8d0",
+  "lastVerifiedCommit": "98eda3183e4de0f9fb840f38bcb929f5a3d2a2a5",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -31,7 +31,7 @@
     "harness/reviews/studio-focus-benchmark.md"
   ],
   "blockers": [],
-  "nextAction": "Studio viewport and focus mode passed browser checks. Run pnpm release:verify on a clean checkout of the new checkpoint, then continue the Studio asset workflow.",
+  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Continue Studio media editing with crop, replace and alt text, and extend the UI review to a dense chart and template workflow.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

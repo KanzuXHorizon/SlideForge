@@ -3,6 +3,61 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
 
+test('Studio inserts a local image, rejects an unsupported file, and restores the saved image', async ({ page }, testInfo) => {
+  const app = await launchStudio('studio-local-image');
+  try {
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Local image review');
+    await page.getByLabel('Presentation name').press('Enter');
+    await page.getByText('Shapes and images', { exact: true }).click();
+    const input = page.getByLabel('Image file');
+    const insert = page.getByRole('button', { name: 'Insert image' });
+    const preview = page.getByAltText('Slide preview');
+    const initialSource = await preview.getAttribute('src');
+    await input.setInputFiles({ name: 'unsupported.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
+    await insert.click();
+    await expect(page.getByRole('alert')).toContainText('Image type is unsupported.');
+    await expect(preview).toHaveAttribute('src', initialSource);
+
+    const image = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 96;
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#dbeafe';
+      context.fillRect(0, 0, 160, 96);
+      context.fillStyle = '#155b98';
+      context.fillRect(24, 24, 112, 48);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await input.setInputFiles({ name: 'local-review.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+    await insert.click();
+    await expect(page.getByLabel('Selected shape').locator('option:checked')).toHaveText('1. Image');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    const deckId = new URL(page.url()).pathname.split('/').at(-1);
+    const getDeck = async () => (await page.request.get(`${app.origin}/api/decks/${deckId}`)).json();
+    const saved = await getDeck();
+    const [asset] = saved.assets;
+    expect(asset).toMatchObject({ mime: 'image/png', width: 160, height: 96, provenance: 'user-local' });
+    expect(saved.slides[0].shapes[0]).toMatchObject({ shape: 'image', assetSha256: asset.sha256 });
+    await expect(preview).not.toHaveAttribute('src', initialSource);
+    await page.reload();
+    const rendered = await (await page.request.get(new URL(await preview.getAttribute('src'), app.origin).href)).text();
+    expect(rendered).toContain(`data:image/png;base64,${image}`);
+    await preview.evaluate((element) => element.decode());
+    await page.screenshot({ path: testInfo.outputPath('studio-local-image.png') });
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await getDeck()).slides[0].shapes ?? []).toEqual([]);
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect.poll(async () => (await getDeck()).slides[0].shapes?.[0]?.assetSha256).toBe(asset.sha256);
+    await page.getByLabel('Interface language').selectOption('vi-VN');
+    await page.getByText('Hình dạng và ảnh', { exact: true }).click();
+    await expect(page.getByLabel('Tệp hình ảnh')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
 test('studio polish UX workflows support live themes, split layouts, template search, critique preflight, Ctrl+K, and WCAG AA', async ({ page }) => {
   const app = await launchStudio('studio-polish');
   try {

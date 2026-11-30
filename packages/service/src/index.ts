@@ -30,6 +30,7 @@ const motionTargets = new Set([
 ]);
 
 export { ImageError, StudioError, ArchiveError };
+export { maxImageBytes } from '@slideforge/assets';
 export { localeTagSchema } from '@slideforge/contracts';
 export { writeDatabaseSnapshot } from '@slideforge/storage';
 export { maxArchiveBytes } from '@slideforge/importer';

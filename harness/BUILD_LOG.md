@@ -184,3 +184,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Baseline `2ca2096` cropped 106 px from the slide at 1920×720. The targeted viewport regression reproduced the issue with exit 1. The updated layout fits all six sampled viewport/appearance combinations with zero page overflow.
 - Added system appearance tokens and keyboard-operated focus mode. The 1280×720 preview expands from 668 to 1060 px while preserving unsaved inspector edits.
 - Build, lint and typecheck exited 0. The accessibility browser suite passed 2/2. See [measurements, screenshot hashes and rubric](reviews/studio-focus-benchmark.md).
+- Clean `pnpm release:verify` exited 0 at `98eda3183e4de0f9fb840f38bcb929f5a3d2a2a5` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0. The 30-sample engine benchmark recorded compile p50/p95 3.81/7.27 ms and render plus capture p50/p95 66.95/71.50 ms.
+
+## 30 November 2026 · Insert local images in Studio
+
+- Added bounded local image ingest and revision-checked insertion through the existing asset service and element command. Restored the image after reload, then verified undo, redo and localized labels in Chromium.
+- The targeted Playwright test reproduced the absent picker before implementation and passed after the change. Build, lint, typecheck and architecture checks passed. See the [image flow and screenshot](reviews/studio-focus-benchmark.md).

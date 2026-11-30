@@ -1,5 +1,5 @@
 import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
-import type { ExportRequest, LocalExport } from '@slideforge/contracts';
+import type { AssetDescriptor, ExportRequest, LocalExport } from '@slideforge/contracts';
 
 export type IconListing = {
   id: string;
@@ -87,6 +87,16 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export function execute(command: Command) { return request<Deck>('/api/commands', command); }
+export async function importLocalImage(file: File): Promise<AssetDescriptor> {
+  const response = await fetch('/api/assets/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error ?? 'The local image could not be imported.');
+  return result;
+}
 export function listDecks(trash = false) { return request<DeckSummary[]>(trash ? '/api/decks?trash=1' : '/api/decks'); }
 export function listTemplates() { return request<TemplateListing[]>('/api/templates'); }
 export function listThemes() { return request<ThemeListing[]>('/api/themes'); }

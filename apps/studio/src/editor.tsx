@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { flowchartDiagram, validWaterfallOrder, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
-import { execute, getHistory, listThemes, svgUrl, type ThemeListing } from './client';
+import { execute, getHistory, importLocalImage, listThemes, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
 import { ThemePanel } from './theme-panel';
@@ -175,11 +175,13 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const frameQuery = frameTime === undefined ? '' : `&t=${frameTime}`;
   const localeQuery = previewLocale === undefined ? '' : `&locale=${previewLocale}`;
 
-  async function submit(commands: Extract<Command, { operation: 'batch_commands' }>['commands']) {
+  type EditCommands = Extract<Command, { operation: 'batch_commands' }>['commands'];
+  async function submit(edit: EditCommands | (() => Promise<EditCommands>)) {
     if (busy) return false;
     setBusy(true);
     setError('');
     try {
+      const commands = typeof edit === 'function' ? await edit() : edit;
       setDeck(await execute({
         operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(), commands,
       }));
@@ -314,7 +316,15 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
           save={(locale, translation) => submit([{ operation: 'reviewTranslation', slideId, locale, translation }])} />
         <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} />
         <ShapePanel key={'shape:' + slideId} slide={slide} revision={revision} disabled={busy || dirty || templateDirty || translationDirty}
-          editing={shapeDirty} onDirty={setShapeDirty} submit={submit} />
+          editing={shapeDirty} onDirty={setShapeDirty} submit={submit}
+          insertImage={(file, id) => submit(async () => {
+            const asset = await importLocalImage(file);
+            const scale = Math.min(480 / asset.width, 270 / asset.height);
+            return [{ operation: 'insertElement', slideId, element: {
+              id, shape: 'image', fill: '#ffffff', assetSha256: asset.sha256,
+              geometry: { x: 80, y: 608, width: asset.width * scale, height: asset.height * scale },
+            } }];
+          })} />
       </aside>
     </main>
     <CommandPalette open={paletteOpen && !busy && !hasDraft} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
