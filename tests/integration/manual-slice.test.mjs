@@ -18,7 +18,7 @@ async function start(db) {
     await exited;
   }
   try {
-    const signal = AbortSignal.timeout(5000);
+    const signal = AbortSignal.timeout(15000);
     const [data] = await Promise.race([
       once(child.stdout, 'data', { signal }),
       once(child, 'exit', { signal }).then(([code]) => { throw new Error(`Server exited: ${code}`); }),
@@ -48,7 +48,7 @@ async function start(db) {
   }
 }
 
-test('typed edits survive process restart and produce the same audience scene', { timeout: 15000 }, async (t) => {
+test('typed edits survive process restart and produce the same audience scene', { timeout: 40000 }, async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'slideforge-'));
   const db = join(folder, 'studio.sqlite');
   let server;

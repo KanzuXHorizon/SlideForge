@@ -57,6 +57,7 @@ test('studio polish UX workflows support live themes, split layouts, template se
     await page.locator('summary', { hasText: 'Design critique & preflight' }).click();
     await expect(page.getByText('Design review pending')).toBeVisible();
     await expect(page.getByText('Technical checks passed')).toBeVisible();
+    await expect(splitBtn).toHaveCount(1);
     await expect(page.getByText(/\/100|Ready to present/i)).toHaveCount(0);
     await page.route('**/preflight', (route) => route.abort(), { times: 1 });
     await page.getByRole('button', { name: 'Refresh audit' }).click();

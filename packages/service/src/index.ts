@@ -190,7 +190,7 @@ export class Studio {
     }
   }
 
-  previewCommands(input: unknown) {
+  previewCommands(input: unknown, options: { renderSlideId?: string; locale?: LocaleTag } = {}) {
     const parsed = commandSchema.safeParse(input);
     if (!parsed.success || parsed.data.operation !== 'batch_commands') {
       throw new StudioError('invalid', 'Provide a valid batch_commands payload to preview.');
@@ -203,12 +203,23 @@ export class Studio {
     const batch = command.commands.filter((c): c is SlideCommand => c.operation !== 'undo' && c.operation !== 'redo');
     const previewDeck = batch.length ? editDeck(current, batch as SlideCommand[]) : structuredClone(current);
     this.validateBatchEdits(previewDeck, batch as SlideCommand[]);
-    const slideChecks = previewDeck.slides.filter((s) => !s.trashed).map((s) => ({
-      slideId: s.id,
-      quality: this.inspectQuality(s, previewDeck.sourceLocale ?? 'en-US'),
-      renderSha256: createHash('sha256').update(this.revisionSvg(previewDeck, s.id)).digest('hex'),
-    }));
-    return { deckId: previewDeck.id, expectedRevision: current.revision, slides: slideChecks };
+    const visible = previewDeck.slides.filter((slide) => !slide.trashed);
+    if (options.renderSlideId && !visible.some(({ id }) => id === options.renderSlideId)) {
+      throw new StudioError('missing', 'The preview slide was not found in the proposed deck.');
+    }
+    const locale = options.locale ?? previewDeck.sourceLocale ?? 'en-US';
+    let renderedPreview: { slideId: string; locale: LocaleTag; svg: string } | undefined;
+    const slides = visible.map((source) => {
+      const slide = localizedSlide(previewDeck, source, locale);
+      const svg = this.revisionSvg(previewDeck, slide.id, undefined, locale);
+      if (slide.id === options.renderSlideId) renderedPreview = { slideId: slide.id, locale, svg };
+      return {
+        slideId: slide.id,
+        quality: this.inspectQuality(slide, locale, previewDeck.theme, this.slideContext(previewDeck, source)),
+        renderSha256: createHash('sha256').update(svg).digest('hex'),
+      };
+    });
+    return { deckId: previewDeck.id, expectedRevision: current.revision, slides, ...(renderedPreview && { renderedPreview }) };
   }
 
   getRevision(deckId: string, revision: number): Deck {
@@ -331,14 +342,26 @@ export class Studio {
     return { deckId: deck.id, revision: deck.revision, ok: slides.every((s) => s.ok), slides };
   }
 
-  critiqueSlide(deckId: string, slideId: string, locale?: LocaleTag) {
-    const deck = this.get(deckId);
+  validateSlide(deckId: string, slideId: string, locale?: LocaleTag, revision?: number) {
+    const deck = revision === undefined ? this.get(deckId) : this.getRevision(deckId, revision);
     const slide = deck.slides.find(({ id }) => id === slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
     const lang = locale ?? deck.sourceLocale ?? 'en-US';
     const localized = localizedSlide(deck, slide, lang);
     const scene = compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide));
-    return critiqueSlideDesign(localized, scene, [...localizationAuditIssues(deck, slide, lang), ...chartCritiqueIssues(localized)], lang);
+    const quality = validateSlideQuality(localized, scene);
+    const chartIssues = chartCritiqueIssues(localized);
+    const critique = critiqueSlideDesign(localized, scene, [...localizationAuditIssues(deck, slide, lang), ...chartIssues], lang);
+    return {
+      deckId, slideId, revision: deck.revision, locale: lang,
+      ok: quality.ok && chartIssues.length === 0,
+      diagnostics: [...quality.diagnostics, ...chartIssues.map(({ code, message }) => ({ code, message }))],
+      critique,
+    };
+  }
+
+  critiqueSlide(deckId: string, slideId: string, locale?: LocaleTag) {
+    return this.validateSlide(deckId, slideId, locale).critique;
   }
 
   preflightDeck(deckId: string, revision?: number, locale?: LocaleTag) {

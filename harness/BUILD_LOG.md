@@ -145,3 +145,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Latest workspace build, typecheck, lint and five focused template regressions exited 0. The earlier workspace verification included a 180-second test-runner timeout and a stale compiled catalog during the visual suite. The manual edit journey passed in isolation and its test server startup, fetches and teardown now have explicit bounds.
 - To verify the checkpoint with a clean repository, prepare `codex/fpt-parity-review` in the local ignored worktree and run `pnpm verify` there. The private fixture files stay local and ignored.
 - The final catalog sweep exited 0 on 308 variant/locale pairs after adding a truncation check and correcting narrow diagram labels. Reviewed the nine-family Vietnamese contact sheet at `artifacts/less-is-more-fpt-reviewed/diagram-variant-contact-sheet.png`.
+
+## 30 November 2026 · MCP snapshot and preview checkpoint
+
+- Reproduced the locale error through the pinned MCP SDK client. A Vietnamese render and a source-locale render returned the same URI at the same revision. Added explicit locale frame handles, snapshot-consistent validation, and a bounded SVG draft preview through the existing typed command tool.
+- The workspace build, typecheck and lint exited 0. `pnpm test:mcp` passed five tests, including historical validation, actual localized resource reads, and a draft SVG retrieved from the existing artifact resource. The dry run preserved the current revision and excluded private speaker cues. The manual edit journey also passed in isolation after adding bounded server startup and shutdown.
+- The earlier isolated checkpoint reported 48/49 requirements. Its first cold build exceeded the aggregate runner's 180-second command limit, and its first manual-slice server startup exceeded the test's five-second bound. The next checkpoint keeps the verifier limit and checks the full suite again on the same isolated checkout.

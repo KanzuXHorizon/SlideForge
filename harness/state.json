@@ -40,6 +40,6 @@
     "status": "in_progress",
     "baselineCommit": "89ef1e0d8cf8d2652d26c2fc5111ff0cfe3e588d",
     "evidence": "harness/reviews/fpt-and-beautiful-ai.md",
-    "nextAction": "Verify the current workspace suites and variant sweep. Expand the sweep to edit-boundary and actual media fixtures, then build revision-safe layout previews."
+    "nextAction": "Verify the MCP snapshot and preview changes from the clean branch. Expand the variant sweep to edit-boundary and media fixtures, then expose draft comparisons in Studio."
   }
 }

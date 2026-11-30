@@ -8,18 +8,15 @@ export function registerReadTools(
   studio: Studio,
   available: string[],
 ) {
-  tool('get_context', 'Read workspace configuration, locales, themes, icons, layout modes, and skill entrypoints.', z.strictObject({}), readHints, () =>
-    ok('Workspace context.', {
+  tool('get_context', 'Read workspace configuration, locales, themes, icons, layout modes, and skill entrypoints.', z.strictObject({}), readHints, () => {
+    const catalog = studio.listTemplates();
+    return ok('Workspace context.', {
       locales: ['en-US', 'vi-VN'],
       aspectRatio: '16:9',
       themes: studio.listThemes(),
-      templateCount: studio.listTemplates().length,
+      templateCount: catalog.length,
       iconCount: studio.iconCount(),
-      layoutModes: [
-        'default', 'split-left', 'split-right', 'before-after', 'compare-neutral', 'compare-clean', 'light',
-        'bento', 'open-metaphor', 'priority-focus', 'visual-before-after', 'manifesto',
-        'photo-full-bleed', 'photo-split-left', 'photo-split-right',
-      ],
+      layoutModes: [...new Set(catalog.flatMap(({ supportedLayouts }) => supportedLayouts))],
       skillEntrypoint: 'slideforge://skills/slide-authoring',
       availableSkills: [
         'slide-authoring', 'presentation-planning', 'design-principles', 'layout-selection',
@@ -28,7 +25,8 @@ export function registerReadTools(
         'visual-quality', 'export-fidelity', 'anti-patterns', 'examples',
       ],
       offlineMode: true,
-    }));
+    });
+  });
 
   tool('list_decks', 'List presentations in the local workspace.',
     z.strictObject({ search: z.string().max(100).optional(), folder: z.string().max(80).optional(), includeTrashed: z.boolean().optional() }),
@@ -77,20 +75,16 @@ export function registerReadTools(
         return { ...ok('Slide not found.', { code: 'missing', message: 'Slide not found.' }), isError: true };
       }
       const index = input.timeMs ?? 'static';
-      const uri = `slideforge://decks/${input.deckId}/slides/${input.slideId}/revisions/${current.revision}/frames/${index}`;
-      return ok('Slide frame available as an SVG resource. Read this URI or export PNGs to visually inspect the layout.', { uri, revision: current.revision, mimeType: 'image/svg+xml' });
+      const localeSuffix = input.locale ? `.${input.locale}` : '';
+      const uri = `slideforge://decks/${input.deckId}/slides/${input.slideId}/revisions/${current.revision}/frames/${index}${localeSuffix}`;
+      return ok('Slide frame available as an SVG resource. Read this URI or export PNGs to visually inspect the layout.', {
+        uri, revision: current.revision, locale: input.locale ?? current.sourceLocale ?? 'en-US', mimeType: 'image/svg+xml',
+      });
     });
 
   tool('validate_slide', 'Validate layout, typography, contrast, collisions, and communication critique for a slide.',
-    slideInput.extend({ locale: localeTagSchema.optional() }), readHints, (input) => {
-      const d = getDeck(studio, input);
-      const s = getSlide(studio, input);
-      const locale = input.locale ?? d.sourceLocale ?? 'en-US';
-      return ok('Slide validation result.', {
-        ...studio.inspectQuality(s, locale, d.theme),
-        critique: studio.critiqueSlide(input.deckId, input.slideId, locale),
-      });
-    });
+    slideInput.extend({ locale: localeTagSchema.optional() }), readHints, ({ deckId, slideId, locale, revision }) =>
+      ok('Slide validation result.', studio.validateSlide(deckId, slideId, locale, revision)));
 
   tool('validate_deck', 'Validate all active slides in a presentation across locales and run deck-level preflight critique.',
     deckInput.extend({ locales: z.array(localeTagSchema).max(2).optional() }), readHints, ({ deckId, revision, locales }) =>
@@ -99,9 +93,25 @@ export function registerReadTools(
         preflight: studio.preflightDeck(deckId, revision, locales?.[0]),
       }));
 
-  tool('preview_commands', 'Dry-run a typed command batch against a deck revision without persisting.',
-    batchCommandSchema.omit({ operation: true }), readHints, (input) =>
-      ok('Dry-run preview.', studio.previewCommands({ operation: 'batch_commands', ...input })));
+  tool('preview_commands', 'Dry-run a typed command batch without changing the deck. Optionally return one rendered draft as an SVG artifact.',
+    batchCommandSchema.omit({ operation: true }).extend({
+      renderSlideId: z.uuid().optional(),
+      locale: localeTagSchema.optional(),
+    }), readHints, ({ renderSlideId, locale, ...input }) => {
+      const { renderedPreview, ...dryRun } = studio.previewCommands(
+        { operation: 'batch_commands', ...input }, { renderSlideId, locale },
+      );
+      if (!renderedPreview) return ok('Dry-run preview.', dryRun);
+      const artifact = studio.artifacts.add({
+        bytes: Buffer.from(renderedPreview.svg, 'utf8'), mimeType: 'image/svg+xml', extension: 'svg',
+        fidelity: {
+          format: 'svg', revision: dryRun.expectedRevision, locale: renderedPreview.locale,
+          slides: [{ id: renderedPreview.slideId, frames: 1 }], notesIncluded: false,
+          diagnostics: ['DRAFT_PREVIEW'],
+        },
+      });
+      return ok('Draft slide available as an SVG artifact.', { ...dryRun, artifact });
+    });
 
   tool('get_job', 'Read background or export/generation job status.',
     z.strictObject({ jobId: z.uuid() }), readHints, ({ jobId }) =>
