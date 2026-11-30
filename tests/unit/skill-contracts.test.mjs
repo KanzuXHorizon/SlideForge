@@ -22,6 +22,7 @@ const REQUIRED_DOCS = [
   'typography.md',
   'themes-and-colors.md',
   'brand-and-masters.md',
+  'slide-editing.md',
   'component-catalog.md',
   'diagrams-and-flows.md',
   'icons.md',
@@ -163,12 +164,17 @@ test('MCP resources and context expose slide-authoring guides, icons, and layout
     const brandDoc = await client.readResource({ uri: 'slideforge://skills/brand-and-masters' });
     assert.match(brandDoc.contents[0].text, /Brand Kit & Slide Master/);
 
+    const editingDoc = await client.readResource({ uri: 'slideforge://skills/slide-editing' });
+    assert.match(editingDoc.contents[0].text, /Surgical Slide Editing/);
+
     const manifest = JSON.parse(readFileSync('spec/capability-manifest.json', 'utf8'));
     assert.equal(manifest.templateCount, templateRegistry.length);
     assert.equal(manifest.iconCount, ctx.structuredContent.iconCount);
     assert.deepEqual(manifest.layoutModes, ctx.structuredContent.layoutModes);
     assert.ok(manifest.skillGuides.includes('brand-and-masters'));
+    assert.ok(manifest.skillGuides.includes('slide-editing'));
     assert.ok(ctx.structuredContent.availableSkills.includes('brand-and-masters'));
+    assert.ok(ctx.structuredContent.availableSkills.includes('slide-editing'));
   } finally {
     await client.close();
   }

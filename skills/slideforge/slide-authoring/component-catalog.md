@@ -1,6 +1,17 @@
 # Semantic Component Catalog
 
-Always inspect `get_template` / `slideforge://templates/{id}` before using an unfamiliar template. Pass changes through `batch_commands` or dedicated write tools (`update_slide`, `update_dataset`, `update_diagram`, `update_notes`).
+Always inspect `get_template` / `slideforge://templates/{id}` and `get_template_examples` before using an unfamiliar template because templates differ in supported layouts, trays, and dark surfaces. Author only semantic inputs (`title`, `body`, `items`, `rows`, `chartStyle`, `visualData`, `notes`, `motion`)—never write computed scene geometry or layout caches. Pass changes through `batch_commands` or dedicated write tools (`update_slide`, `update_dataset`, `update_diagram`, `update_notes`).
+
+## 0. Complete Template Family Inventory (90 Templates)
+
+- **Chrome & Lifecycle**: Slide Master (`theme.brand`, `theme.master`), `slidePlaceholder` (draft tracking—clear before finalizing), `title`, `cover`, `section`, `headline2`.
+- **Text & Collections**: `agenda`, `text`, `textlist`, `list`, `textBoxGrid`, `cards`, `textgrid_vertical_icons`, `icon-grid`, `standard`.
+- **Media, People & Brand**: `image`, `photo-full-bleed`/`photo-split-*`, `textgrid_photos`, `collage`, `textgrid_carousel`, `product_laptop`, `video`, `team`, `long_bio`, `user_testimonial`, `logogrid`, `contactus`.
+- **KPIs & Dashboards**: `big-numbers`, `action-number`, `dashboard`, `thermometer`, `countdown`, `timer`, `roi_calculator`, `web-view`.
+- **Quantitative Charts**: `chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `compare_vertical_bars`, `compare_horizontal_bars` (auto-Dumbbell on 2 series), `compare_circles`, `compare_radial_bars`, `compare_vertical_pictograph`, `arrow_bars`, `radial_bar_chart`, `slicechart`, `visual_percentage`, `xygraph`, `world_map`, `wordCloud`.
+- **Process & Diagrams**: `step_chevrons`, `step_boxes`, `step_circular`, `sequence`, `flow_chart`, `architecture`, `hub_and_spoke`, `connection_diagram`, `orgchart`, `cycle_diagram`, `stackDiagram`, `pyramid`, `funnel`, `horizontal-funnel`, `target`, `vennDiagram`, `swot_diagram`, `gears`, `puzzle`.
+- **Timelines & Project Planning**: `timeline`, `journey`, `gantt_chart`, `kanban`, `horizontal-task-list`, `calendar-month`, `calendar-week`.
+- **Academic & Custom Escape Hatch**: `math`, `code`, `research-method`, `citation-list`, `heatmap`, `radar`, `boxplot`, `histogram`, `bilingual`, `academic-poster`; and `authoring` (classic freeform canvas—use ONLY when semantic templates cannot express a bespoke visual composition).
 
 ## 1. Core Slide Fields & Group Items (`smartItemsSchema`)
 

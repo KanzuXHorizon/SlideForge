@@ -20,7 +20,7 @@ export function registerReadTools(
       skillEntrypoint: 'slideforge://skills/slide-authoring',
       availableSkills: [
         'slide-authoring', 'presentation-planning', 'design-principles', 'layout-selection',
-        'typography', 'themes-and-colors', 'brand-and-masters', 'component-catalog', 'diagrams-and-flows',
+        'typography', 'themes-and-colors', 'brand-and-masters', 'slide-editing', 'component-catalog', 'diagrams-and-flows',
         'icons', 'charts', 'images-and-assets', 'speaker-notes',
         'visual-quality', 'export-fidelity', 'anti-patterns', 'examples',
       ],

@@ -15,7 +15,7 @@ const legacySkills: Record<string, string> = {
 
 const skillGuides = new Set([
   'presentation-planning', 'design-principles', 'layout-selection', 'typography',
-  'themes-and-colors', 'brand-and-masters', 'component-catalog', 'diagrams-and-flows', 'icons', 'charts',
+  'themes-and-colors', 'brand-and-masters', 'slide-editing', 'component-catalog', 'diagrams-and-flows', 'icons', 'charts',
   'images-and-assets', 'speaker-notes', 'visual-quality', 'export-fidelity', 'anti-patterns',
 ]);
 

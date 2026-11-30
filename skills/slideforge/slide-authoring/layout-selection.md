@@ -31,13 +31,16 @@ Select templates and `layout` modes from content meaning—never pick randomly, 
 | Research protocol summary | `research-method`, `citation-list`, `math`, `code` | `default`, `split-left`, `split-right` | Generic cards |
 | Local photo/screenshot showcase | `image`, `textgrid_photos`, `collage`, `product_laptop` | `default`, `split-left`, `split-right` | Decorative shapes pretending to be screenshots |
 
-## 2. Split Layouts (`split-left` / `split-right`)
+## 2. Split Layouts (`split-left` / `split-right`) & Canvas Proportions
 
-For charts, tables, diagrams, KPIs, and media (`SPLIT_FRIENDLY_ARCHETYPES`), `layout: "split-left"` places title + narrative explanation in a crisp left column (`x: 80, width: 580`) and the visual in a tall right canvas (`x: 700, width: 1140, height: 872`). `split-right` mirrors it. Use split layouts whenever a chart or diagram needs an explicit interpretive takeaway beside it!
+- **Narrative Side Tray (`~30%` width)**: For charts, tables, diagrams, KPIs, and media (`SPLIT_FRIENDLY_ARCHETYPES`), `layout: "split-left"` places title + narrative explanation in a crisp left column (`x: 80, width: 580` on 1920px—~30% tray, analogous to 300–470px on 1280px) and the visual in a tall right canvas (`x: 700, width: 1140, height: 872`). `split-right` mirrors it. Use left-column headings beside tall or circular diagrams (`cycle_diagram`, `step_circular`, `target`, `pyramid`), keeping narrow headlines concise so they don't wrap into 4 lines.
+- **Full-Width Escape**: Remove side trays (`layout: "default"`) for wide multi-column `table-v2` matrices or dense multi-series charts that need horizontal breathing room.
+- **Combined Chart + KPI & Portrait Patterns**: Pair a primary chart beside 2–3 summary KPI tiles cleanly via `dashboard` (~8-column chart + ~4-column KPI balance), and favor `user_testimonial`, `long_bio`, or `image` (`photo-split-*`) with large framing over tiny headshots when portraits matter.
 
 ## 3. Deck-Level Rhythm Rules
 
-- Never use the same template on **3 consecutive slides** (`auditDeckPreflight` flags `CONSECUTIVE_TEMPLATE_REPEAT`), and never repeat the same `(titleZone, surfaceMode, archetype)` composition fingerprint across **3 consecutive body slides** (`MONOTONOUS_COMPOSITION_FINGERPRINT`).
+- Never use the same template on **3 consecutive slides** (`auditDeckPreflight` flags `CONSECUTIVE_TEMPLATE_REPEAT`), keep any single body template under roughly **1/3 of a multi-slide deck**, and never repeat the same `(titleZone, surfaceMode, archetype)` composition fingerprint across **3 consecutive body slides** (`MONOTONOUS_COMPOSITION_FINGERPRINT`).
 - Avoid Card-Grid Monoculture: do not use multi-card boxes on >=75% of body slides (`CARD_MONOCULTURE`); mix `open-metaphor`, `priority-focus`, `bento`, `photo-split-*`, `chart_*`, `compare-clean`, and `manifesto`.
+- When you intentionally reuse a template across non-adjacent slides, change its composition (`split-left` vs `default`, flipped photo side, or varied `items` count) and never reuse the same non-logo photograph across slides.
 - Alternate visual density: high-focus statement/question → rich diagram or chart → clean comparison → closing takeaway.
 - Start multi-slide decks with `title`/`cover` and close deliberately with `headline2`, `citation-list`, or a clear action summary.

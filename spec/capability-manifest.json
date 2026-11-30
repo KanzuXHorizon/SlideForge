@@ -165,7 +165,10 @@
     "CONSECUTIVE_TEMPLATE_REPEAT",
     "MONOTONOUS_COMPOSITION_FINGERPRINT",
     "CARD_MONOCULTURE",
-    "REPETITIVE_SUBTITLE_STACK"
+    "REPETITIVE_SUBTITLE_STACK",
+    "UNRESOLVED_PLACEHOLDER_SLIDE",
+    "DOMINANT_TEMPLATE_OVERUSE",
+    "DUPLICATE_NON_LOGO_IMAGE"
   ],
   "slideAntiSlopChecks": [
     "WEAK_HEADLINE_HIERARCHY",
@@ -188,6 +191,7 @@
     "layout-selection",
     "presentation-planning",
     "slide-authoring",
+    "slide-editing",
     "speaker-notes",
     "themes-and-colors",
     "typography",

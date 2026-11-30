@@ -29,13 +29,14 @@ Produce source-grounded, visually compelling 16:9 presentations—not generic ca
 | `typography.md` | Setting Lora/Inter/JetBrains Mono roles, floors, and Vietnamese diacritics |
 | `themes-and-colors.md` | Choosing among the 6 theme families and enforcing WCAG AA contrast |
 | `brand-and-masters.md` | Configuring `theme.brand`, `theme.master` headers/progress/3-zone footers, and `masterOverride` |
+| `slide-editing.md` | Safely editing existing decks, preserving `locked` elements, splitting/combining slides, and clearing `slidePlaceholder` drafts |
 | `component-catalog.md` | Constructing exact `batch_commands` payloads for semantic templates and `visualData` |
 | `diagrams-and-flows.md` | Building `flow_chart`, `architecture`, `stackDiagram`, `timeline`, `vennDiagram`, `hub_and_spoke` |
 | `icons.md` | Selecting consistent offline Lucide icons via `search_icons` |
 | `charts.md` | Choosing and configuring column, bar, line, area, waterfall, scatter, and KPI visuals |
 | `images-and-assets.md` | Importing local images via `import_asset` and framing media slides |
 | `speaker-notes.md` | Writing spoken scripts, delivery cues, and preserving presenter privacy |
-| `visual-quality.md` | Running the 5 validation layers, heuristic deck rubric and visual review standards, and inspect-repair loop |
+| `visual-quality.md` | Running the 5 validation layers, 7-point render checklist, heuristic deck rubric, and bounded 3-pass inspect-repair loop |
 | `export-fidelity.md` | Understanding PPTX/PDF/SVG/PNG/HTML limits and fidelity diagnostics |
 | `anti-patterns.md` | Detecting and eliminating AI slop, biased comparisons, and decorative clutter |
 | `examples/README.md` | Inspecting executable golden JSON recipes and negative→repaired fixes |
@@ -46,3 +47,10 @@ Produce source-grounded, visually compelling 16:9 presentations—not generic ca
 - Never paste speech paragraphs onto slides, and never put private delivery cues in audience-facing fields.
 - Never claim a deck was visually reviewed unless rendered SVG/PNG output was actually inspected.
 - In MCP workflows, access sub-guides via `slideforge://skills/<name>` (e.g. `slideforge://skills/component-catalog`).
+
+## Quick Task Routing
+
+- **New deck**: `presentation-planning.md` → `themes-and-colors.md` → `layout-selection.md` → `component-catalog.md` → `visual-quality.md`
+- **Edit or repair existing slide**: `slide-editing.md` → `visual-quality.md` → `anti-patterns.md`
+- **Diagrams or charts**: `diagrams-and-flows.md` / `charts.md` + `icons.md` + `images-and-assets.md`
+- **Branding, notes, or export**: `brand-and-masters.md` + `speaker-notes.md` + `export-fidelity.md`

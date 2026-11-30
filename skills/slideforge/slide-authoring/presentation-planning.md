@@ -8,8 +8,9 @@ Capture these parameters before outlining slides:
 - **Purpose & Context**: Live spoken talk (needs sparse projection anchors + rich speaker notes) vs standalone analytical report (needs self-contained labels, units, and takeaways).
 - **Audience & Expertise**: Executive, peer researchers, students, engineers, or general public. Match terminology and conceptual density.
 - **Language & Script**: `en-US` or `vi-VN` (or explicit `bilingual`). Plan slightly shorter headlines in Vietnamese to accommodate diacritics and longer multi-syllable phrases.
-- **Duration & Pacing**: ~1–2 minutes per slide for live talks; never cram 5 minutes of speech onto 1 slide.
+- **Duration & Pacing**: ~1–2 minutes per slide for live talks (default **6–12 slides** when structure allows, one focused core idea per slide, zero filler slides); never cram 5 minutes of speech onto 1 slide.
 - **Constraints & Rubrics**: Required footer/author line, grading rubric items, or verbatim speaker notes.
+- **Existing-Deck Adaptation**: When tailoring an archival presentation for a new audience, back up (`create_backup`) or copy it (`import_deck`) rather than overwriting the source in place; preserve existing Brand Kit, fonts, and validated facts.
 
 ## 2. Narrative Arcs by Presentation Type
 
@@ -48,3 +49,9 @@ on_slide_text: Title + subtitle framing + 5 task labels with short state cues
 speaker_notes: Verbatim spoken script + delivery cue (kept out of slide body)
 density_target: Low-to-moderate (scannable in <4 seconds)
 ```
+
+## 5. Deck Skeleton, Template Share & Asset Discipline
+
+- **Placeholder Skeleton First**: For multi-slide decks, initialize the deck (`create_deck`), create stable-UUID placeholders via `create_slide` with `template: { id: "slidePlaceholder" }`, track every planned beat by its `slideId`, and replace each placeholder in-place via `switch_template` rather than duplicating slides blindly. Clear or replace every `slidePlaceholder` before delivery.
+- **Template Proportion Cap (~1/3 Rule)**: In addition to avoiding 3 consecutive repeats (`maxConsecutiveSameTemplate < 3`), keep any single body template below roughly **1/3 of the deck** unless content structure genuinely requires uniformity, and vary `layout` (`split-left`, `bento`, `open-metaphor`, `priority-focus`) whenever repeating a template family.
+- **Unique Non-Logo Imagery**: Each non-logo photograph (`assetSha256`) should appear at most once per deck so repeated imagery never creates template fatigue.

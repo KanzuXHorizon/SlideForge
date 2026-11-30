@@ -526,6 +526,69 @@ export function auditDeckPreflight(
     });
   }
 
+  const placeholderSlideIds = visible.filter((s) => (s.template?.id ?? 'standard') === 'slidePlaceholder').map((s) => s.id);
+  if (placeholderSlideIds.length > 0) {
+    deckFindings.push({
+      category: 'communication',
+      severity: 'warning',
+      code: 'UNRESOLVED_PLACEHOLDER_SLIDE',
+      message: `${placeholderSlideIds.length} slide(s) still use draft template slidePlaceholder.`,
+      suggestion: 'Replace every slidePlaceholder with its final semantic template via switch_template or move unused drafts to trash.',
+      slideIds: placeholderSlideIds,
+    });
+  }
+
+  if (visible.length >= 6) {
+    const bodySlides = visible.slice(hasCoverSlide ? 1 : 0);
+    const variantSlides = new Map<string, string[]>();
+    for (const s of bodySlides) {
+      const key = `${s.template?.id ?? 'standard'}:${s.layout ?? 'default'}`;
+      variantSlides.set(key, [...(variantSlides.get(key) ?? []), s.id]);
+    }
+    const threshold = visible.length / 3;
+    const dominantEntry = [...variantSlides.entries()]
+      .filter(([, ids]) => ids.length > threshold && ids.length >= 3)
+      .sort((a, b) => b[1].length - a[1].length)[0];
+    if (dominantEntry) {
+      const [variantKey, slideIds] = dominantEntry;
+      deckFindings.push({
+        category: 'design',
+        severity: 'warning',
+        code: 'DOMINANT_TEMPLATE_OVERUSE',
+        message: `${slideIds.length} of ${visible.length} slides use identical ${variantKey}, exceeding the ~1/3 rhythm share cap.`,
+        suggestion: 'Vary layout modes (split-left, bento, open-metaphor, priority-focus) or switch template families.',
+        slideIds,
+      });
+    }
+  }
+
+  const logoHashes = new Set(
+    [deck.theme?.brand?.primaryLogoSha256, deck.theme?.brand?.darkLogoSha256].filter((h): h is string => Boolean(h)),
+  );
+  const imageSlides = new Map<string, string[]>();
+  for (const s of visible) {
+    const hashes = new Set<string>();
+    if (s.visualData?.mediaMeta?.assetSha256) hashes.add(s.visualData.mediaMeta.assetSha256);
+    for (const h of s.reference?.images ?? []) {
+      if (h) hashes.add(h);
+    }
+    for (const h of hashes) {
+      if (logoHashes.has(h)) continue;
+      imageSlides.set(h, [...(imageSlides.get(h) ?? []), s.id]);
+    }
+  }
+  const duplicateImageSlides = [...new Set([...imageSlides.values()].filter((ids) => ids.length >= 2).flat())];
+  if (duplicateImageSlides.length > 0) {
+    deckFindings.push({
+      category: 'design',
+      severity: 'warning',
+      code: 'DUPLICATE_NON_LOGO_IMAGE',
+      message: 'The same non-logo photograph/asset appears on multiple slides in this deck.',
+      suggestion: 'Keep shared logos in theme.brand and assign distinct verified assetSha256 media per slide.',
+      slideIds: duplicateImageSlides,
+    });
+  }
+
   const distinctTemplates = new Set(visible.map((s) => s.template?.id ?? 'standard')).size;
   const distinctArchetypes = new Set(compositionFingerprints.map((fp) => `${fp.surfaceMode}:${fp.archetype}`)).size;
   const templateDiversity = visible.length ? Number((distinctTemplates / visible.length).toFixed(2)) : 0;
@@ -562,7 +625,7 @@ export function auditDeckPreflight(
   const clamp10 = (v: number) => Math.max(0, Math.min(10, Math.round(v)));
 
   const contentFidelity = visible.length
-    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
+    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('UNRESOLVED_PLACEHOLDER_SLIDE') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
     : 0;
   const typography = visible.length
     ? clamp10(10 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('LONG_HEADLINE') - countCode('EXCESSIVE_LETTER_SPACING') * 1.5 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
@@ -582,7 +645,7 @@ export function auditDeckPreflight(
     : 0;
   const archetypeRatio = visible.length ? Math.min(1, distinctArchetypes / Math.min(visible.length, 6)) : 0;
   const diversity = visible.length
-    ? clamp10(3 + archetypeRatio * 7 - countCode('MONOTONOUS_COMPOSITION_FINGERPRINT') * 2.5 - countCode('CONSECUTIVE_TEMPLATE_REPEAT') * 2)
+    ? clamp10(3 + archetypeRatio * 7 - countCode('MONOTONOUS_COMPOSITION_FINGERPRINT') * 2.5 - countCode('CONSECUTIVE_TEMPLATE_REPEAT') * 2 - countCode('DOMINANT_TEMPLATE_OVERUSE') * 1.5 - countCode('DUPLICATE_NON_LOGO_IMAGE') * 1.5)
     : 0;
   const hasMasterOrBrand = Boolean(deck.theme?.brand?.organization || deck.theme?.brand?.primaryLogoSha256 || deck.theme?.master?.footer);
   const brandConsistency = visible.length

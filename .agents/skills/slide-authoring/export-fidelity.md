@@ -20,4 +20,4 @@ SlideForge exports from the single canonical `Scene` across 6 formats (`export_d
 - **`PPTX_NATIVE_CHART_STYLE_MAY_DIFFER`**: `rows`-based charts emit editable native OOXML `<c:barChart>` + embedded `.xlsx` workbooks; visual styling follows PowerPoint defaults.
 - **`PPTX_WATERFALL_EDITABLE_SHAPES`**: `chart_waterfall` with `visualData.waterfall` exports as editable PowerPoint shapes + labels (preserving exact subtotal/total math).
 - **`PPTX_TRACKS_STATIC` / `PPTX_ADVANCED_TRANSITION_OMITTED`**: Continuous keyframe tracks are flattened; `zoom`/`morph` transitions are omitted in PPTX.
-- **`PPTX_VIEWER_UNVERIFIED`**: Successful `.pptx` generation is NOT proof of identical desktop PowerPoint rendering until inspected in an actual viewer. Never suppress this diagnostic.
+- **`PPTX_VIEWER_UNVERIFIED`**: Successful `.pptx` generation is NOT proof of identical desktop PowerPoint rendering or animation/timing playback compatibility until OOXML timing and visual slides are inspected in an actual viewer. A static SVG/PNG render does not validate PowerPoint motion playback. Never suppress this diagnostic.

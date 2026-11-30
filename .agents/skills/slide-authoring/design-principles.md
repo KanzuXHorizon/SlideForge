@@ -17,7 +17,7 @@ If everything is bold and high-contrast, nothing has hierarchy.
 - **Proximity**: Group related labels, icons, and descriptions inside one card or node (`24px` internal padding, `24px` column gaps). Separate unrelated groups by clear open space.
 - **Similarity**: Use identical border weight, badge size, and typography for peer options (e.g., A vs B in `compare-neutral`). Break similarity intentionally only to signal state (`active` vs `planned`, `before` vs `after`).
 - **Direction & Continuity**: Left-to-right flow for sequential steps and `before-after` transformations; explicit arrowheads for causality (`flow_chart`, `architecture`).
-- **Figure–Ground**: Keep background calm (`paper` or deep `navy`), reserve high-saturation accent fills for the active focal node, primary metric, or key transformation cue.
+- **Figure–Ground**: Keep background calm (`paper` or deep `navy`), reserve high-saturation accent fills (1–2 accent hues per slide, never random per-cell colors) for the active focal node, primary metric, or key transformation cue. Reserve full dark or vibrant accent backgrounds sparingly for deliberate narrative peaks (`title`, `section`, `headline2`, `photo-full-bleed`).
 
 ## 3. Intentional Whitespace vs Accidental Void
 
@@ -28,4 +28,6 @@ If everything is bold and high-contrast, nothing has hierarchy.
 ## 4. Optical Alignment & Consistency
 
 - Keep header chrome (`x = 80`), body text, content grid (`80..1840`), and footer (`x = 96`) locked to the left structural rail unless using centered statement/hero compositions.
+- **Shorten before squeezing**: Tighten copy to fewer, sharper words rather than shrinking type below readability floors or compressing gutters.
+- **Typographic & Visual Consistency**: Keep headline casing, numeral precision, date formats, and Lucide icon style consistent across the whole deck, using crisp takeaway titles instead of generic topic labels where possible.
 - Limit a single slide to **1 primary message** and **at most 3–5 visual chunks** (or <=6–8 concise nodes/rows). Split overloaded slides rather than shrinking text.

@@ -335,3 +335,79 @@ test('anti-slop critique flags excessive letter spacing, dead-space containers, 
   assert.ok(codes.includes('UNDERUSED_PANEL'));
   assert.ok(codes.includes('BIASED_COMPARISON_ACCENT'));
 });
+
+test('deck preflight catches unresolved slidePlaceholder, >1/3 template overuse, and duplicate non-logo images', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const logoBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 24"><rect width="64" height="24" fill="#0F766E"/></svg>', 'utf8');
+    const photoBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect width="120" height="80" fill="#1D4ED8"/><circle cx="60" cy="40" r="22" fill="#F8FAFC"/></svg>', 'utf8');
+    const logoAsset = studio.importLocalAsset(logoBytes);
+    const photoAsset = studio.importLocalAsset(photoBytes);
+
+    const created = studio.execute({ operation: 'createDeck', title: 'Rhythm Audit Deck', locale: 'en-US', requestId: 'rhythm-c1' });
+    const s1 = created.slides[0].id;
+    const s2 = '00000000-0000-4000-8000-000000000502';
+    const s3 = '00000000-0000-4000-8000-000000000503';
+    const s4 = '00000000-0000-4000-8000-000000000504';
+    const s5 = '00000000-0000-4000-8000-000000000505';
+    const s6 = '00000000-0000-4000-8000-000000000506';
+
+    let deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: created.id,
+      expectedRevision: created.revision,
+      requestId: 'rhythm-build-bad',
+      commands: [
+        { operation: 'applyTheme', theme: { id: 'minimal-swiss', name: 'Minimal Swiss', brand: { organization: 'Studio Lab', primaryLogoSha256: logoAsset.sha256, logoPlacement: 'top-right' } } },
+        { operation: 'switchTemplate', slideId: s1, template: { id: 'title' } },
+        { operation: 'updateSlide', slideId: s1, title: 'Quarterly Planning Review', body: 'Team roadmap' },
+        { operation: 'addSlide', slideId: s2, template: { id: 'textBoxGrid' } },
+        { operation: 'updateSlide', slideId: s2, title: 'Context One', body: 'Summary A' },
+        { operation: 'addSlide', slideId: s3, template: { id: 'slidePlaceholder' } },
+        { operation: 'updateSlide', slideId: s3, title: 'Pending Metrics', body: 'TBD' },
+        { operation: 'addSlide', slideId: s4, template: { id: 'textBoxGrid' } },
+        { operation: 'updateSlide', slideId: s4, title: 'Context Two', body: 'Summary B' },
+        { operation: 'updateVisualData', slideId: s4, visualData: { mediaMeta: { assetSha256: photoAsset.sha256, fit: 'cover' } } },
+        { operation: 'addSlide', slideId: s5, template: { id: 'image' } },
+        { operation: 'updateSlide', slideId: s5, title: 'Repeated Photo Evidence', body: 'Same photo reused' },
+        { operation: 'updateVisualData', slideId: s5, visualData: { mediaMeta: { assetSha256: photoAsset.sha256, fit: 'cover' } } },
+        { operation: 'addSlide', slideId: s6, template: { id: 'textBoxGrid' } },
+        { operation: 'updateSlide', slideId: s6, title: 'Context Three', body: 'Summary C' },
+      ],
+    });
+
+    let report = studio.preflightDeck(deck.id, deck.revision, 'en-US');
+    let codes = report.deckFindings.map((f) => f.code);
+    assert.ok(codes.includes('UNRESOLVED_PLACEHOLDER_SLIDE'), JSON.stringify(codes));
+    assert.ok(codes.includes('DOMINANT_TEMPLATE_OVERUSE'), JSON.stringify(codes));
+    assert.ok(codes.includes('DUPLICATE_NON_LOGO_IMAGE'), JSON.stringify(codes));
+
+    // Switching placeholder away, varying stackDiagram layout modes, and using unique photos clears all three warnings
+    // even when brand.primaryLogoSha256 appears across multiple slides.
+    deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: deck.id,
+      expectedRevision: deck.revision,
+      requestId: 'rhythm-build-fixed',
+      commands: [
+        { operation: 'switchTemplate', slideId: s2, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId: s2, layout: 'compare-neutral' },
+        { operation: 'switchTemplate', slideId: s3, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId: s3, layout: 'priority-focus' },
+        { operation: 'updateVisualData', slideId: s4, visualData: {} },
+        { operation: 'switchTemplate', slideId: s4, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId: s4, layout: 'before-after' },
+        { operation: 'switchTemplate', slideId: s6, template: { id: 'headline2' } },
+        { operation: 'setSlideLayout', slideId: s6, layout: 'manifesto' },
+      ],
+    });
+
+    report = studio.preflightDeck(deck.id, deck.revision, 'en-US');
+    codes = report.deckFindings.map((f) => f.code);
+    assert.ok(!codes.includes('UNRESOLVED_PLACEHOLDER_SLIDE'), JSON.stringify(codes));
+    assert.ok(!codes.includes('DOMINANT_TEMPLATE_OVERUSE'), JSON.stringify(codes));
+    assert.ok(!codes.includes('DUPLICATE_NON_LOGO_IMAGE'), JSON.stringify(codes));
+  } finally {
+    studio.close();
+  }
+});

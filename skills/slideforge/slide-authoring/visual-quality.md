@@ -10,18 +10,22 @@ Technical validity (`ok: true`) does **not** prove visual design quality. Every 
 4. **Visual Design & 100-Point Deck Rubric**: Evaluated via `validate_deck` (`preflight.rubric`, 10 dimensions × 10 = 100 points + `compositionFingerprints` + `hardFailures`) and human/vision inspection of `render_slide` SVGs or `export_deck` PNGs (`humanVisualReviewRequired: true`). Also checks anti-slop cues including `UNDERUSED_PANEL` (empty or >62% dead-space panels), `EXCESSIVE_LETTER_SPACING` (>0.25em), and `BIASED_COMPARISON_ACCENT`. Confirm brand rendering, source claims and export behavior with their own evidence.
 5. **Export Fidelity & PowerPoint Verification**: Checked against `export_deck` `fidelity.diagnostics` (`export-fidelity.md`) and real PowerPoint opening when `.pptx` is targeted.
 
-## 2. Visual Inspection Protocol
+## 2. 7-Point Render Checklist & Visual Inspection Protocol
 
-For every slide (both contact-sheet overview and 1920×1080 individual slide scale):
-- **Hierarchy & First-Glance Clarity**: Can a viewer grasp the main point in 3 seconds? Is headline >= 1.25× body?
-- **Composition & Whitespace**: Is whitespace intentional rather than an empty void (`UNDERUSED_PANEL` or stranded small title)? Are elements aligned to the grid?
-- **Visual Encoding**: Do icons match exact semantics and harmonious halo tints? Are `before-after` shifts directional and `compare-neutral` options balanced? Do `cycle_diagram`/`step_circular` arcs have clockwise arrowheads, `gears` mesh cleanly, `puzzle` pieces interlock, and `pyramid`/`target` leader lines connect clearly to labels? At projection size, verify that each authored item and each supporting detail appears. Inspect changes in item count and a long localized label before accepting an adaptive layout.
-- **Data & Labels**: Are axes, units, sources, and values legible (>=20px)? Any clipped Vietnamese diacritics?
-- **Deck Rhythm**: Does `preflight.storyAudit` show varied templates (`maxConsecutiveSameTemplate < 3`) and cohesive theme usage?
+Inspect every rendered slide at both contact-sheet overview and full 1920×1080 projection scale against this 7-point checklist:
+1. **Requested content complete & error-free**: All user claims, verified numbers, and brand/logo marks are present with zero runtime/validation errors and zero leftover `slidePlaceholder` drafts.
+2. **Zero clipping, overflow, truncation, or tiny type**: No text clipped at bounds (`TRUNCATED_VISUAL_TEXT`), no overlap (`TEXT_COLLISION`), and all text meets readability floors (`body >=28px`, labels `>=20px`, contrast >=4.5:1 / >=3.0:1 large) with clean Vietnamese diacritics.
+3. **Uncluttered spacing & legibility**: Axes, category labels, callout leaders, and multi-column headers have breathing room; tighten phrasing before squeezing font size.
+4. **Balanced composition (no empty voids)**: Whitespace feels deliberate rather than hollow (`UNDERUSED_PANEL` or stranded small headings).
+5. **Visual structure matches meaning**: Chosen layout fits relationship (process, comparison, hierarchy, trend) with consistent Lucide icons, harmonious `softTint` halos, directional clockwise arrowheads (`cycle_diagram`/`step_circular`), meshing `gears`, interlocking `puzzle`, and clean `pyramid`/`target` leader lines.
+6. **Cohesive hierarchy, grid & accent discipline**: Can a viewer grasp the takeaway headline (>=1.25× body) in 3 seconds? Are axes/units/sources visible, titles and numerals consistent, and only 1–2 accents used per slide?
+7. **Deck rhythm & unique imagery**: Neighboring slides vary in template/composition (`maxConsecutiveSameTemplate < 3`, balanced `~1/3` share cap), `preflight.storyAudit` confirms cohesive flow, and no non-logo photograph is duplicated across slides.
 
-## 3. Root-Cause Repair Loop
+*Note on motion*: Static 1920×1080 SVGs verify layout at a single instant—when using `motion` builds or transitions, sample `render_slide({ timeMs })` across start/mid/end states (plus reduced-motion fallback) and treat PPTX playback as unverified until tested in PowerPoint (`export-fidelity.md`).
+
+## 3. Bounded Root-Cause Repair Loop (Max 3 Iterations)
 
 When inspection finds a flaw:
 1. Diagnose **why**: wrong template, missing `visualData.subtitle`, overcrowded copy, wrong `layout` mode, poor icon choice, or engine layout defect.
-2. Repair via `switch_template`, `update_slide`, `update_diagram`, `update_dataset`, or `repair_slide` (bounded retries, preserving user locks & facts). Use `preview_commands` (`renderSlideId`) or Studio's Live Layout Alternatives Preview to compare rendered variants side-by-side before committing a revision.
-3. Re-run `validate_deck` and re-render (`render_slide` / PNG) to confirm the fix caused zero regressions.
+2. Repair via `switch_template`, `update_slide`, `update_diagram`, `update_dataset`, or `repair_slide` (bounded to **at most 3 repair passes per slide**, preserving user locks & facts). Use `preview_commands` (`renderSlideId`) or Studio's Live Layout Alternatives Preview to compare rendered variants side-by-side before committing a revision.
+3. Re-run `validate_deck` and re-render (`render_slide` / PNG) after each material fix. If any slide still fails after 3 bounded attempts, report the exact failing diagnostic code and blocker honestly instead of silently accepting it.
