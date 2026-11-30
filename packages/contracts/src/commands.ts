@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
 import { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
+import { chartCategoryPattern, chartRowLimits, displayTextPattern } from './chart-rows.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -8,8 +9,7 @@ const requestId = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
 export const localeTagSchema = z.enum(['en-US', 'vi-VN']);
 export type LocaleTag = z.infer<typeof localeTagSchema>;
 
-// eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
-export const displayText = z.string().regex(/^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u, 'Contains an unsupported control character.');
+export const displayText = z.string().regex(displayTextPattern, 'Contains an unsupported control character.');
 export const deckTitle = displayText.trim().min(1).max(100);
 export const slideTitle = displayText.max(100);
 export const slideBody = displayText.max(320);
@@ -30,9 +30,9 @@ export const chartStyleSchema = z.strictObject({
 });
 
 export const rowsSchema = z.array(z.strictObject({
-  label: displayText.trim().min(1).max(24).regex(/^[^\t\r\n]+$/u, 'Use a single-line category.'),
-  value: z.number().min(-1e9).max(1e9),
-})).max(6);
+  label: displayText.trim().min(1).max(chartRowLimits.labelLength).regex(chartCategoryPattern, 'Use a single-line category.'),
+  value: z.number().min(-chartRowLimits.absoluteValue).max(chartRowLimits.absoluteValue),
+})).max(chartRowLimits.count);
 
 export const localizedTextSchema = z.strictObject({
   title: slideTitle, body: slideBody, sourceHash: sha256,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { flowchartDiagram, validWaterfallOrder, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
+import { chartRowLimits, flowchartDiagram, validWaterfallOrder, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
 import { execute, getHistory, importLocalImage, listThemes, previewCommands, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
@@ -17,6 +17,7 @@ import { FlowchartFields } from './flowchart-fields';
 import { BilingualFields, emptyBilingual } from './bilingual-fields';
 import { LineChartFields, lineChartDraft } from './line-chart-fields';
 import { WaterfallFields, serializeWaterfall, waterfallDraft } from './waterfall-fields';
+import { ChartImportFields } from './chart-import-fields';
 
 type SlideContentEdit = {
   title: string;
@@ -92,15 +93,19 @@ function SlideInspector({ slide, busy, save, onDirty }: {
       <label>{t("Slide body")}<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
       {!graph && !pair && !waterfall && <fieldset className="chart-form">
         <legend>{t("Chart data")}</legend>
+        <ChartImportFields apply={(imported) => {
+          setRows(imported.map(({ label, value }, index) => ({ key: nextKey + index, label, value: String(value) })));
+          setNextKey((current) => current + imported.length);
+        }} />
         <table>
           <thead><tr><th scope="col">{t("Category")}</th><th scope="col">{t("Value")}</th><th scope="col"><span className="sr-only">{t("Actions")}</span></th></tr></thead>
           <tbody>{rows.map((row, index) => <tr key={row.key}>
-            <td><input required maxLength={24} aria-label={t('Category {row}', { row: index + 1 })} value={row.label} onChange={(event) => update(row.key, 'label', event.target.value)} /></td>
-            <td><input required type="number" min="-1000000000" max="1000000000" step="any" aria-label={t('Value {row}', { row: index + 1 })} value={row.value} onChange={(event) => update(row.key, 'value', event.target.value)} /></td>
+            <td><input required maxLength={chartRowLimits.labelLength} aria-label={t('Category {row}', { row: index + 1 })} value={row.label} onChange={(event) => update(row.key, 'label', event.target.value)} /></td>
+            <td><input required type="number" min={-chartRowLimits.absoluteValue} max={chartRowLimits.absoluteValue} step="any" aria-label={t('Value {row}', { row: index + 1 })} value={row.value} onChange={(event) => update(row.key, 'value', event.target.value)} /></td>
             <td><button type="button" className="remove" aria-label={t('Remove data row {row}', { row: index + 1 })} onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}>×</button></td>
           </tr>)}</tbody>
         </table>
-        <button type="button" className="secondary" disabled={rows.length >= 6} onClick={() => {
+        <button type="button" className="secondary" disabled={rows.length >= chartRowLimits.count} onClick={() => {
           setRows((current) => [...current, { key: nextKey, label: '', value: '' }]);
           setNextKey((current) => current + 1);
         }}>{t("Add data row")}</button>

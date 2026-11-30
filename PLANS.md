@@ -52,6 +52,8 @@ The [image editing review](harness/reviews/studio-image-editing.md) covers crop 
 
 The [cross-deck copy review](harness/reviews/studio-cross-deck-copy.md) covers the Studio destination picker and shared MCP command, both revision guards, portable image assets, PPTX and native backup. Extend the desktop review to a dense chart and template workflow next.
 
+The [chart import review](harness/reviews/studio-chart-import.md) covers UTF-8 CSV/TSV staging in the editable grid, Vietnamese decimal input, six-category layout alternatives, and preserving exact values including zero in the editable PowerPoint workbook.
+
 ## Dependency sequencing and non-circular audit
 G5 implements and tests core protocol and currently available real tools; remaining generation/export tools are registered only when implemented, complete registry coverage is MCP-03 at G7. G4 MOT-05 tests the native presenter; G7 EXP-03 verifies offline equivalence. `pnpm test:release-hygiene` and `pnpm test:release-audit` are independent test suites, not calls back into the verifier. `pnpm verify` executes suites in dependency order and emits their evidence; `pnpm release:verify` reruns clean-checkout suites (or verifies an immediately preceding complete run bound to same immutable commit and fixture hashes, plus explicit release audit), validates ledger/hashes and package. Neither verifier can require evidence that its own current command has already succeeded. Final external command exits are logged after return. Do not use `release:verify` recursively. Recheck integration from G1–G9 after all tools are implemented.
 

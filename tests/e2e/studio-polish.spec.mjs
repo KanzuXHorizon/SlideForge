@@ -2,6 +2,96 @@ import { mkdir } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
+import JSZip from 'jszip';
+
+test('imports chart data as a draft and preserves six exact values through layout and PPTX', async ({ page }, testInfo) => {
+  const app = await launchStudio('chart-import');
+  try {
+    const values = [
+      ['Hà Nội', 12.5], ['Huế', -4.25], ['Đà Nẵng', 0], ['Cần Thơ', 8],
+      ['Hải Phòng', 3.75], ['Quảng Nam', -1.5],
+    ];
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Báo cáo dữ liệu theo khu vực');
+    await page.getByLabel('Presentation language').selectOption('vi-VN');
+    await page.getByLabel('Presentation name').press('Enter');
+    await page.getByText('Template and content groups', { exact: false }).first().click();
+    await page.getByLabel('Slide template').selectOption('chart_column');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.getByLabel('Interface language').selectOption('vi-VN');
+    await page.getByLabel('Tiêu đề trang chiếu').fill('Biến động theo khu vực');
+    await page.getByLabel('Nội dung chính').fill('Hà Nội tăng mạnh nhất. Huế và Quảng Nam ghi nhận mức giảm.');
+    const deckId = new URL(page.url()).pathname.split('/').at(-1);
+    const readDeck = async () => (await page.request.get(`${app.origin}/api/decks/${deckId}`)).json();
+    const original = await readDeck();
+    const openImport = page.getByText('Nhập dữ liệu biểu đồ', { exact: true });
+    await openImport.click();
+    const input = page.getByLabel('Dữ liệu CSV hoặc TSV');
+    const stage = page.getByRole('button', { name: 'Thay các dòng dữ liệu' });
+    await input.fill('Khu vực\tGiá trị\nHà Nội\t=1+2');
+    await page.getByLabel('Dòng đầu là tiêu đề cột').check();
+    await expect(page.getByRole('alert')).toContainText('Dòng 2');
+    await expect(stage).toBeDisabled();
+    const csv = 'Khu vực,Giá trị\r\n"Hà Nội, nhóm ""A""",12.5';
+    await page.getByLabel('Tệp CSV hoặc TSV').setInputFiles({ name: 'khu-vuc.csv', mimeType: 'text/csv', buffer: Buffer.from('\uFEFF' + csv) });
+    await expect(input).toHaveValue(csv.replaceAll('\r\n', '\n'));
+    await expect(stage).toBeEnabled();
+    await stage.click();
+    await expect(page.getByLabel('Danh mục 1')).toHaveValue('Hà Nội, nhóm "A"');
+    await expect(openImport).toBeFocused();
+    await page.keyboard.press('Enter');
+    await input.fill('Khu vực\tGiá trị\n' + values.map(([label, value]) => `${label}\t${String(value).replace('.', ',')}`).join('\n'));
+    await expect(stage).toBeEnabled();
+    await stage.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('chart-import-vi-light.png') });
+    await stage.click();
+    await expect(page.getByRole('status', { name: 'Trạng thái lưu' })).toHaveText('Chưa lưu');
+    expect((await readDeck()).revision).toBe(original.revision);
+    await page.getByRole('button', { name: 'Lưu trang chiếu' }).click();
+    const expectedRows = values.map(([label, value]) => ({ label, value }));
+    await expect.poll(async () => (await readDeck()).slides[0].rows).toEqual(expectedRows);
+    await page.locator('summary').filter({ hasText: 'Biến thể bố cục' }).click();
+    const revisionBeforePreview = (await readDeck()).revision;
+    await page.getByRole('button', { name: 'Xem trước các bố cục thay thế' }).click();
+    const variants = page.getByRole('list', { name: 'Xem trước các bố cục thay thế' });
+    await expect(variants.getByRole('img')).toHaveCount(3);
+    expect((await readDeck()).revision).toBe(revisionBeforePreview);
+    await page.getByRole('button', { name: 'Chia cột trái', exact: true }).click();
+    await expect.poll(async () => (await readDeck()).slides[0].layout).toBe('split-left');
+    await page.reload();
+    expect((await readDeck()).slides[0].rows).toEqual(expectedRows);
+    const svg = page.getByAltText('Xem trước trang chiếu');
+    await svg.evaluate((image) => image.decode());
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(audit.violations.map(({ id }) => id)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('chart-import-vi-dark.png') });
+    const deck = await readDeck();
+    const response = await page.request.post(`${app.origin}/api/export`, {
+      headers: { Origin: app.origin }, data: { deckId, expectedRevision: deck.revision, format: 'pptx' },
+    });
+    expect(response.ok()).toBe(true);
+    const pptx = await JSZip.loadAsync(Buffer.from((await response.json()).base64, 'base64'));
+    const chart = await pptx.file('ppt/charts/chart1.xml').async('string');
+    expect(chart).toContain('<c:barDir val="col"/>');
+    for (const [label, value] of values) {
+      expect(chart).toContain(`<c:v>${label}</c:v>`);
+      expect(chart).toContain(`<c:v>${value}</c:v>`);
+    }
+    const embedded = Object.keys(pptx.files).find((name) => name.startsWith('ppt/embeddings/') && name.endsWith('.xlsx'));
+    expect(embedded).toBeTruthy();
+    const workbook = await JSZip.loadAsync(await pptx.file(embedded).async('uint8array'));
+    const sheet = await workbook.file('xl/worksheets/sheet1.xml').async('string');
+    for (const [index, [, value]] of values.entries()) {
+      expect(sheet).toMatch(new RegExp(`<c r="B${index + 2}"[^>]*><v>${String(value).replace('.', '\\.')}<\\/v>`));
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 test('Studio inserts a local image, previews a crop and replaces the image in its saved frame', async ({ page }, testInfo) => {
   const app = await launchStudio('studio-local-image');

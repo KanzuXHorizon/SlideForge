@@ -280,13 +280,38 @@ function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, 
   return { xml, native };
 }
 
+async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroRows: number[]) {
+  // PptxGenJS 4 writes blanks for zero-valued cells in its single-level chart worksheet.
+  const slideRels = await zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`)?.async('string');
+  const chart = slideRels?.match(/Target="(?:\/ppt|\.\.)\/charts\/(chart\d+\.xml)"/u)?.[1];
+  const chartRels = chart && await zip.file(`ppt/charts/_rels/${chart}.rels`)?.async('string');
+  const workbookName = chartRels && chartRels.match(/Target="\.\.\/embeddings\/([\w.-]+\.xlsx)"/u)?.[1];
+  const workbookPath = workbookName && `ppt/embeddings/${workbookName}`;
+  const embedded = workbookPath && await zip.file(workbookPath)?.async('uint8array');
+  if (!embedded || !workbookPath) throw new Error('PPTX chart workbook could not be resolved.');
+  const workbook = await JSZip.loadAsync(embedded);
+  const sheetPath = 'xl/worksheets/sheet1.xml';
+  let sheet = await workbook.file(sheetPath)?.async('string');
+  if (!sheet) throw new Error('PPTX chart worksheet could not be resolved.');
+  for (const row of zeroRows) {
+    const cell = `<c r="B${row}"><v>`;
+    if (sheet.includes(`${cell}0</v></c>`)) continue;
+    const blank = `${cell}</v></c>`;
+    if (!sheet.includes(blank)) throw new Error('PPTX zero-valued chart cell could not be verified.');
+    sheet = sheet.replace(blank, `${cell}0</v></c>`);
+  }
+  workbook.file(sheetPath, sheet);
+  zip.file(workbookPath, await workbook.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+}
+
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined) {
   const pptx = new PptxGen();
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
   const nativeObjects: Array<Map<string, NativeTarget>> = [];
-  for (const { slide, scene } of views) {
+  const workbookZeros = new Map<number, number[]>();
+  for (const [index, { slide, scene }] of views.entries()) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
     const nativeRows = slide.rows.length > 0 && !waterfallUsesShapes(slide);
@@ -321,9 +346,12 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     }
     const plot = targetBounds(scene).get('chart');
     if (plot && nativeRows) {
+      const zeroRows = slide.rows.flatMap(({ value }, row) => value === 0 ? [row + 2] : []);
+      if (zeroRows.length) workbookZeros.set(index + 1, zeroRows);
       page.addChart(pptx.ChartType.bar, [{ name: 'Values', labels: slide.rows.map(({ label }) => label), values: slide.rows.map(({ value }) => value) }], {
         objectName: nameObject('chart'),
-        x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height), barDir: 'bar',
+        x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height),
+        barDir: slide.template?.id === 'chart_column' ? 'col' : 'bar',
         showLegend: false, showValue: true, dataLabelFormatCode: 'General', chartColors: ['9A431B'],
         catAxisLabelPos: 'low', catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
       });
@@ -332,11 +360,14 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   }
   const bytes = await pptx.write({ outputType: 'nodebuffer' });
   if (!(bytes instanceof Uint8Array)) throw new Error('PPTX writer did not return binary output.');
-  if (!views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length)) return { bytes: Buffer.from(bytes), nativeTracks: 0 };
+  const hasMotion = views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length);
+  if (!hasMotion && !workbookZeros.size) return { bytes: Buffer.from(bytes), nativeTracks: 0 };
   const zip = await JSZip.loadAsync(bytes);
+  for (const [slideNumber, rows] of workbookZeros) await preserveWorkbookZeros(zip, slideNumber, rows);
   let nativeTracks = 0;
   for (const [index, { slide }] of views.entries()) {
     const transition = transitionXml(slide.transition);
+    if (!transition && !slide.motion?.tracks.length) continue;
     const name = `ppt/slides/slide${index + 1}.xml`;
     const xml = await zip.file(name)?.async('string');
     if (!xml?.includes('</p:sld>')) throw new Error('PPTX slide XML could not be patched.');

@@ -202,3 +202,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Added the Studio destination picker for selections of up to 50 slides, with keyboard focus restoration, explicit destination styling, and stale revision recovery. Browser evidence confirmed undo, alt text and embedded image media in PPTX. SDK coverage confirmed preview identity, stale source rejection, idempotency and a native backup restored into a new database.
 - The targeted browser test passed 1/1, the SDK suite passed 5/5, and build, lint and typecheck exited 0. See [screenshots, rating and source research](reviews/studio-cross-deck-copy.md).
+- Clean `pnpm release:verify` exited 0 at `3a9b7417a4e46b1925974ea65548880c08c8f3b2` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 30 November 2026 · Chart data import and exact editable export
+
+- Added local CSV/TSV file and paste staging, with bilingual row validation and the existing dataset save path. A six-row chart remained intact through layout previews, split-left application and reload.
+- Fixed zero-valued cells in the editable PPTX workbook and aligned native column orientation with the selected chart template. Browser and export checks passed. See the [chart review and task benchmark](reviews/studio-chart-import.md).

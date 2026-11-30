@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "bf3fed18ea31add22ea3fa2a2806bdaf299c14c1",
+  "lastVerifiedCommit": "3a9b7417a4e46b1925974ea65548880c08c8f3b2",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -30,10 +30,11 @@
     "harness/reviews/fpt-and-beautiful-ai.md",
     "harness/reviews/studio-focus-benchmark.md",
     "harness/reviews/studio-image-editing.md",
-    "harness/reviews/studio-cross-deck-copy.md"
+    "harness/reviews/studio-cross-deck-copy.md",
+    "harness/reviews/studio-chart-import.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Extend the UI review to a dense chart and template workflow.",
+  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Extend chart editing and parity to multi-series data and linked statistics.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",
