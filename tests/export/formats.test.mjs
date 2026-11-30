@@ -13,12 +13,20 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     const second = '00000000-0000-4000-8000-000000000002';
     const hidden = '00000000-0000-4000-8000-000000000003';
     const setIds = ['00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000102'];
+    const imageId = '00000000-0000-4000-8000-000000000103';
+    const asset = studio.importLocalAsset(Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZ0AAAAASUVORK5CYII=', 'base64'));
     const deck = studio.execute({
       operation: 'batch_commands', deckId: base.id, expectedRevision: 1, requestId: 'sample',
       commands: [
         { operation: 'updateText', slideId: first, title: 'Đo lường thực địa', body: 'Hai địa điểm quan sát.' },
         { operation: 'updateDataset', slideId: first, rows: [{ label: 'Hà Nội', value: 12 }, { label: 'Huế', value: -7.5 }] },
         { operation: 'updateNotes', slideId: first, notes: 'Private speaker cue for this test.' },
+        { operation: 'insertElement', slideId: first, element: {
+          id: imageId, shape: 'image', assetSha256: asset.sha256, fill: '#FFFFFF',
+          geometry: { x: 80, y: 760, width: 400, height: 200 },
+          alt: 'Mẫu ảnh <kiểm tra>', crop: { x: 0.375, y: 0.25, width: 0.4, height: 0.5 },
+        } },
         { operation: 'setTransition', slideId: first, transition: { type: 'push', direction: 'left', easing: 'linear', durationMs: 400 } },
         { operation: 'updateMotion', slideId: first, motion: {
           stages: [{ id: 'build', trigger: 'onClick' }],
@@ -53,6 +61,7 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     const svg = await studio.exportDeck({ ...options, format: 'svg', slideIds: [first] });
     assert.match(Buffer.from(svg.bytes).toString('utf8'), /width="1920" height="1080"/);
     assert.match(Buffer.from(svg.bytes).toString('utf8'), /Đo lường thực địa/);
+    assert.match(Buffer.from(svg.bytes).toString('utf8'), /aria-label="Mẫu ảnh &lt;kiểm tra&gt;"/u);
     assert.doesNotMatch(Buffer.from(svg.bytes).toString('utf8'), /Private speaker cue/);
     await write('field-figure', svg);
 
@@ -72,6 +81,8 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     const pptx = await studio.exportDeck({ ...options, format: 'pptx', includeNotes: true });
     const bundle = await JSZip.loadAsync(pptx.bytes);
     const slide = await bundle.file('ppt/slides/slide1.xml').async('string');
+    assert.match(slide, /<p:cNvPr\b[^>]*descr="Mẫu ảnh &lt;kiểm tra&gt;"/u);
+    assert.match(slide, /<a:srcRect l="25000" r="0" t="25000" b="25000"\/>/u);
     assert.match(slide, /<a:t>Đo lường thực địa<\/a:t>/);
     assert.match(slide, /<p:sp[ >]/);
     assert.match(slide, /<p:graphicFrame[ >]/);

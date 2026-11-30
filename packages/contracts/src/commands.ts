@@ -96,6 +96,7 @@ export const objectShapeSchema = z.strictObject({
   groupId: entityId.optional(),
   rotationDeg: z.number().min(-360).max(360).optional(),
   assetSha256: sha256.optional(),
+  alt: displayText.max(400).optional(),
   crop: z.strictObject({
     x: z.number().min(0).max(1), y: z.number().min(0).max(1),
     width: z.number().positive().max(1), height: z.number().positive().max(1),
@@ -189,7 +190,7 @@ export const slideCommandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('insertElement'), slideId: entityId, element: objectShapeSchema }),
   z.strictObject({ operation: z.literal('duplicateElement'), slideId: entityId, elementId: entityId, newElementId: entityId }),
   z.strictObject({ operation: z.literal('updateTransform'), slideId: entityId, elementId: entityId, geometry: rectGeometrySchema }),
-  z.strictObject({ operation: z.literal('updateStyle'), slideId: entityId, elementId: entityId, fill: hexColor }),
+  z.strictObject({ operation: z.literal('updateStyle'), slideId: entityId, elementId: entityId, fill: hexColor, alt: displayText.max(400).optional() }),
   z.strictObject({ operation: z.literal('removeElement'), slideId: entityId, elementId: entityId }),
   z.strictObject({ operation: z.literal('groupElements'), slideId: entityId, groupId: entityId, elementIds: z.array(entityId).min(2).max(50) }),
   z.strictObject({ operation: z.literal('ungroupElements'), slideId: entityId, groupId: entityId }),

@@ -249,14 +249,14 @@
     {
       "operation": "updateImageCrop",
       "mcpTool": "batch_commands",
-      "uiSurface": "editor/library/presenter as applicable",
+      "uiSurface": "Studio Shapes and images inspector crop preview, reset and save",
       "scope": "deck",
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },
     {
       "operation": "replaceAsset",
       "mcpTool": "batch_commands",
-      "uiSurface": "editor/library/presenter as applicable",
+      "uiSurface": "Studio Shapes and images inspector replacement file picker",
       "scope": "deck",
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },

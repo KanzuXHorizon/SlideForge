@@ -3,7 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
 
-test('Studio inserts a local image, rejects an unsupported file, and restores the saved image', async ({ page }, testInfo) => {
+test('Studio inserts a local image, previews a crop and replaces the image in its saved frame', async ({ page }, testInfo) => {
   const app = await launchStudio('studio-local-image');
   try {
     await page.goto(app.origin);
@@ -50,9 +50,58 @@ test('Studio inserts a local image, rejects an unsupported file, and restores th
     await expect.poll(async () => (await getDeck()).slides[0].shapes ?? []).toEqual([]);
     await page.getByRole('button', { name: 'Redo' }).click();
     await expect.poll(async () => (await getDeck()).slides[0].shapes?.[0]?.assetSha256).toBe(asset.sha256);
+    await page.getByText('Shapes and images', { exact: true }).click();
+    await page.getByLabel('Left crop (%)').fill('25');
+    await page.getByLabel('Right crop (%)').fill('75');
+    await expect(page.getByRole('button', { name: 'Preview crop' })).toBeDisabled();
+    await expect(page.getByText('Leave a visible area in the image.')).toBeVisible();
+    await page.getByLabel('Right crop (%)').fill('0');
+    const savedRevision = (await getDeck()).revision;
+    await page.getByRole('button', { name: 'Preview crop' }).click();
+    const cropPreview = page.getByAltText('Crop preview', { exact: true });
+    await expect(cropPreview).toBeVisible();
+    expect(decodeURIComponent(await cropPreview.getAttribute('src'))).toContain('clip-path="url(#crop-');
+    expect((await getDeck()).revision).toBe(savedRevision);
+    await page.getByLabel('Alternative text').fill('Kết quả <thử nghiệm>');
+    await page.getByRole('button', { name: 'Save image' }).click();
+    await expect.poll(async () => (await getDeck()).slides[0].shapes[0]).toMatchObject({
+      crop: { x: 0.25, y: 0, width: 0.75, height: 1 }, alt: 'Kết quả <thử nghiệm>',
+    });
+    await expect(preview).toHaveAccessibleDescription('Kết quả <thử nghiệm>');
+    await page.getByLabel('Replacement image file').setInputFiles({
+      name: 'replacement.svg', mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96"><rect width="160" height="96" fill="#92571c"/></svg>'),
+    });
+    await page.getByRole('button', { name: 'Replace image' }).click();
+    await expect.poll(async () => (await getDeck()).slides[0].shapes[0].assetSha256).not.toBe(asset.sha256);
+    const replacement = (await getDeck()).slides[0].shapes[0];
+    expect(replacement).toMatchObject({
+      id: saved.slides[0].shapes[0].id, geometry: saved.slides[0].shapes[0].geometry,
+      crop: { x: 0.25, y: 0, width: 0.75, height: 1 }, alt: 'Kết quả <thử nghiệm>',
+    });
+    const readImageHash = async () => (await getDeck()).slides[0].shapes[0].assetSha256;
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(readImageHash).toBe(asset.sha256);
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect.poll(readImageHash).toBe(replacement.assetSha256);
+    await page.reload();
     await page.getByLabel('Interface language').selectOption('vi-VN');
     await page.getByText('Hình dạng và ảnh', { exact: true }).click();
     await expect(page.getByLabel('Tệp hình ảnh')).toBeVisible();
+    await expect(page.getByLabel('Cắt bên trái (%)')).toHaveValue('25');
+    await page.getByLabel('Cắt bên trái (%)').focus();
+    await page.screenshot({ path: testInfo.outputPath('studio-image-crop-vi.png') });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Cắt phía trên (%)')).toBeFocused();
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(axe.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('studio-image-crop-vi-dark.png') });
+    await page.getByRole('button', { name: 'Bỏ vùng cắt' }).click();
+    await expect(page.getByLabel('Cắt bên trái (%)')).toHaveValue('0');
+    await page.getByRole('button', { name: 'Lưu ảnh' }).click();
+    await expect.poll(async () => (await getDeck()).slides[0].shapes[0].crop).toEqual({ x: 0, y: 0, width: 1, height: 1 });
   } finally {
     await app.close();
   }

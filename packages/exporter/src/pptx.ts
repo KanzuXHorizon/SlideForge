@@ -132,10 +132,10 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       const image = resolve(mark.assetSha256);
       if (!image) throw new Error('PPTX image could not be resolved.');
       const data = `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
+      const picture = { objectName, data, altText: mark.alt };
       if (mark.fit === 'cover') {
         page.addImage({
-          objectName,
-          data,
+          ...picture,
           x: inch(mark.x),
           y: inch(mark.y),
           w: inch(mark.width),
@@ -146,7 +146,21 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
         const scale = Math.min(mark.width / image.descriptor.width, mark.height / image.descriptor.height);
         const width = image.descriptor.width * scale;
         const height = image.descriptor.height * scale;
-        page.addImage({ objectName, data, x: inch(mark.x + (mark.width - width) / 2), y: inch(mark.y + (mark.height - height) / 2), w: inch(width), h: inch(height) });
+        const x = mark.x + (mark.width - width) / 2;
+        const y = mark.y + (mark.height - height) / 2;
+        if (!mark.crop) {
+          page.addImage({ ...picture, x: inch(x), y: inch(y), w: inch(width), h: inch(height) });
+          break;
+        }
+        const left = Math.max(x, mark.crop.x);
+        const top = Math.max(y, mark.crop.y);
+        const clippedWidth = Math.min(x + width, mark.crop.x + mark.crop.width) - left;
+        const clippedHeight = Math.min(y + height, mark.crop.y + mark.crop.height) - top;
+        if (clippedWidth <= 0 || clippedHeight <= 0) break;
+        page.addImage({
+          ...picture, x: inch(left), y: inch(top), w: inch(width), h: inch(height),
+          sizing: { type: 'crop', x: inch(left - x), y: inch(top - y), w: inch(clippedWidth), h: inch(clippedHeight) },
+        });
       }
       break;
     }

@@ -284,13 +284,14 @@ export function compileSlide(
     }
   }
 
-  for (const { id, geometry, fill, shape, text, assetSha256, crop } of slide.shapes ?? []) {
+  for (const { id, geometry, fill, shape, text, alt, assetSha256, crop } of slide.shapes ?? []) {
     const targetId = 'shape:' + id;
     if (shape === 'image' && assetSha256) {
       marks.push({
         kind: 'image',
         ...geometry,
         assetSha256,
+        ...(alt ? { alt } : {}),
         ...(crop ? {
           crop: {
             x: geometry.x + crop.x * geometry.width,

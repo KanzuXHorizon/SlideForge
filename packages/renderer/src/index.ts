@@ -91,7 +91,10 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
       if (!image) return '';
       const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
       const ratio = mark.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
-      const img = `<image x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" preserveAspectRatio="${ratio}" href="data:${escape(image.mime)};base64,${escape(image.base64)}"${opacity}/>`;
+      const attrs = `x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" preserveAspectRatio="${ratio}" href="data:${escape(image.mime)};base64,${escape(image.base64)}"${opacity}`;
+      const img = mark.alt
+        ? `<image ${attrs} role="img" aria-label="${escape(mark.alt)}"/>`
+        : `<image ${attrs}/>`;
       if (mark.crop) {
         const cid = `crop-${index}`;
         defs.push(`<clipPath id="${cid}"><rect x="${mark.crop.x}" y="${mark.crop.y}" width="${mark.crop.width}" height="${mark.crop.height}"/></clipPath>`);
@@ -172,7 +175,9 @@ export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => unde
   }).join('');
   const defsBlock = defs.length ? `<defs>${defs.join('')}</defs>` : '';
   const animation = animations.some(Boolean) ? `<style>@media(prefers-reduced-motion:no-preference){${animations.join('')}}</style>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${fonts}${animation}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
+  const descriptions = marks.flatMap((mark) => mark.kind === 'image' && mark.alt ? [escape(mark.alt)] : []);
+  const description = descriptions.length ? `<desc>${descriptions.join(' · ')}</desc>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${description}${fonts}${animation}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
 }
 
 export function renderTransitionSvg(previous: string, current: string, transition: TransitionPlayback) {

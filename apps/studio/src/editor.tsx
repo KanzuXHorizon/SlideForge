@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { flowchartDiagram, validWaterfallOrder, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
-import { execute, getHistory, importLocalImage, listThemes, svgUrl, type ThemeListing } from './client';
+import { execute, getHistory, importLocalImage, listThemes, previewCommands, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
 import { ThemePanel } from './theme-panel';
@@ -264,6 +264,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <img
           src={`${svgUrl(deck.id, slide.id)}?v=${deck.revision}${localeQuery}${frameQuery}`}
           alt={t("Slide preview")}
+          aria-description={slide.shapes?.filter(({ shape }) => shape === 'image').map(({ alt }) => alt).filter(Boolean).join(' · ') || undefined}
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
             const sx = Math.round(((event.clientX - rect.left) / Math.max(1, rect.width)) * 1920);
@@ -317,6 +318,14 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} />
         <ShapePanel key={'shape:' + slideId} slide={slide} revision={revision} disabled={busy || dirty || templateDirty || translationDirty}
           editing={shapeDirty} onDirty={setShapeDirty} submit={submit}
+          previewCrop={async (elementId, crop) => (await previewCommands({
+            deckId: id, expectedRevision: revision, requestId: crypto.randomUUID(), renderSlideId: slideId, locale: previewLocale,
+            commands: [{ operation: 'updateImageCrop', slideId, elementId, crop }],
+          })).renderedPreview?.svg}
+          replaceImage={(file, elementId) => submit(async () => {
+            const asset = await importLocalImage(file);
+            return [{ operation: 'replaceAsset', slideId, elementId, assetSha256: asset.sha256 }];
+          })}
           insertImage={(file, id) => submit(async () => {
             const asset = await importLocalImage(file);
             const scale = Math.min(480 / asset.width, 270 / asset.height);

@@ -167,6 +167,10 @@ export class Studio {
     const theme = resolveSlideTheme(deck.theme);
     const sourceLocale = deck.sourceLocale ?? 'en-US';
     for (const item of batch) {
+      if (item.operation === 'replaceAsset' &&
+        !deck.assets?.some(({ sha256 }) => sha256 === item.assetSha256) && !this.localAssets.has(item.assetSha256)) {
+        throw new StudioError('missing', 'Replacement image not found.');
+      }
       if (item.operation !== 'reviewTranslation') continue;
       const candidate = deck.slides.find(({ id }) => id === item.slideId)!;
       validateTranslation(deck, candidate, item.locale, item.translation);
@@ -195,7 +199,7 @@ export class Studio {
     }
   }
 
-  previewCommands(input: unknown, options: { renderSlideId?: string; locale?: LocaleTag } = {}) {
+  previewCommands(input: unknown, options: { renderSlideId?: string; locale?: LocaleTag; scope?: 'slide' | 'deck' } = {}) {
     const parsed = commandSchema.safeParse(input);
     if (!parsed.success || parsed.data.operation !== 'batch_commands') {
       throw new StudioError('invalid', 'Provide a valid batch_commands payload to preview.');
@@ -209,12 +213,14 @@ export class Studio {
     const previewDeck = batch.length ? editDeck(current, batch as SlideCommand[]) : structuredClone(current);
     this.validateBatchEdits(previewDeck, batch as SlideCommand[]);
     const visible = previewDeck.slides.filter((slide) => !slide.trashed);
-    if (options.renderSlideId && !visible.some(({ id }) => id === options.renderSlideId)) {
+    const requested = visible.find(({ id }) => id === options.renderSlideId);
+    if (options.renderSlideId && !requested) {
       throw new StudioError('missing', 'The preview slide was not found in the proposed deck.');
     }
+    if (options.scope === 'slide' && !requested) throw new StudioError('invalid', 'Select a slide to preview.');
     const locale = options.locale ?? previewDeck.sourceLocale ?? 'en-US';
     let renderedPreview: { slideId: string; locale: LocaleTag; svg: string } | undefined;
-    const slides = visible.map((source) => {
+    const slides = (options.scope === 'slide' && requested ? [requested] : visible).map((source) => {
       const slide = localizedSlide(previewDeck, source, locale);
       const svg = this.revisionSvg(previewDeck, slide.id, undefined, locale);
       if (slide.id === options.renderSlideId) renderedPreview = { slideId: slide.id, locale, svg };

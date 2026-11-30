@@ -39,6 +39,11 @@ export function applyElementCommand(slide: Slide, command: SlideCommand): boolea
       const shape = slide.shapes?.find(({ id }) => id === command.elementId);
       if (!shape) throw new StudioError('missing', 'Shape not found.');
       if (isLocked(slide, command.elementId)) throw new StudioError('conflict', 'This element is locked.');
+      if (command.alt !== undefined) {
+        if (shape.shape !== 'image') throw new StudioError('invalid', 'Alternative text requires an image.');
+        if (command.alt.trim()) shape.alt = command.alt;
+        else delete shape.alt;
+      }
       shape.fill = command.fill;
       return true;
     }
@@ -69,6 +74,10 @@ export function applyElementCommand(slide: Slide, command: SlideCommand): boolea
       const shape = slide.shapes?.find(({ id }) => id === command.elementId);
       if (!shape) throw new StudioError('missing', 'Shape not found.');
       if (isLocked(slide, command.elementId)) throw new StudioError('conflict', 'This element is locked.');
+      const { x, y, width, height } = command.crop;
+      if (shape.shape !== 'image' || x + width > 1 + 1e-10 || y + height > 1 + 1e-10) {
+        throw new StudioError('invalid', 'Crop must be inside the image frame.');
+      }
       shape.crop = command.crop;
       return true;
     }
@@ -76,6 +85,7 @@ export function applyElementCommand(slide: Slide, command: SlideCommand): boolea
       const shape = slide.shapes?.find(({ id }) => id === command.elementId);
       if (!shape) throw new StudioError('missing', 'Shape not found.');
       if (isLocked(slide, command.elementId)) throw new StudioError('conflict', 'This element is locked.');
+      if (shape.shape !== 'image') throw new StudioError('invalid', 'Asset replacement requires an image.');
       shape.assetSha256 = command.assetSha256;
       return true;
     }

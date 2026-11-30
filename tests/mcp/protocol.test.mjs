@@ -263,6 +263,9 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     // Element, lock, align, distribute, group, layer, asset ops
     const svgAsset = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#155B98"/></svg>');
     const asset1 = (await call('import_asset', { bytesBase64: svgAsset.toString('base64'), requestId: req() })).asset;
+    const asset2 = (await call('import_asset', {
+      bytesBase64: Buffer.from(svgAsset.toString().replace('#155B98', '#92571c')).toString('base64'), requestId: req(),
+    })).asset;
     seenOps.add('importAsset');
     assert.ok((await call('list_assets', {})).assets.length >= 1);
 
@@ -282,9 +285,28 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
       { operation: 'alignElements', slideId: s3, elementIds: [e1, e2], align: 'top' },
       { operation: 'distributeElements', slideId: s3, elementIds: [e1, e2, e3], axis: 'horizontal' },
       { operation: 'updateImageCrop', slideId: s3, elementId: e3, crop: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 } },
-      { operation: 'replaceAsset', slideId: s3, elementId: e3, assetSha256: asset1.sha256 },
+      { operation: 'replaceAsset', slideId: s3, elementId: e3, assetSha256: asset2.sha256 },
+      { operation: 'updateStyle', slideId: s3, elementId: e3, fill: '#FFFFFF', alt: 'Mẫu ảnh' },
       { operation: 'setElementLock', slideId: s3, elementId: e1, locked: true },
     ]);
+    const image = deck.slides.find(({ id }) => id === s3).shapes.find(({ id }) => id === e3);
+    assert.equal(image.assetSha256, asset2.sha256);
+    assert.equal(image.alt, 'Mẫu ảnh');
+    assert.deepEqual(image.crop, { x: 0.1, y: 0.1, width: 0.8, height: 0.8 });
+    for (const [edit, code] of [
+      [{ operation: 'updateImageCrop', crop: { x: 0.9, y: 0, width: 0.2, height: 1 } }, 'invalid'],
+      [{ operation: 'replaceAsset', assetSha256: '0'.repeat(64) }, 'missing'],
+    ]) {
+      const result = await client.callTool({
+        name: 'batch_commands',
+        arguments: {
+          deckId, expectedRevision: deck.revision, requestId: req(),
+          commands: [{ ...edit, slideId: s3, elementId: e3 }],
+        },
+      });
+      assert.equal(result.isError, true);
+      assert.equal(result.structuredContent.code, code);
+    }
     // Locked element check
     const lockedRes = await client.callTool({
       name: 'batch_commands',

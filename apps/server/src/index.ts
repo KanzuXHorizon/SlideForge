@@ -130,13 +130,14 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new StudioError('invalid', 'Provide a JSON preview payload.');
     }
-    const { renderSlideId, locale: rawLocale, ...batch } = raw as Record<string, unknown>;
+    const { renderSlideId, locale: rawLocale, scope, ...batch } = raw as Record<string, unknown>;
     const slideIdParam = typeof renderSlideId === 'string' ? renderSlideId : undefined;
     const locale = typeof rawLocale === 'string' ? localeTagSchema.safeParse(rawLocale) : undefined;
     if (locale && !locale.success) throw new StudioError('invalid', 'Unsupported content language.');
+    if (scope !== undefined && scope !== 'slide' && scope !== 'deck') throw new StudioError('invalid', 'Unsupported preview scope.');
     return json(response, 200, studio.previewCommands(
       { operation: 'batch_commands', ...batch },
-      { renderSlideId: slideIdParam, locale: locale?.data },
+      { renderSlideId: slideIdParam, locale: locale?.data, scope },
     ));
   }
   if (method === 'POST' && path === '/api/generate') {

@@ -40,11 +40,38 @@ try {
       measurements.frame.push(frame);
     }
   }
+  const slideCount = 24;
+  const previewDeck = studio.execute({
+    operation: 'batch_commands', deckId: start.id, expectedRevision: 2, requestId: 'preview-seed',
+    commands: Array.from({ length: slideCount - 1 }, (_, index) => {
+      const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
+      return { operation: 'duplicateSlide', slideId, newSlideId: id };
+    }),
+  });
+  const batch = {
+    operation: 'batch_commands', deckId: previewDeck.id, expectedRevision: previewDeck.revision, requestId: 'preview',
+    commands: [{ operation: 'setSlideLayout', slideId, layout: 'split-left' }],
+  };
+  const previewTimings = { deck: [], slide: [] };
+  for (let index = 0; index < 15; index++) {
+    const previews = {};
+    const scopes = index % 2 ? ['slide', 'deck'] : ['deck', 'slide'];
+    for (const scope of scopes) {
+      const started = performance.now();
+      previews[scope] = studio.previewCommands(batch, { renderSlideId: slideId, scope });
+      if (index >= 3) previewTimings[scope].push(ms(started));
+    }
+    assert.equal(previews.deck.slides.length, slideCount);
+    assert.deepEqual(previews.slide.slides, previews.deck.slides.filter((entry) => entry.slideId === slideId));
+    assert.deepEqual(previews.slide.renderedPreview, previews.deck.renderedPreview);
+  }
+  assert.equal(studio.get(previewDeck.id).revision, previewDeck.revision);
   const report = {
     node: process.version, platform: os.platform(), architecture: os.arch(), cpu: os.cpus()[0]?.model,
     memoryGiB: Math.round(os.totalmem() / 2 ** 30), browser: browser.version(),
     scene: 'one slide with Vietnamese text and six signed bars', warmups: 5,
     cold, warmCompileMs: record(measurements.compiler), warmRenderAndCaptureMs: record(measurements.frame),
+    preview: { slideCount, deckMs: record(previewTimings.deck), selectedSlideMs: record(previewTimings.slide) },
     processRssChangeMiB: Number(((process.memoryUsage().rss - before) / 2 ** 20).toFixed(2)),
   };
   await mkdir('artifacts/performance', { recursive: true });

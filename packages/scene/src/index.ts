@@ -14,7 +14,7 @@ export type RectGradient = {
 
 export type Mark = (
   | ({ kind: 'rect'; fill: string; gradient?: RectGradient; radius?: number; barBase?: number; barBaseY?: number; stroke?: string; strokeWidth?: number; strokeDasharray?: string; opacity?: number } & Rect)
-  | ({ kind: 'image'; assetSha256: string; crop?: Rect; fit?: 'contain' | 'cover'; maskRadius?: number; maskCircle?: boolean; opacity?: number } & Rect)
+  | ({ kind: 'image'; assetSha256: string; alt?: string; crop?: Rect; fit?: 'contain' | 'cover'; maskRadius?: number; maskCircle?: boolean; opacity?: number } & Rect)
   | ({ kind: 'ellipse'; fill: string; stroke?: string; strokeWidth?: number; opacity?: number } & Rect)
   | { kind: 'polygon'; points: Array<readonly [number, number]>; fill: string; stroke?: string; strokeWidth?: number; opacity?: number }
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; strokeWidth?: number; strokeDasharray?: string; strokeLinecap?: 'round' | 'butt' | 'square'; opacity?: number }

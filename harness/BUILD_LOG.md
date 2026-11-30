@@ -190,3 +190,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Added bounded local image ingest and revision-checked insertion through the existing asset service and element command. Restored the image after reload, then verified undo, redo and localized labels in Chromium.
 - The targeted Playwright test reproduced the absent picker before implementation and passed after the change. Build, lint, typecheck and architecture checks passed. See the [image flow and screenshot](reviews/studio-focus-benchmark.md).
+- Clean `pnpm release:verify` exited 0 at `ed737e1be198309baedc9575bc750ff15c45f140` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 30 November 2026 · Image editing and selected-slide preview
+
+- Crop, reset, replacement and alt text use existing revision-checked commands. Studio browser coverage exercised keyboard focus, validation, undo, redo and reload. The SDK confirmed semantic updates and typed rejection of invalid crop and missing assets.
+- SVG alt markup and PPTX editable crop/alt attributes passed format assertions. The selected-slide preview benchmark renders the same target output in 18.87 ms p95 versus 285.20 ms p95 for the full 24-slide render projection. See the [image editing review](reviews/studio-image-editing.md).

@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "98eda3183e4de0f9fb840f38bcb929f5a3d2a2a5",
+  "lastVerifiedCommit": "ed737e1be198309baedc9575bc750ff15c45f140",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -28,10 +28,11 @@
     "harness/reviews/mcp-parity-agent.md",
     "harness/reviews/final-release-audit.md",
     "harness/reviews/fpt-and-beautiful-ai.md",
-    "harness/reviews/studio-focus-benchmark.md"
+    "harness/reviews/studio-focus-benchmark.md",
+    "harness/reviews/studio-image-editing.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Continue Studio media editing with crop, replace and alt text, and extend the UI review to a dense chart and template workflow.",
+  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Extend the UI review to a dense chart and template workflow and verify cross-deck image portability.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

@@ -115,7 +115,7 @@ export function previewCommands(input: {
   renderSlideId?: string;
   locale?: LocaleTag;
 }) {
-  return request<PreviewResult>('/api/preview', input);
+  return request<PreviewResult>('/api/preview', { ...input, ...(input.renderSlideId ? { scope: 'slide' } : {}) });
 }
 export function getDeck(id: string) { return request<Deck>(`/api/decks/${id}`); }
 export function getHistory(id: string) { return request<HistoryState>(`/api/decks/${id}/history`); }
