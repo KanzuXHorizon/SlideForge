@@ -258,7 +258,7 @@
       "avoidWhen": "Body content slides, dense charts, or multi-step diagrams.",
       "supportedLayouts": [
         "default",
-        "photo-full-bleed"
+        "light"
       ]
     },
     {
@@ -295,9 +295,7 @@
       "avoidWhen": "Using 3-card grids on every consecutive slide or forcing sequential steps into unordered cards.",
       "supportedLayouts": [
         "default",
-        "bento",
-        "split-left",
-        "split-right"
+        "bento"
       ]
     },
     {
@@ -308,9 +306,7 @@
       "supportedLayouts": [
         "default",
         "open-metaphor",
-        "bento",
-        "split-left",
-        "split-right"
+        "bento"
       ]
     },
     {
@@ -410,9 +406,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -434,9 +428,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -502,9 +494,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -515,9 +505,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -528,9 +516,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -722,9 +708,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -735,9 +719,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -759,9 +741,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -772,9 +752,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -785,9 +763,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -809,9 +785,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -866,9 +840,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -924,8 +896,7 @@
       "whenToUse": "High-impact closing takeaways, key theses, or attributed quotations (`headline2` supports `layout: \"light\"` or dark cover, plus optional `visualData.subtitle` eyebrow and anchor `items`).",
       "avoidWhen": "Quantitative analysis or dense multi-item comparisons.",
       "supportedLayouts": [
-        "default",
-        "light"
+        "default"
       ]
     },
     {
@@ -1022,9 +993,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1035,9 +1004,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1048,9 +1015,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1061,9 +1026,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {
@@ -1118,9 +1081,7 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right",
-        "before-after",
-        "compare-neutral"
+        "split-right"
       ]
     },
     {

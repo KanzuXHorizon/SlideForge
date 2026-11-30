@@ -1,4 +1,5 @@
 import type { Slide } from '@slideforge/contracts';
+import { stackItemRange } from '@slideforge/contracts';
 import type { FontFamily } from '@slideforge/design-tokens';
 import { describeTemplate } from '@slideforge/templates';
 import { layoutText } from './text.js';
@@ -86,7 +87,9 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
   const chartTop = smart.groups.length ? smart.bottom + 40 : contentTop;
   const chartHeight = 60 + Math.min(84 * slide.rows.length, 350);
   const usesLegacyRowChart = (isGroup || template.id === 'standard') && slide.rows.length > 0;
+  const withinVariantCapacity = template.id !== 'stackDiagram' || (slide.items?.length ?? 0) <= stackItemRange(slide.layout).max;
   const canFit = smart.canFit &&
+    withinVariantCapacity &&
     ((!cover && !isStatement) || template.id === 'user_testimonial' || !slide.rows.length) &&
     (usesLegacyRowChart ? chartTop + chartHeight <= 1000 : Math.max(contentBottom, smart.bottom) <= 1000) &&
     [...title, ...body, ...subtitle].every(({ bounds }) => bounds.width <= textMaxW) &&

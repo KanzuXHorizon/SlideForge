@@ -7,11 +7,11 @@ Select templates and `layout` modes from content meaning—never pick randomly, 
 | Content Relationship | Best Template(s) | `layout` Mode | Avoid Using |
 |---|---|---|---|
 | Opening deck title | `title` (or `cover`) | `default` | `textlist` |
-| Editorial full-bleed photo hero | `title` or `image` + `visualData.mediaMeta` (`overlay: "gradient-left"`) | `photo-full-bleed` | Giant boxed rectangle obscuring photography |
+| Editorial full-bleed photo hero | `image` + `visualData.mediaMeta` (`overlay: "gradient-left"`) | `photo-full-bleed` | Giant boxed rectangle obscuring photography |
 | Split photography + story | `image` + verified `mediaMeta.assetSha256` (`fit: "cover"`, `mask`) | `photo-split-left` / `photo-split-right` | Uncropped stretched photos inside tiny cards |
-| Unbiased A/B comparison (2 equal options) | `stackDiagram` | `compare-neutral` or `compare-clean` | Unlabeled cards or biased `stackDiagram` default |
+| Unbiased A/B comparison (2 equal options) | `stackDiagram` | `compare-neutral` with equal accents, icon treatment, and text hierarchy | Unlabeled cards or biased `stackDiagram` default |
 | Before → After transformation | `stackDiagram` | `before-after` or `visual-before-after` | Abstract shapes without text meaning |
-| Primary focus + set-aside items (no arrows) | `stackDiagram` (`items` with one `state: "active"`) | `priority-focus` | Rigid equal 3-card row when only 1 item is priority |
+| Primary focus + set-aside items (no arrows) | `stackDiagram` (`items` with one `state: "active"`) | `priority-focus` with 2–5 items | Rigid equal 3-card row when only 1 item is priority |
 | Open unboxed 3-concept metaphor | `textgrid_vertical_icons` (`items` with `icon`) | `open-metaphor` | Heavy bordered boxes when whitespace elevates clarity |
 | Asymmetric Bento grid (3 or 4 items) | `textBoxGrid` / `textgrid_vertical_icons` (`accentColor` opt.) | `bento` | Symmetrical 2x2 boxes on every slide |
 | 2–6 narrative beats with clear visual concepts | `textgrid_vertical_icons` or `icon-grid` | `default` | Unlabeled geometric shapes (`shapes` doodles) |

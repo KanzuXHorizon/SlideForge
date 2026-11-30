@@ -9,9 +9,8 @@ const fields = [
   { id: 'width', label: 'Width', min: 1, max: 3840 },
   { id: 'height', label: 'Height', min: 1, max: 2160 },
 ] as const;
-const shapes = [
-  { id: 'rectangle', label: 'Rectangle' }, { id: 'rounded', label: 'Rounded rectangle' }, { id: 'ellipse', label: 'Ellipse' },
-] as const;
+const insertableShapes = ['rectangle', 'rounded', 'ellipse'] as const;
+const shapeLabels = { rectangle: 'Rectangle', rounded: 'Rounded rectangle', ellipse: 'Ellipse', text: 'Text box', image: 'Image' } as const;
 
 function ShapeFields({ item, disabled, onDirty, save, remove }: {
   item: EditableShape; disabled: boolean; onDirty: (dirty: boolean) => void;
@@ -71,15 +70,15 @@ export function ShapePanel({ slide, revision, disabled, editing, onDirty, submit
     <summary>{t('Editable shapes')}</summary>
     <fieldset className="motion-fields" disabled={disabled || editing}>
       <label>{t('Shape type')}<select value={kind} onChange={(event) => {
-        const choice = shapes.find(({ id }) => id === event.target.value);
-        if (choice) setKind(choice.id);
+        const choice = insertableShapes.find((shape) => shape === event.target.value);
+        if (choice) setKind(choice);
       }}>
-        {shapes.map(({ id, label }) => <option value={id} key={id}>{t(label)}</option>)}
+        {insertableShapes.map((shape) => <option value={shape} key={shape}>{t(shapeLabels[shape])}</option>)}
       </select></label>
       <button type="button" className="secondary" disabled={(slide.shapes?.length ?? 0) >= 100} onClick={() => { void insert(); }}>{t('Insert shape')}</button>
       {current && <label>{t('Selected shape')}<select value={current.id} onChange={(event) => setSelected(event.target.value)}>
         {slide.shapes?.map(({ id, shape }, index) =>
-          <option key={id} value={id}>{index + 1}. {t(shapes.find(({ id: value }) => value === shape)!.label)}</option>)}
+          <option key={id} value={id}>{index + 1}. {t(shapeLabels[shape])}</option>)}
       </select></label>}
     </fieldset>
     {current && <ShapeFields key={current.id + ':' + revision} item={current} disabled={disabled} onDirty={onDirty}

@@ -1,4 +1,5 @@
 import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
+import { stackItemRange } from '@slideforge/contracts';
 import { markBounds, type Scene } from '@slideforge/scene';
 import { validateSlideQuality } from './index.js';
 
@@ -142,6 +143,19 @@ function bilingualIssues(slide: Slide): CritiqueIssue[] {
   }];
 }
 
+function comparisonIssues(slide: Slide): CritiqueIssue[] {
+  if (slide.template?.id !== 'stackDiagram') return [];
+  const { min } = stackItemRange(slide.layout);
+  if (min === 0) return [];
+  const items = slide.items ?? [];
+  if (items.length >= min && items.every(({ title, body }) => title.trim() || body.trim())) return [];
+  return [{
+    category: 'communication', severity: 'error', code: 'INCOMPLETE_COMPARISON',
+    message: `This layout needs at least ${min} populated items.`,
+    suggestion: 'Add the missing options or choose a single-statement layout.',
+  }];
+}
+
 const UNTRANSLATED_VI_BOILERPLATE = [
   'Device Viewport',
   'Session Timer',
@@ -166,7 +180,7 @@ export function critiqueSlideDesign(
   locale?: LocaleTag,
 ): DesignCritique {
   const quality = validateSlideQuality(slide, scene);
-  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide)];
+  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide), ...comparisonIssues(slide)];
 
   for (const diag of quality.diagnostics) {
     issues.push({
@@ -432,7 +446,9 @@ export function auditDeckPreflight(
   let maxCompRun = 0;
   let compRun = 0;
   let prevCompKey = '';
-  for (const fp of bodyFingerprints) {
+  let longestRunStart = 0;
+  let longestRunKey = '';
+  for (const [index, fp] of bodyFingerprints.entries()) {
     const key = `${fp.titleZone}:${fp.surfaceMode}:${fp.archetype}`;
     if (key === prevCompKey) {
       compRun += 1;
@@ -440,15 +456,20 @@ export function auditDeckPreflight(
       compRun = 1;
       prevCompKey = key;
     }
-    if (compRun > maxCompRun) maxCompRun = compRun;
+    if (compRun > maxCompRun) {
+      maxCompRun = compRun;
+      longestRunStart = index - compRun + 1;
+      longestRunKey = key;
+    }
   }
   if (visible.length >= 4 && maxCompRun >= 3) {
     deckFindings.push({
       category: 'design',
       severity: 'warning',
       code: 'MONOTONOUS_COMPOSITION_FINGERPRINT',
-      message: `${maxCompRun} consecutive body slides share the exact same composition fingerprint (${prevCompKey}).`,
+      message: `${maxCompRun} consecutive body slides share the same composition fingerprint (${longestRunKey}).`,
       suggestion: 'Vary title placement, card vs. unboxed metaphor geometry, or split/data compositions.',
+      slideIds: bodyFingerprints.slice(longestRunStart, longestRunStart + maxCompRun).map(({ slideId }) => slideId),
     });
   }
 
@@ -469,7 +490,7 @@ export function auditDeckPreflight(
       category: 'design',
       severity: 'info',
       code: 'REPETITIVE_SUBTITLE_STACK',
-      message: `${subtitleTopLeft} of ${visible.length} slides repeat identical top-left title + subtitle + card stacks.`,
+      message: `${subtitleTopLeft} of ${visible.length} slides use a top-left headline and subtitle.`,
       suggestion: 'Omit redundant subtitles on self-explanatory slides or vary visual openings.',
     });
   }
@@ -513,7 +534,7 @@ export function auditDeckPreflight(
     ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
     : 0;
   const typography = visible.length
-    ? clamp10(10 - countCode('FONT_TOO_SMALL') * 2 - countCode('LONG_HEADLINE') * 1 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
+    ? clamp10(10 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('LONG_HEADLINE') - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
     : 0;
   const composition = visible.length
     ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('CARD_MONOCULTURE') * 2)
@@ -541,7 +562,7 @@ export function auditDeckPreflight(
     ? clamp10(10 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5 - missingImages * 1.5)
     : 0;
   const accessibility = visible.length
-    ? clamp10(10 - totalContrastFailures * 3 - countCode('FONT_TOO_SMALL') * 2 - countCode('EMPTY_SLIDE') * 2)
+    ? clamp10(10 - totalContrastFailures * 3 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('EMPTY_SLIDE') * 2)
     : 0;
 
   const dimensions = {
@@ -557,11 +578,7 @@ export function auditDeckPreflight(
     accessibility,
   };
   const total = Object.values(dimensions).reduce((a, b) => a + b, 0);
-  const hardFailures: string[] = [];
-  if (!visible.length) hardFailures.push('NO_VISIBLE_SLIDES');
-  if (totalContrastFailures > 0) hardFailures.push(`CONTRAST_FAILURE:${totalContrastFailures}`);
-  if (totalOverflows > 0) hardFailures.push(`OVERFLOW_OR_SAFE_AREA:${totalOverflows}`);
-  if (countCode('UNTRANSLATED_VISUAL_BOILERPLATE') > 0) hardFailures.push('UNTRANSLATED_VISUAL_BOILERPLATE');
+  const hardFailures = [...new Set(allIssues.filter(({ severity }) => severity === 'error').map(({ code }) => code))];
 
   return {
     deckId: deck.id,

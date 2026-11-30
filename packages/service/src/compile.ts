@@ -232,7 +232,7 @@ export function compileSlide(
   const { title, body, subtitle = [], chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = resolvedPlan;
   const templateId = slide.template?.id ?? 'standard';
   const fullBleedPhoto = templateId === 'image' && slide.layout === 'photo-full-bleed';
-  const cover = tone === 'navy' && !(templateId === 'headline2' && (slide.layout === 'light' || slide.layout === 'manifesto'));
+  const cover = tone === 'navy' && !((templateId === 'headline2' || templateId === 'title') && (slide.layout === 'light' || slide.layout === 'manifesto'));
   const coverHeader = 'coverArtwork' in resolvedPlan || ((title[0]?.y ?? 0) > 250 && templateId !== 'headline2' && !fullBleedPhoto);
   const background = cover ? theme.coverBg : theme.background;
   const brand = context.brand ?? deckTheme?.brand;
@@ -257,6 +257,12 @@ export function compileSlide(
   const hideLogo = Boolean(override?.hideLogo || suppressed || brand?.logoPlacement === 'none');
   const marks: Mark[] = [];
 
+  if (templateId === 'title' && slide.layout === 'light' && slide.visualData?.mediaMeta?.assetSha256) {
+    marks.push({
+      kind: 'image', x: 0, y: 0, width: 1920, height: 1080, fit: 'cover',
+      assetSha256: slide.visualData.mediaMeta.assetSha256, targetId: 'artwork',
+    });
+  }
   if (fullBleedPhoto) {
     const bgAsset = slide.visualData?.mediaMeta?.assetSha256 ?? slide.reference?.images?.[0];
     if (bgAsset) {
@@ -374,10 +380,13 @@ export function compileSlide(
   }
 
   if ('coverDetails' in resolvedPlan && resolvedPlan.coverDetails && resolvedPlan.coverArtwork) {
+    const detailInk = cover ? theme.coverInk : theme.ink;
+    const detailMuted = cover ? theme.coverMuted : theme.muted;
+    const detailAccent = cover ? theme.coverAccent : theme.accent;
     for (const item of resolvedPlan.coverDetails) {
-      marks.push(...item.title.map((line): Mark => ({ ...line, kind: 'text', fill: theme.coverInk,
+      marks.push(...item.title.map((line): Mark => ({ ...line, kind: 'text', fill: detailInk,
         backgroundFill: background, textRole: 'chart', targetId: 'cover-accent' })));
-      marks.push(...item.body.map((line): Mark => ({ ...line, kind: 'text', fill: theme.coverMuted,
+      marks.push(...item.body.map((line): Mark => ({ ...line, kind: 'text', fill: detailMuted,
         backgroundFill: background, textRole: 'chart', targetId: 'cover-accent' })));
     }
     if (resolvedPlan.coverDetails.length) {
@@ -385,7 +394,7 @@ export function compileSlide(
         [...title, ...body].map(({ bounds }) => bounds.x + bounds.width)));
       if (Number.isFinite(right) && right > headerX) {
         marks.push({ kind: 'line', x1: headerX, y1: resolvedPlan.detailTop, x2: right, y2: resolvedPlan.detailTop,
-          stroke: theme.coverAccent, strokeWidth: 2, targetId: 'cover-accent' });
+          stroke: detailAccent, strokeWidth: 2, targetId: 'cover-accent' });
       }
     }
     marks.push(...resolvedPlan.coverArtwork.map((image): Mark => ({ ...image, kind: 'image', targetId: 'artwork' })));

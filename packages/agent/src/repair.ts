@@ -32,6 +32,9 @@ export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideR
   if (currentQuality.ok) {
     return { status: 'unchanged', deck, attempts: ['current'] };
   }
+  const dataIssue = currentQuality.diagnostics.find(({ code }) =>
+    code === 'MISSING_DATA' || code === 'INVALID_PIE_VALUE' || code === 'NON_MONOTONIC_FUNNEL');
+  if (dataIssue) return { status: 'quality-failed', attempts: ['current'], issue: dataIssue.code };
 
   const attempts: string[] = [];
   for (const template of candidateTemplates(slide)) {

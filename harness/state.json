@@ -35,5 +35,11 @@
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",
     "lastVerifiedSlice": "Presentation engine overhaul: Brand Kit, Slide Master, adaptive layouts, Dumbbell/table visuals, 100-pt rubric, capability manifest, synchronized skills, 10-deck benchmarks, PowerPoint 16.0 COM verification, and fresh-agent evals",
     "evidence": "harness/reviews/design-overhaul-studio-ui.md"
+  },
+  "fptParityReview": {
+    "status": "in_progress",
+    "baselineCommit": "89ef1e0d8cf8d2652d26c2fc5111ff0cfe3e588d",
+    "evidence": "harness/reviews/fpt-and-beautiful-ai.md",
+    "nextAction": "Verify the current workspace suites and variant sweep. Expand the sweep to edit-boundary and actual media fixtures, then build revision-safe layout previews."
   }
 }

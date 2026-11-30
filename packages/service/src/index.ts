@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
 import { slideThemeList } from '@slideforge/design-tokens';
-import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, StudioError } from '@slideforge/contracts';
+import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
@@ -10,11 +10,12 @@ import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline } from '@slideforge/motion';
 import { auditDeckPreflight, critiqueSlideDesign, validateSlideQuality } from '@slideforge/quality';
+import type { CritiqueIssue } from '@slideforge/quality';
 import { renderSvg } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
-import { iconCount, searchIcons as searchLucideIcons } from '@slideforge/visuals';
+import { iconCount, searchIcons as searchLucideIcons, validateChartData } from '@slideforge/visuals';
 import { Artifacts } from './artifacts.js';
 import { compileSlide } from './compile.js';
 import { JobManager } from './jobs.js';
@@ -31,6 +32,10 @@ export { ImageError, StudioError, ArchiveError };
 export { localeTagSchema } from '@slideforge/contracts';
 export { writeDatabaseSnapshot } from '@slideforge/storage';
 export { maxArchiveBytes } from '@slideforge/importer';
+
+function chartCritiqueIssues(slide: Slide): CritiqueIssue[] {
+  return validateChartData(slide).map((issue) => ({ ...issue, category: 'communication', severity: 'error' }));
+}
 
 function deterministicUuid(seed: string) {
   const bytes = createHash('sha256').update(seed).digest('hex');
@@ -169,7 +174,7 @@ export class Studio {
         }
       }
     }
-    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'updateSmartItems', 'updateSlide', 'updateVisualData']);
+    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'setSlideLayout', 'updateSmartItems', 'updateSlide', 'updateVisualData']);
     const motionChecks = new Set(['updateMotion', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
     const changed = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
       'slideId' in item && layoutChecks.has(item.operation)).map(({ slideId }) => slideId));
@@ -240,7 +245,13 @@ export class Studio {
   }
 
   listTemplates() {
-    return templateRegistry.map(({ id, label, maxItems, capability, role }) => ({ id, label, maxItems, capability, role }));
+    return templateRegistry.map(({ id, label, maxItems, capability, role }) => {
+      const supportedLayouts = describeTemplate(id).supportedLayouts ?? ['default'];
+      const itemLimitsByLayout = id === 'stackDiagram'
+        ? Object.fromEntries(supportedLayouts.map((layout) => [layout, stackItemRange(layout).max]))
+        : undefined;
+      return { id, label, maxItems, capability, role, supportedLayouts, itemLimitsByLayout };
+    });
   }
 
   getTemplate(id: TemplateChoice['id']) {
@@ -303,7 +314,9 @@ export class Studio {
 
   inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: { index?: number; total?: number }) {
     const scene = compileSlide(slide, undefined, locale, deckTheme, context);
-    return validateSlideQuality(slide, scene);
+    const quality = validateSlideQuality(slide, scene);
+    const chart = validateChartData(slide);
+    return { ok: quality.ok && chart.length === 0, diagnostics: [...quality.diagnostics, ...chart] };
   }
 
   validateDeck(deckId: string, revision?: number, locales?: LocaleTag[]) {
@@ -325,7 +338,7 @@ export class Studio {
     const lang = locale ?? deck.sourceLocale ?? 'en-US';
     const localized = localizedSlide(deck, slide, lang);
     const scene = compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide));
-    return critiqueSlideDesign(localized, scene, localizationAuditIssues(deck, slide, lang), lang);
+    return critiqueSlideDesign(localized, scene, [...localizationAuditIssues(deck, slide, lang), ...chartCritiqueIssues(localized)], lang);
   }
 
   preflightDeck(deckId: string, revision?: number, locale?: LocaleTag) {
@@ -338,16 +351,19 @@ export class Studio {
         return {
           slide: localized,
           scene: compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide)),
-          issues: localizationAuditIssues(deck, slide, lang),
+          issues: [...localizationAuditIssues(deck, slide, lang), ...chartCritiqueIssues(localized)],
         };
       });
     return auditDeckPreflight(deck, compiled, lang);
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {
+    const [chartIssue] = validateChartData(slide);
+    if (chartIssue) return { issue: chartIssue.code };
     const plan = planSlide(slide);
     const scene = compileSlide(slide, plan, locale);
     if (!plan.canFit || inspectTextGeometry(scene).length > 0) return { issue: 'LAYOUT_OVERFLOW' };
+    if (scene.marks.some((mark) => mark.kind === 'text' && mark.truncated)) return { issue: 'TRUNCATED_VISUAL_TEXT' };
     return { renderSha256: createHash('sha256').update(renderSvg(scene)).digest('hex') };
   }
 

@@ -49,15 +49,15 @@ export function planTitleCover(slide: Slide, displayFont: FontFamily = 'sans') {
   for (let start = 0; start < items.length; start += columns) {
     const row = items.slice(start, start + columns).map((item, column) => {
       const left = x + column * (itemWidth + gap);
-      const title = item.title ? layoutText(item.title, left, rowTop + 38, itemWidth, 26, 34, 700) : [];
+      const title = item.title ? layoutText(item.title, left, rowTop + 48, itemWidth, 26, 34, 700) : [];
       const body = item.body
-        ? layoutText(item.body, left, (title.at(-1)?.y ?? rowTop) + 33, itemWidth, 22, 29, 400) : [];
+        ? layoutText(item.body, left, (title.at(-1)?.y ?? rowTop) + 34, itemWidth, 22, 29, 400) : [];
       return { x: left, title, body };
     });
     details.push(...row);
     rowTop = Math.max(rowTop, ...row.map(({ title, body }) => bottom([...title, ...body]))) + 24;
   }
-  const detailTop = Math.max(bodyBottom + 68, 940 - rowTop);
+  const detailTop = Math.max(bodyBottom + 72, 910 - rowTop);
   const coverDetails = details.map(({ x, title, body }) => ({ x, title: translate(title, detailTop), body: translate(body, detailTop) }));
 
   const artColumns = images.length === 4 ? 2 : 1;

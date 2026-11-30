@@ -38,7 +38,9 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
   const current = options?.find(({ id }) => id === config.id);
   const changedIntersections = JSON.stringify(intersections) !== JSON.stringify(originalIntersections);
   const dirty = JSON.stringify(config) !== JSON.stringify(initial) || JSON.stringify(items) !== JSON.stringify(slide.items ?? []) || changedIntersections;
-  const overLimit = items.length > (current?.maxItems ?? 0);
+  const layout = initial.id === config.id ? slide.layout ?? 'default' : 'default';
+  const maxItems = current?.itemLimitsByLayout?.[layout] ?? current?.maxItems ?? 0;
+  const overLimit = items.length > maxItems;
   const editingIntersections = config.id === 'vennDiagram' || changedIntersections;
   const invalidIntersections = editingIntersections && intersections.some(({ setIds }) =>
     setIds.length < 2 || setIds.length > 4 || setIds.some((id) => !items.some((item) => item.id === id)));
@@ -135,7 +137,7 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
             <option value="bullet">{t('Bullet')}</option><option value="number">{t('Number')}</option><option value="check">{t('Check')}</option>
           </select></label>
         </>}
-        {overLimit && <p className="problem">This template supports up to {current?.maxItems} groups. Remove groups or choose a different template.</p>}
+        {overLimit && <p className="problem">{t('This layout supports up to {count} groups.', { count: String(maxItems) })}</p>}
         {items.map((item, index) => <fieldset key={item.id} className="template-item">
           <legend>Group {index + 1}</legend>
           <label>Group {index + 1} heading<input required maxLength={100} value={item.title}
@@ -150,7 +152,7 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
           }}><option value="circle">Circle</option><option value="check">{t('Check')}</option><option value="diamond">Diamond</option></select></label>}
           <button type="button" className="secondary" onClick={() => setItems((previous) => previous.filter(({ id }) => id !== item.id))}>Remove group {index + 1}</button>
         </fieldset>)}
-        {current && current.maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= current.maxItems}
+        {current && maxItems > 0 && <button type="button" className="secondary" disabled={items.length >= maxItems}
           onClick={() => setItems((previous) => [...previous, { id: crypto.randomUUID(), title: '', body: '' }])}>{t('Add group')}</button>}
         {editingIntersections && <SetIntersectionFields items={items} intersections={intersections} change={setIntersections} />}
         {invalidIntersections && <p role="status">{t('Choose at least two existing sets for each intersection.')}</p>}

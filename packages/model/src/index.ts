@@ -58,9 +58,13 @@ function applyDeckOrSectionCommand(draft: Deck, command: SlideCommand): boolean 
       return true;
     case 'createTheme':
     case 'updateTheme':
-    case 'applyTheme':
       draft.theme = command.theme;
       return true;
+    case 'applyTheme': {
+      const { brand, master } = draft.theme ?? {};
+      draft.theme = { ...(brand && { brand }), ...(master && { master }), ...command.theme };
+      return true;
+    }
     case 'upsertSource': {
       const existing = draft.sources ?? [];
       const index = existing.findIndex((s) => s.id === command.source.id);

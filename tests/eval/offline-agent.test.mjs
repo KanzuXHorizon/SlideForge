@@ -62,6 +62,25 @@ test('layout repair changes structure and preserves supplied item text', () => {
   }
 });
 
+test('repair reports missing chart data without replacing the chart or editing its revision', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const created = studio.execute({ operation: 'createDeck', requestId: 'data-repair-deck', title: 'Chart draft' });
+    const slideId = created.slides[0].id;
+    const draft = studio.execute({
+      operation: 'batch_commands', deckId: created.id, expectedRevision: created.revision, requestId: 'data-repair-chart',
+      commands: [{ operation: 'switchTemplate', slideId, template: { id: 'chart_column' } }],
+    });
+    const result = repairSlideOffline(studio, {
+      deckId: draft.id, expectedRevision: draft.revision, slideId, requestId: 'data-repair',
+    });
+    assert.deepEqual(result, { status: 'quality-failed', attempts: ['current'], issue: 'MISSING_DATA' });
+    assert.deepEqual(studio.get(draft.id), draft);
+  } finally {
+    studio.close();
+  }
+});
+
 test('unrepairable content and invalid provider-shaped input commit no partial deck', () => {
   const studio = new Studio(':memory:');
   try {

@@ -11,40 +11,55 @@ async function start(db) {
     env: { ...process.env, SLIDEFORGE_DB: db, SLIDEFORGE_PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const output = await Promise.race([
-    once(child.stdout, 'data'),
-    once(child, 'exit').then(([code]) => { throw new Error(`Server exited: ${code}`); }),
-  ]);
-  const origin = String(output[0]).trim();
-  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
-  const shell = await fetch(origin);
-  const cookie = shell.headers.get('set-cookie')?.split(';')[0];
-  assert.ok(cookie);
-  return {
-    request(path, body, requestOrigin = origin) {
-      return fetch(origin + path, body === undefined ? { headers: { Cookie: cookie } } : {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: requestOrigin, Cookie: cookie },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(5000),
-      });
-    },
-    async stop() {
-      const exited = once(child, 'exit');
-      child.kill();
-      await exited;
-    },
-  };
+  async function stop() {
+    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
+    const exited = once(child, 'exit', { signal: AbortSignal.timeout(5000) });
+    child.kill();
+    await exited;
+  }
+  try {
+    const signal = AbortSignal.timeout(5000);
+    const [data] = await Promise.race([
+      once(child.stdout, 'data', { signal }),
+      once(child, 'exit', { signal }).then(([code]) => { throw new Error(`Server exited: ${code}`); }),
+    ]);
+    const origin = String(data).trim();
+    assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+    const shell = await fetch(origin, { signal });
+    const cookie = shell.headers.get('set-cookie')?.split(';')[0];
+    await shell.arrayBuffer();
+    assert.ok(cookie);
+    return {
+      request(path, body, requestOrigin = origin) {
+        const cookieHeader = { Cookie: cookie };
+        const requestSignal = AbortSignal.timeout(5000);
+        return fetch(origin + path, body === undefined ? { headers: cookieHeader, signal: requestSignal } : {
+          method: 'POST',
+          headers: { ...cookieHeader, 'Content-Type': 'application/json', Origin: requestOrigin },
+          body: JSON.stringify(body),
+          signal: requestSignal,
+        });
+      },
+      stop,
+    };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
 }
 
 test('typed edits survive process restart and produce the same audience scene', { timeout: 15000 }, async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'slideforge-'));
   const db = join(folder, 'studio.sqlite');
-  let server = await start(db);
+  let server;
   t.after(async () => {
-    await server.stop();
-    await rm(folder, { recursive: true });
+    try {
+      await server?.stop();
+    } finally {
+      await rm(folder, { recursive: true });
+    }
   });
+  server = await start(db);
   const create = { operation: 'createDeck', title: 'Field study', requestId: 'create-1' };
   assert.equal((await server.request('/api/commands', create, 'https://unrelated.example')).status, 403);
   const created = await server.request('/api/commands', create);

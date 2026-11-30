@@ -35,7 +35,7 @@ Produce source-grounded, visually compelling 16:9 presentations—not generic ca
 | `charts.md` | Choosing and configuring column, bar, line, area, waterfall, scatter, and KPI visuals |
 | `images-and-assets.md` | Importing local images via `import_asset` and framing media slides |
 | `speaker-notes.md` | Writing spoken scripts, delivery cues, and preserving presenter privacy |
-| `visual-quality.md` | Running the 5 validation layers, 28-point rubric, and inspect-repair loop |
+| `visual-quality.md` | Running the 5 validation layers, heuristic deck rubric and visual review standards, and inspect-repair loop |
 | `export-fidelity.md` | Understanding PPTX/PDF/SVG/PNG/HTML limits and fidelity diagnostics |
 | `anti-patterns.md` | Detecting and eliminating AI slop, biased comparisons, and decorative clutter |
 | `examples/README.md` | Inspecting executable golden JSON recipes and negative→repaired fixes |
