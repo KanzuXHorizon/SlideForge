@@ -465,6 +465,31 @@ test('full 67-op action-parity matrix executes cleanly via MCP with lock and CAS
     assert.equal(dupDeck.id, dupId);
     await batch([{ operation: 'copySlidesAcrossDecks', sourceDeckId: dupId, slideIds: [dupDeck.slides[0].id] }]);
 
+    const receiving = (await call('create_deck', { title: 'Independent destination', requestId: req() })).deck;
+    const copy = { operation: 'copySlidesAcrossDecks', sourceDeckId: deckId, sourceRevision: deck.revision, slideIds: [s3] };
+    const request = { deckId: receiving.id, expectedRevision: receiving.revision, requestId: req(), commands: [copy] };
+    const planned = await call('preview_commands', request);
+    assert.equal(planned.slides.length, 2);
+    const failed = await client.callTool({
+      name: 'batch_commands', arguments: { ...request, commands: [{ ...copy, sourceRevision: deck.revision - 1 }] },
+    });
+    assert.equal(failed.structuredContent.code, 'conflict');
+    const copied = (await call('batch_commands', request)).deck;
+    assert.equal(copied.slides[1].id, planned.slides[1].slideId);
+    assert.deepEqual(copied.slides[1].shapes, deck.slides.find(({ id }) => id === s3).shapes);
+    assert.deepEqual(copied.assets, [asset2]);
+    assert.deepEqual((await call('batch_commands', request)).deck, copied);
+    const portable = await call('create_backup', { deckId: copied.id, requestId: req() });
+    const packageResource = await client.readResource({ uri: portable.artifact.uri });
+    const independent = new Studio(':memory:');
+    try {
+      const restored = await independent.importNative(Buffer.from(packageResource.contents[0].blob, 'base64'));
+      assert.deepEqual(restored.assets, [asset2]);
+      assert.match(independent.slideSvg(restored.id, restored.slides[1].id), /aria-label="Mẫu ảnh"/u);
+    } finally {
+      independent.close();
+    }
+
     // Backup, export, importDeck
     const backup = await call('create_backup', { deckId, requestId: req() });
     seenOps.add('createBackup');

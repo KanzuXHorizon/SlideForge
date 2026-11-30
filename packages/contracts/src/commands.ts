@@ -162,7 +162,10 @@ export const slideCommandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('createTheme'), theme: themeSchema }),
   z.strictObject({ operation: z.literal('updateTheme'), theme: themeSchema }),
   z.strictObject({ operation: z.literal('applyTheme'), theme: themeSchema }),
-  z.strictObject({ operation: z.literal('copySlidesAcrossDecks'), sourceDeckId: entityId, slideIds: z.array(entityId).min(1).max(50), afterId: entityId.optional() }),
+  z.strictObject({
+    operation: z.literal('copySlidesAcrossDecks'), sourceDeckId: entityId, sourceRevision: z.number().int().positive().optional(),
+    slideIds: z.array(entityId).min(1).max(50), afterId: entityId.optional(),
+  }),
   z.strictObject({ operation: z.literal('addSlide'), slideId: entityId, afterId: entityId.optional(), template: templateChoiceSchema.optional() }),
   z.strictObject({ operation: z.literal('duplicateSlide'), slideId: entityId, newSlideId: entityId }),
   z.strictObject({ operation: z.literal('reorderSlides'), order: z.array(entityId).min(1).max(200) }),

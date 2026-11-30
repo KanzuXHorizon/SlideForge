@@ -123,7 +123,7 @@
     {
       "operation": "copySlidesAcrossDecks",
       "mcpTool": "batch_commands",
-      "uiSurface": "editor/library/presenter as applicable",
+      "uiSurface": "Studio slide-actions destination picker",
       "scope": "cross-deck",
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },

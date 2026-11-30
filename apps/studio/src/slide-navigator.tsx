@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent } from 'react';
 import type { Deck, Slide, SlideCommand } from '@slideforge/contracts';
 import { svgUrl } from './client';
 import { useLocale } from './locale';
+import { CopySlidesDialog } from './copy-slides-dialog';
 
 export type NavigationMode = 'rail' | 'outline' | 'grid';
 const displayModes: Array<{ id: NavigationMode; label: 'Rail' | 'Outline' | 'Grid' }> = [
@@ -27,6 +28,8 @@ export function SlideNavigator({ deck, active, selected, disabled, hidden, mode,
   const [query, setQuery] = useState('');
   const [jump, setJump] = useState('');
   const [showTrash, setShowTrash] = useState(false);
+  const [copyIds, setCopyIds] = useState<string[]>();
+  const copyTrigger = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const anchor = useRef(selected);
   const needle = query.trim().toLocaleLowerCase();
@@ -152,6 +155,8 @@ export function SlideNavigator({ deck, active, selected, disabled, hidden, mode,
         <summary>{t("Slide actions")}</summary>
         {selection.size > 0 && <p>{t('{count} selected', { count: checked.length })}</p>}
         <button type="button" disabled={disabled || deck.slides.length >= 200} onClick={() => { void insert(true); }}>{t("Duplicate slide")}</button>
+        <button ref={copyTrigger} type="button" disabled={disabled || !checked.length || checked.length > 50}
+          onClick={() => setCopyIds(checked.map(({ id }) => id))}>{t('Copy to another presentation')}</button>
         <button type="button" disabled={disabled || selectedIndex < 1} onClick={() => move(-1)}>{t("Move earlier")}</button>
         <button type="button" disabled={disabled || selectedIndex >= active.length - 1} onClick={() => move(1)}>{t("Move later")}</button>
         <button type="button" disabled={disabled || checked.length > 40} onClick={() => {
@@ -172,6 +177,10 @@ export function SlideNavigator({ deck, active, selected, disabled, hidden, mode,
         </ul>}
       </details>
     </div>
+    {copyIds && <CopySlidesDialog source={deck} slideIds={copyIds} onClose={() => {
+      setCopyIds(undefined);
+      copyTrigger.current?.focus();
+    }} />}
     <div className="slide-viewport" ref={viewport} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>
       {found.length === 0 && <p className="muted">{t("No matching slides.")}</p>}
       <div className="slide-rows" style={{

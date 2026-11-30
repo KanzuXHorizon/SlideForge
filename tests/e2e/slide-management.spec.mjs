@@ -5,8 +5,107 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { test, expect } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
+import JSZip from 'jszip';
+import { AxeBuilder } from '@axe-core/playwright';
 
 const entity = (index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+
+test('copies selected slides and their image into another presentation', async ({ page }, testInfo) => {
+  const { origin, close } = await launchStudio('copy-slides');
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(origin);
+    const post = async (route, options) => {
+      const res = await page.request.post(origin + route, {
+        ...options, headers: { Origin: origin, ...options.headers },
+      });
+      expect(res.ok(), await res.text()).toBe(true);
+      return res.json();
+    };
+    const command = (data) => post('/api/commands', { data });
+    const read = async (id) => (await page.request.get(`${origin}/api/decks/${id}`)).json();
+    const source = await command({ operation: 'createDeck', requestId: 'source', title: 'Nghiên cứu thực địa', locale: 'vi-VN' });
+    const destination = await command({ operation: 'createDeck', requestId: 'destination', title: 'Báo cáo học kỳ', locale: 'vi-VN' });
+    const resource = await post('/api/assets/import', {
+      data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#155B98"/></svg>'),
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
+    const first = source.slides[0].id;
+    const second = entity(805);
+    const shape = {
+      id: entity(806), shape: 'image', assetSha256: resource.sha256, fill: '#ffffff', alt: 'Bản đồ khu khảo sát',
+      geometry: { x: 100, y: 400, width: 560, height: 280 }, crop: { x: 0.25, y: 0, width: 0.75, height: 1 },
+    };
+    const seeded = await command({
+      operation: 'batch_commands', requestId: 'seed-copy', deckId: source.id, expectedRevision: source.revision,
+      commands: [
+        { operation: 'updateText', slideId: first, title: 'Khu khảo sát', body: '' },
+        { operation: 'insertElement', slideId: first, element: shape },
+        { operation: 'updateNotes', slideId: first, notes: 'Phần ghi chú khảo sát' },
+        { operation: 'addSlide', slideId: second },
+        { operation: 'updateText', slideId: second, title: 'Kết quả', body: 'Sáu điểm quan sát' },
+      ],
+    });
+    await page.goto(`${origin}/deck/${source.id}`);
+    await page.getByRole('button', { name: '2. Kết quả' }).click({ modifiers: ['Shift'] });
+    await page.getByText('Slide actions', { exact: true }).click();
+    const trigger = page.getByRole('button', { name: 'Copy to another presentation' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Copy to another presentation' });
+    await expect(dialog.getByRole('option', { name: destination.title })).toBeAttached();
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await page.getByRole('combobox', { name: 'Interface language' }).selectOption('vi-VN');
+    await page.getByRole('button', { name: 'Sao chép sang bài trình chiếu khác' }).click();
+    const picker = page.getByRole('combobox', { name: 'Bài trình chiếu đích' });
+    await picker.selectOption(destination.id);
+    await page.screenshot({ path: testInfo.outputPath('cross-deck-copy-vi.png') });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(axe.violations.map(({ id }) => id)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('cross-deck-copy-vi-dark.png') });
+    await command({
+      operation: 'batch_commands', requestId: 'edit-destination', deckId: destination.id, expectedRevision: destination.revision,
+      commands: [{ operation: 'renameDeck', title: 'Báo cáo cuối kỳ' }],
+    });
+    await page.getByRole('button', { name: 'Sao chép trang chiếu', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('This presentation changed.');
+    expect((await read(destination.id)).slides).toHaveLength(1);
+    await page.getByRole('button', { name: 'Tải lại danh sách bài trình chiếu' }).click();
+    await expect(picker.locator('option:checked')).toHaveText('Báo cáo cuối kỳ');
+    const started = performance.now();
+    await page.getByRole('button', { name: 'Sao chép trang chiếu', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Đã sao chép 2 trang chiếu.' })).toBeVisible();
+    console.log(JSON.stringify({ copySelectedSlides: 2, browserClickToFeedbackMs: Math.round(performance.now() - started) }));
+    const copied = await read(destination.id);
+    expect(copied.slides.map(({ title }) => title)).toEqual(['', 'Khu khảo sát', 'Kết quả']);
+    expect(copied.slides[1]).toMatchObject({ shapes: [shape], notes: 'Phần ghi chú khảo sát' });
+    expect(copied.slides[1].id).not.toBe(first);
+    expect(copied.assets).toEqual([resource]);
+    expect(await read(source.id)).toEqual(seeded);
+    const open = page.getByRole('link', { name: 'Mở bài trình chiếu đích' });
+    await expect(open).toBeFocused();
+    await open.click();
+    await page.getByRole('button', { name: '2. Khu khảo sát' }).click();
+    const svg = await page.request.get(`${origin}/api/decks/${destination.id}/slides/${copied.slides[1].id}/svg`);
+    expect(await svg.text()).toContain('aria-label="Bản đồ khu khảo sát"');
+    const pptx = await post('/api/export', {
+      data: { deckId: destination.id, expectedRevision: copied.revision, format: 'pptx' },
+    });
+    const zip = await JSZip.loadAsync(Buffer.from(pptx.base64, 'base64'));
+    expect(await zip.file('ppt/slides/slide2.xml').async('string')).toContain('descr="Bản đồ khu khảo sát"');
+    expect(Object.keys(zip.files).some((name) => /^ppt\/media\/.+\.svg$/u.test(name))).toBe(true);
+    await page.getByRole('button', { name: 'Hoàn tác' }).click();
+    await expect.poll(async () => (await read(destination.id)).slides.length).toBe(1);
+  } finally {
+    await close();
+  }
+});
 
 test('the library moves and restores a deck with its identity and slide content', async ({ page }) => {
   const app = await launchStudio('deck-trash');

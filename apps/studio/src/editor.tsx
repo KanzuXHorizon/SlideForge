@@ -156,7 +156,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     const onKey = (event: KeyboardEvent) => {
       if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (!busy && !hasDraft) setPaletteOpen((prev) => !prev);
+        if (!busy && !hasDraft && !document.querySelector('dialog:modal')) setPaletteOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKey);

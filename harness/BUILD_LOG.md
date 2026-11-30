@@ -196,3 +196,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 
 - Crop, reset, replacement and alt text use existing revision-checked commands. Studio browser coverage exercised keyboard focus, validation, undo, redo and reload. The SDK confirmed semantic updates and typed rejection of invalid crop and missing assets.
 - SVG alt markup and PPTX editable crop/alt attributes passed format assertions. The selected-slide preview benchmark renders the same target output in 18.87 ms p95 versus 285.20 ms p95 for the full 24-slide render projection. See the [image editing review](reviews/studio-image-editing.md).
+- Clean `pnpm release:verify` exited 0 at `bf3fed18ea31add22ea3fa2a2806bdaf299c14c1` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 30 November 2026 · Copy slides between presentations
+
+- Added the Studio destination picker for selections of up to 50 slides, with keyboard focus restoration, explicit destination styling, and stale revision recovery. Browser evidence confirmed undo, alt text and embedded image media in PPTX. SDK coverage confirmed preview identity, stale source rejection, idempotency and a native backup restored into a new database.
+- The targeted browser test passed 1/1, the SDK suite passed 5/5, and build, lint and typecheck exited 0. See [screenshots, rating and source research](reviews/studio-cross-deck-copy.md).
