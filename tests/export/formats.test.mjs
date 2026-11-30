@@ -153,7 +153,7 @@ test('typed waterfall exports cumulative geometry as editable PowerPoint objects
   }
 });
 
-test('pyramid trapezoids and toothed/puzzle/cycle diagrams export to valid OOXML without flattening trapezoids to diamonds', async () => {
+test('pyramid trapezoids and toothed/puzzle/cycle diagrams and chart_area export cleanly to PPTX SVG without clipping or opacity loss', async () => {
   const studio = new Studio(':memory:');
   try {
     const start = studio.execute({ operation: 'createDeck', title: 'Diagram PPTX fidelity', requestId: 'diag-pptx-1' });
@@ -161,6 +161,7 @@ test('pyramid trapezoids and toothed/puzzle/cycle diagrams export to valid OOXML
     const s2 = '00000000-0000-4000-8000-000000000202';
     const s3 = '00000000-0000-4000-8000-000000000203';
     const s4 = '00000000-0000-4000-8000-000000000204';
+    const s5 = '00000000-0000-4000-8000-000000000205';
     const items = [
       { id: '00000000-0000-4000-8000-000000000301', title: 'Scope', body: 'Define boundaries.' },
       { id: '00000000-0000-4000-8000-000000000302', title: 'Measure', body: 'Collect baseline.' },
@@ -181,6 +182,16 @@ test('pyramid trapezoids and toothed/puzzle/cycle diagrams export to valid OOXML
         { operation: 'addSlide', slideId: s4, afterId: s3, template: { id: 'cycle_diagram' } },
         { operation: 'updateSlide', slideId: s4, title: 'Feedback Cycle' },
         { operation: 'updateSmartItems', slideId: s4, items },
+        { operation: 'addSlide', slideId: s5, afterId: s4, template: { id: 'chart_area' } },
+        { operation: 'updateSlide', slideId: s5, title: 'Quarterly Adoption' },
+        {
+          operation: 'updateVisualData',
+          slideId: s5,
+          visualData: {
+            categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+            series: [{ name: 'Adoption', values: [24, 38, 52, 68] }],
+          },
+        },
       ],
     });
     const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
@@ -195,6 +206,23 @@ test('pyramid trapezoids and toothed/puzzle/cycle diagrams export to valid OOXML
     assert.match(puzzleXml, /<a:t>Measure<\/a:t>/);
     assert.match(cycleXml, /prst="triangle"/);
     assert.match(cycleXml, /rot="\d+"/);
+
+    // Every embedded SVG media referenced by slide4 (cycle_diagram arcs) must include elliptical extrema
+    const cycleRels = await bundle.file('ppt/slides/_rels/slide4.xml.rels').async('string');
+    const cycleMedia = [...cycleRels.matchAll(/Target="\.\.\/media\/(image-[^"]+\.svg)"/gu)].map((m) => m[1]);
+    assert.ok(cycleMedia.length >= 3);
+    for (const file of cycleMedia) {
+      const svg = await bundle.file(`ppt/media/${file}`).async('string');
+      if (!svg.includes('<path d="M ')) continue;
+      const [, , , vbW, vbH] = svg.match(/viewBox="([^ ]+) ([^ ]+) ([^ ]+) ([^ ]+)"/) ?? [];
+      assert.ok(Number(vbW) >= 40 && Number(vbH) >= 35, `Cycle arc SVG ${file} viewBox too narrow/flat (likely clipped extrema): ${vbW}x${vbH}`);
+    }
+
+    // Embedded vector marks for chart_area must preserve translucent area opacity="0.22"
+    const areaRels = await bundle.file('ppt/slides/_rels/slide5.xml.rels').async('string');
+    const areaMedia = [...areaRels.matchAll(/Target="\.\.\/media\/(image-[^"]+\.svg)"/gu)].map((m) => m[1]);
+    const areaSvgs = await Promise.all(areaMedia.map((f) => bundle.file(`ppt/media/${f}`).async('string')));
+    assert.ok(areaSvgs.some((s) => /opacity="0\.22"/.test(s)), 'Expected translucent opacity="0.22" on exported chart_area polygon');
   } finally {
     studio.close();
   }

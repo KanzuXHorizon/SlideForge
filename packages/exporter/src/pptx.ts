@@ -51,19 +51,22 @@ function escapeXml(value: string): string {
 
 function vectorMarkSvg(mark: Mark): string {
   const stroke = 'stroke' in mark && mark.stroke ? ` stroke="${escapeXml(mark.stroke)}" stroke-width="${mark.strokeWidth ?? 2}"` : '';
+  const dash = 'strokeDasharray' in mark && mark.strokeDasharray ? ` stroke-dasharray="${escapeXml(mark.strokeDasharray)}"` : '';
   const cap = 'strokeLinecap' in mark && mark.strokeLinecap ? ` stroke-linecap="${mark.strokeLinecap}"` : '';
   const join = 'strokeLinejoin' in mark && mark.strokeLinejoin ? ` stroke-linejoin="${mark.strokeLinejoin}"` : '';
+  const opacity = 'opacity' in mark && mark.opacity !== undefined && mark.opacity !== 1 ? ` opacity="${mark.opacity}"` : '';
+  const attrs = `${stroke}${dash}${cap}${join}${opacity}`;
   switch (mark.kind) {
     case 'path':
-      return `<path d="${escapeXml(mark.d)}" fill="${mark.fill ? escapeXml(mark.fill) : 'none'}"${stroke}${cap}${join}/>`;
+      return `<path d="${escapeXml(mark.d)}" fill="${mark.fill ? escapeXml(mark.fill) : 'none'}"${attrs}/>`;
     case 'line':
-      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}"${stroke}${cap}/>`;
+      return `<line x1="${mark.x1}" y1="${mark.y1}" x2="${mark.x2}" y2="${mark.y2}"${attrs}/>`;
     case 'rect':
-      return `<rect x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" rx="${mark.radius ?? 0}" fill="${escapeXml(mark.fill)}"${stroke}/>`;
+      return `<rect x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" rx="${mark.radius ?? 0}" fill="${escapeXml(mark.fill)}"${attrs}/>`;
     case 'ellipse':
-      return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escapeXml(mark.fill)}"${stroke}/>`;
+      return `<ellipse cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" rx="${mark.width / 2}" ry="${mark.height / 2}" fill="${escapeXml(mark.fill)}"${attrs}/>`;
     case 'polygon':
-      return `<polygon points="${mark.points.map(([px, py]) => `${px},${py}`).join(' ')}" fill="${escapeXml(mark.fill)}"${stroke}/>`;
+      return `<polygon points="${mark.points.map(([px, py]) => `${px},${py}`).join(' ')}" fill="${escapeXml(mark.fill)}"${attrs}/>`;
     default:
       return '';
   }

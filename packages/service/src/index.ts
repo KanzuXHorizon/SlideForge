@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
-import { slideThemeList } from '@slideforge/design-tokens';
+import { resolveSlideTheme, slideThemeList } from '@slideforge/design-tokens';
 import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
@@ -163,14 +163,16 @@ export class Studio {
   }
 
   private validateBatchEdits(deck: Deck, batch: ReadonlyArray<SlideCommand>) {
+    const theme = resolveSlideTheme(deck.theme);
+    const sourceLocale = deck.sourceLocale ?? 'en-US';
     for (const item of batch) {
       if (item.operation !== 'reviewTranslation') continue;
       const candidate = deck.slides.find(({ id }) => id === item.slideId)!;
       validateTranslation(deck, candidate, item.locale, item.translation);
       if (item.translation.status === 'approved') {
         const localized = localizedSlide(deck, candidate, item.locale);
-        const layout = planSlide(localized);
-        if (!layout.canFit || inspectTextGeometry(compileSlide(localized, layout, item.locale)).length) {
+        const layout = planSlide(localized, theme.displayFont);
+        if (!layout.canFit || inspectTextGeometry(compileSlide(localized, layout, item.locale, deck.theme, this.slideContext(deck, candidate))).length) {
           throw new StudioError('invalid', 'The approved translation exceeds the slide layout. Keep it as a draft and revise it.');
         }
       }
@@ -184,8 +186,9 @@ export class Studio {
     for (const slide of deck.slides) if (slide.motion && affected.has(slide.id)) this.validateMotion(slide.motion, slide);
     if (deck.slides.some((slide) => {
       if (!changed.has(slide.id)) return false;
-      const plan = planSlide(slide);
-      return !plan.canFit || inspectTextGeometry(compileSlide(slide, plan)).length > 0;
+      const localized = localizedSlide(deck, slide, sourceLocale);
+      const plan = planSlide(localized, theme.displayFont);
+      return !plan.canFit || inspectTextGeometry(compileSlide(localized, plan, sourceLocale, deck.theme, this.slideContext(deck, slide))).length > 0;
     })) {
       throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
     }
@@ -381,11 +384,12 @@ export class Studio {
     return auditDeckPreflight(deck, compiled, lang);
   }
 
-  checkDraftSlide(slide: Slide, locale: LocaleTag): { renderSha256?: string; issue?: string } {
+  checkDraftSlide(slide: Slide, locale: LocaleTag, deckTheme?: Deck['theme']): { renderSha256?: string; issue?: string } {
     const [chartIssue] = validateChartData(slide);
     if (chartIssue) return { issue: chartIssue.code };
-    const plan = planSlide(slide);
-    const scene = compileSlide(slide, plan, locale);
+    const theme = resolveSlideTheme(deckTheme);
+    const plan = planSlide(slide, theme.displayFont);
+    const scene = compileSlide(slide, plan, locale, deckTheme);
     if (!plan.canFit || inspectTextGeometry(scene).length > 0) return { issue: 'LAYOUT_OVERFLOW' };
     if (scene.marks.some((mark) => mark.kind === 'text' && mark.truncated)) return { issue: 'TRUNCATED_VISUAL_TEXT' };
     return { renderSha256: createHash('sha256').update(renderSvg(scene)).digest('hex') };
@@ -399,7 +403,7 @@ export class Studio {
       if (previous && previous.fingerprint !== inputHash) throw new StudioError('conflict', 'This generation request was already used.');
       if (previous) return previous.deck;
       if (this.store.get(deck.id)) throw new StudioError('conflict', 'Generated deck identity is already in use.');
-      if (deck.slides.some((slide) => !this.checkDraftSlide(slide, deck.sourceLocale ?? 'en-US').renderSha256)) {
+      if (deck.slides.some((slide) => !this.checkDraftSlide(slide, deck.sourceLocale ?? 'en-US', deck.theme).renderSha256)) {
         throw new StudioError('invalid', 'Generated slides failed layout review.');
       }
       this.store.append(deck, responseKey, inputHash, { cursor: deck.revision, parent: null, redo: null });

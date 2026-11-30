@@ -411,3 +411,47 @@ test('deck preflight catches unresolved slidePlaceholder, >1/3 template overuse,
     studio.close();
   }
 });
+
+test('negative boundaries: 0.25em tracking and compare-neutral clear anti-slop warnings, and long badges expand dynamically', () => {
+  const cleanScene = {
+    width: 1920,
+    height: 1080,
+    background: '#FAF7F2',
+    title: 'Clear boundaries',
+    marks: [
+      { kind: 'text', x: 80, y: 110, bounds: { x: 80, y: 86, width: 240, height: 28 }, text: 'OPTION QUESTION', size: 22, letterSpacing: 0.25, fill: '#1C1917', backgroundFill: '#FAF7F2', targetId: 'subtitle', textRole: 'chart' },
+      { kind: 'text', x: 80, y: 185, bounds: { x: 80, y: 132, width: 640, height: 60 }, text: 'Which is easier — A or B?', size: 54, fill: '#1C1917', backgroundFill: '#FAF7F2', targetId: 'title', textRole: 'heading' },
+    ],
+  };
+  const cleanCritique = critiqueSlideDesign({
+    id: 'poll-clean',
+    title: 'Which is easier — A or B?',
+    body: '',
+    rows: [],
+    template: { id: 'stackDiagram' },
+    layout: 'compare-neutral',
+    items: [
+      { id: '1', title: 'Option A', body: 'Dense sentence.', badge: 'OPTION ALPHA LONG' },
+      { id: '2', title: 'Option B', body: 'Clean phrase.', badge: 'OPTION BETA LONG' },
+    ],
+  }, cleanScene);
+  const codes = cleanCritique.issues.map(({ code }) => code);
+  assert.ok(!codes.includes('EXCESSIVE_LETTER_SPACING'));
+  assert.ok(!codes.includes('BIASED_COMPARISON_ACCENT'));
+
+  const neutralCompiled = compileSlide({
+    id: 'neutral-badge-fit',
+    title: 'Long badge fit',
+    body: '',
+    rows: [],
+    template: { id: 'stackDiagram' },
+    layout: 'compare-neutral',
+    items: [
+      { id: '1', title: 'Option A', body: 'First option.', badge: 'OPTION ALPHA' },
+      { id: '2', title: 'Option B', body: 'Second option.', badge: 'OPTION BETA' },
+    ],
+  });
+  const badgePill = neutralCompiled.marks.find((m) => m.kind === 'rect' && m.height === 42 && m.targetId === 'diagram');
+  assert.ok(badgePill && badgePill.width > 120, `Expected dynamically sized badge pill > 120px, got ${badgePill?.width}`);
+  assert.ok(!neutralCompiled.marks.some((m) => m.kind === 'text' && m.truncated));
+});

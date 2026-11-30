@@ -8,6 +8,8 @@ test-results/
 .env.*
 !.env.example
 fixtures/private/
+fixtures/public/beautiful-ai-agent-reference.zip
+fixtures/public/beautiful-ai-agent-reference/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

@@ -19,7 +19,7 @@ const manifest = {
   canvas: { width: 1920, height: 1080, safeMargin: 80, footerZone: { yMin: 944, yMax: 1000 } },
   themes: slideThemeList.map((t) => ({
     id: t.id,
-    label: t.label,
+    label: t.name,
     isDark: t.isDark,
     surfaceStyle: t.surfaceStyle,
     plotStyle: t.plotStyle,
@@ -66,7 +66,7 @@ const manifest = {
     return {
       id: t.id,
       role: t.role,
-      title: t.title,
+      title: t.label,
       whenToUse: d?.whenToUse,
       avoidWhen: d?.avoidWhen,
       supportedLayouts: d?.supportedLayouts ?? ['default'],

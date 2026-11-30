@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "6f11351",
+  "lastVerifiedCommit": "149c8d0",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -26,10 +26,11 @@
     "harness/reviews/localization-agent-exports.md",
     "harness/reviews/catalog-visuals-motion.md",
     "harness/reviews/mcp-parity-agent.md",
-    "harness/reviews/final-release-audit.md"
+    "harness/reviews/final-release-audit.md",
+    "harness/reviews/fpt-and-beautiful-ai.md"
   ],
   "blockers": [],
-  "nextAction": "Run full regression suite (pnpm verify and pnpm audit --prod) and hand back for final review.",
+  "nextAction": "Verified consolidated main checkout with single worktree; run pnpm release:verify on HEAD when confirming release readiness.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",
@@ -40,6 +41,6 @@
     "status": "verified",
     "baselineCommit": "89ef1e0d8cf8d2652d26c2fc5111ff0cfe3e588d",
     "evidence": "harness/reviews/fpt-and-beautiful-ai.md",
-    "nextAction": "Commit verified upgrades cleanly and confirm clean-checkout pnpm verify passes 49/49 mandatory requirements."
+    "nextAction": "Consolidated codex/fpt-parity-review into main, cleaned extra worktrees, resolved independent P1 review findings, and verified release checks."
   }
 }

@@ -17,6 +17,7 @@
   "themes": [
     {
       "id": "academic-professional",
+      "label": "Academic Professional",
       "isDark": false,
       "surfaceStyle": "bordered",
       "plotStyle": "framed",
@@ -28,6 +29,7 @@
     },
     {
       "id": "editorial-premium",
+      "label": "Editorial Premium",
       "isDark": false,
       "surfaceStyle": "open",
       "plotStyle": "open",
@@ -39,6 +41,7 @@
     },
     {
       "id": "modern-technology",
+      "label": "Modern Technology",
       "isDark": false,
       "surfaceStyle": "elevated",
       "plotStyle": "framed",
@@ -50,6 +53,7 @@
     },
     {
       "id": "scientific-research",
+      "label": "Scientific Research",
       "isDark": false,
       "surfaceStyle": "open",
       "plotStyle": "open",
@@ -61,6 +65,7 @@
     },
     {
       "id": "minimal-swiss",
+      "label": "Minimal Swiss",
       "isDark": false,
       "surfaceStyle": "swiss-sharp",
       "plotStyle": "open",
@@ -72,6 +77,7 @@
     },
     {
       "id": "dark-professional",
+      "label": "Dark Professional",
       "isDark": true,
       "surfaceStyle": "elevated",
       "plotStyle": "framed",
@@ -201,6 +207,7 @@
     {
       "id": "standard",
       "role": "visual",
+      "title": "Text and chart",
       "whenToUse": "Narrative prose or structured paragraphs (`text` with accent-ruled item blocks; `standard` for simple title+body+optional bar chart).",
       "avoidWhen": "Sequential workflows or comparative metrics better served by diagrams or charts.",
       "supportedLayouts": [
@@ -210,6 +217,7 @@
     {
       "id": "cover",
       "role": "visual",
+      "title": "Cover",
       "whenToUse": "Opening deck cover with title, subtitle, optional cover details (items), and optional cover artwork (reference.images).",
       "avoidWhen": "Body content slides, dense charts, or multi-step diagrams.",
       "supportedLayouts": [
@@ -219,6 +227,7 @@
     {
       "id": "list",
       "role": "visual",
+      "title": "List",
       "whenToUse": "Ordered agendas or scannable 1–3 column bullet/numbered/check lists (`textlist`, `list`, `agenda`).",
       "avoidWhen": "Concepts that benefit from spatial relationships, icons, or quantitative charts.",
       "supportedLayouts": [
@@ -228,6 +237,7 @@
     {
       "id": "cards",
       "role": "visual",
+      "title": "Cards",
       "whenToUse": "Parallel non-sequential themes or highlights (`textBoxGrid`, `cards`), optionally with `icon`, `badge`, and `state`.",
       "avoidWhen": "Using 3-card grids on every consecutive slide or forcing sequential steps into unordered cards.",
       "supportedLayouts": [
@@ -237,6 +247,7 @@
     {
       "id": "icon-grid",
       "role": "visual",
+      "title": "Icon grid",
       "whenToUse": "2–6 distinct narrative beats or pillars paired with semantic Lucide icons (`textgrid_vertical_icons`, `icon-grid`).",
       "avoidWhen": "Decorative icon clutter or items lacking meaningful visual concepts.",
       "supportedLayouts": [
@@ -246,6 +257,7 @@
     {
       "id": "process",
       "role": "visual",
+      "title": "Process",
       "whenToUse": "Sequential multi-step workflows (`step_chevrons`, `step_boxes`, `process`) with 3–6 clear phases and optional Lucide icons.",
       "avoidWhen": "Unordered items or branching conditional logic (use `flow_chart` for branching).",
       "supportedLayouts": [
@@ -255,6 +267,7 @@
     {
       "id": "big-numbers",
       "role": "visual",
+      "title": "KPI Grid",
       "whenToUse": "High-priority measured outcomes (`big-numbers`, `action-number`) with `visualData.metrics` and explicit units/deltas.",
       "avoidWhen": "Fabricated numbers or unverified estimates.",
       "supportedLayouts": [
@@ -266,6 +279,7 @@
     {
       "id": "title",
       "role": "visual",
+      "title": "Title Cover",
       "whenToUse": "Opening deck cover with title, subtitle, optional cover details (items), and optional cover artwork (reference.images).",
       "avoidWhen": "Body content slides, dense charts, or multi-step diagrams.",
       "supportedLayouts": [
@@ -276,6 +290,7 @@
     {
       "id": "agenda",
       "role": "visual",
+      "title": "Agenda",
       "whenToUse": "Ordered agendas or scannable 1–3 column bullet/numbered/check lists (`textlist`, `list`, `agenda`).",
       "avoidWhen": "Concepts that benefit from spatial relationships, icons, or quantitative charts.",
       "supportedLayouts": [
@@ -285,6 +300,7 @@
     {
       "id": "text",
       "role": "visual",
+      "title": "Rich Text",
       "whenToUse": "Narrative prose or structured paragraphs (`text` with accent-ruled item blocks; `standard` for simple title+body+optional bar chart).",
       "avoidWhen": "Sequential workflows or comparative metrics better served by diagrams or charts.",
       "supportedLayouts": [
@@ -294,6 +310,7 @@
     {
       "id": "textlist",
       "role": "visual",
+      "title": "Bullet List",
       "whenToUse": "Ordered agendas or scannable 1–3 column bullet/numbered/check lists (`textlist`, `list`, `agenda`).",
       "avoidWhen": "Concepts that benefit from spatial relationships, icons, or quantitative charts.",
       "supportedLayouts": [
@@ -303,6 +320,7 @@
     {
       "id": "textBoxGrid",
       "role": "visual",
+      "title": "Card Grid",
       "whenToUse": "Parallel non-sequential themes or highlights (`textBoxGrid`, `cards`), optionally with `icon`, `badge`, and `state`.",
       "avoidWhen": "Using 3-card grids on every consecutive slide or forcing sequential steps into unordered cards.",
       "supportedLayouts": [
@@ -313,6 +331,7 @@
     {
       "id": "textgrid_vertical_icons",
       "role": "visual",
+      "title": "Vertical Icon Grid",
       "whenToUse": "2–6 distinct narrative beats or pillars paired with semantic Lucide icons (`textgrid_vertical_icons`, `icon-grid`).",
       "avoidWhen": "Decorative icon clutter or items lacking meaningful visual concepts.",
       "supportedLayouts": [
@@ -324,6 +343,7 @@
     {
       "id": "textgrid_carousel",
       "role": "visual",
+      "title": "Media Carousel",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -335,6 +355,7 @@
     {
       "id": "textgrid_photos",
       "role": "visual",
+      "title": "Image + Text Grid",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -346,6 +367,7 @@
     {
       "id": "image",
       "role": "visual",
+      "title": "Hero Image",
       "whenToUse": "Hero photograph or editorial split composition (`photo-full-bleed` edge-to-edge gradient scrim, or `photo-split-left` / `photo-split-right` 50/50 split) using verified `visualData.mediaMeta.assetSha256`.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -360,6 +382,7 @@
     {
       "id": "collage",
       "role": "visual",
+      "title": "Photo Collage",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -371,6 +394,7 @@
     {
       "id": "headline2",
       "role": "visual",
+      "title": "Statement",
       "whenToUse": "Bold statement or closing takeaway slide; set `layout: \"light\"` for paper background, `\"manifesto\"` for ultra-high-scale editorial display + hairline rule, or omit for dark cover.",
       "avoidWhen": "Quantitative charts or multi-row content.",
       "supportedLayouts": [
@@ -382,6 +406,7 @@
     {
       "id": "section",
       "role": "visual",
+      "title": "Section Divider",
       "whenToUse": "Major section transitions between distinct chapters of a presentation.",
       "avoidWhen": "Short 4-5 slide talks that do not need chapter dividers.",
       "supportedLayouts": [
@@ -391,6 +416,7 @@
     {
       "id": "wordCloud",
       "role": "visual",
+      "title": "Word Cloud",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -402,6 +428,7 @@
     {
       "id": "product_laptop",
       "role": "visual",
+      "title": "Device Mockup",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -413,6 +440,7 @@
     {
       "id": "vennDiagram",
       "role": "visual",
+      "title": "Venn Diagram",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -424,6 +452,7 @@
     {
       "id": "xygraph",
       "role": "visual",
+      "title": "Scatter / Quadrant",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -435,6 +464,7 @@
     {
       "id": "swot_diagram",
       "role": "visual",
+      "title": "SWOT Analysis",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -446,6 +476,7 @@
     {
       "id": "thermometer",
       "role": "visual",
+      "title": "Progress Gauge",
       "whenToUse": "Progress gauges (`thermometer`), timers (`countdown`, `timer`), ROI formulas (`roi_calculator`), or offline web cards (`web-view`).",
       "avoidWhen": "Static decorative gauges without meaningful numbers.",
       "supportedLayouts": [
@@ -457,6 +488,7 @@
     {
       "id": "countdown",
       "role": "visual",
+      "title": "Countdown",
       "whenToUse": "Progress gauges (`thermometer`), timers (`countdown`, `timer`), ROI formulas (`roi_calculator`), or offline web cards (`web-view`).",
       "avoidWhen": "Static decorative gauges without meaningful numbers.",
       "supportedLayouts": [
@@ -468,6 +500,7 @@
     {
       "id": "timer",
       "role": "visual",
+      "title": "Session Timer",
       "whenToUse": "Progress gauges (`thermometer`), timers (`countdown`, `timer`), ROI formulas (`roi_calculator`), or offline web cards (`web-view`).",
       "avoidWhen": "Static decorative gauges without meaningful numbers.",
       "supportedLayouts": [
@@ -479,6 +512,7 @@
     {
       "id": "arrow_bars",
       "role": "visual",
+      "title": "Ranked Arrow Bars",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -490,6 +524,7 @@
     {
       "id": "radial_bar_chart",
       "role": "visual",
+      "title": "Polar Radial Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -501,6 +536,7 @@
     {
       "id": "pyramid",
       "role": "visual",
+      "title": "Hierarchy Pyramid",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -512,6 +548,7 @@
     {
       "id": "funnel",
       "role": "visual",
+      "title": "Vertical Funnel",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -523,6 +560,7 @@
     {
       "id": "target",
       "role": "visual",
+      "title": "Concentric Target",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -534,6 +572,7 @@
     {
       "id": "visual_percentage",
       "role": "visual",
+      "title": "Pictogram Percentage",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -545,6 +584,7 @@
     {
       "id": "dashboard",
       "role": "visual",
+      "title": "Dashboard",
       "whenToUse": "Combined summary pairing 2–3 concise cards (`items`) with quantitative `rows`.",
       "avoidWhen": "Non-quantitative narrative talks (do not fabricate metrics to fill a dashboard).",
       "supportedLayouts": [
@@ -554,6 +594,7 @@
     {
       "id": "chart_line",
       "role": "visual",
+      "title": "Line Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -565,6 +606,7 @@
     {
       "id": "chart_column",
       "role": "visual",
+      "title": "Column Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -576,6 +618,7 @@
     {
       "id": "chart_bar",
       "role": "visual",
+      "title": "Horizontal Bar Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -587,6 +630,7 @@
     {
       "id": "chart_waterfall",
       "role": "visual",
+      "title": "Waterfall Chart",
       "whenToUse": "Step-by-step cumulative bridges with typed `opening`, `change`, `subtotal`, and `total` stages in `visualData.waterfall`.",
       "avoidWhen": "Unrelated categories that do not sum cumulatively.",
       "supportedLayouts": [
@@ -598,6 +642,7 @@
     {
       "id": "chart_area",
       "role": "visual",
+      "title": "Area Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -609,6 +654,7 @@
     {
       "id": "chart_pie",
       "role": "visual",
+      "title": "Pie / Donut Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -620,6 +666,7 @@
     {
       "id": "gantt_chart",
       "role": "visual",
+      "title": "Gantt Schedule",
       "whenToUse": "Schedules, roadmaps, sprints, and task tracks (`gantt_chart`, `kanban`, `calendar-month`, `calendar-week`, `horizontal-task-list`).",
       "avoidWhen": "Abstract concepts without dates, lanes, or milestones.",
       "supportedLayouts": [
@@ -631,6 +678,7 @@
     {
       "id": "compare_circles",
       "role": "visual",
+      "title": "Proportional Circles",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -642,6 +690,7 @@
     {
       "id": "compare_radial_bars",
       "role": "visual",
+      "title": "Radial Comparison",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -653,6 +702,7 @@
     {
       "id": "compare_vertical_bars",
       "role": "visual",
+      "title": "Vertical Comparison",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -664,6 +714,7 @@
     {
       "id": "compare_horizontal_bars",
       "role": "visual",
+      "title": "Horizontal Comparison",
       "whenToUse": "2-series Before/After or baseline-vs-target gap comparisons rendered as a horizontal Dumbbell Chart with delta labels (or single-series ranked bars).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -675,6 +726,7 @@
     {
       "id": "compare_vertical_pictograph",
       "role": "visual",
+      "title": "Icon Comparison",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -686,6 +738,7 @@
     {
       "id": "slicechart",
       "role": "visual",
+      "title": "Segmented Ring",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -697,6 +750,7 @@
     {
       "id": "step_chevrons",
       "role": "visual",
+      "title": "Chevron Steps",
       "whenToUse": "Sequential multi-step workflows (`step_chevrons`, `step_boxes`, `process`) with 3–6 clear phases and optional Lucide icons.",
       "avoidWhen": "Unordered items or branching conditional logic (use `flow_chart` for branching).",
       "supportedLayouts": [
@@ -706,6 +760,7 @@
     {
       "id": "step_boxes",
       "role": "visual",
+      "title": "Process Cards",
       "whenToUse": "Sequential multi-step workflows (`step_chevrons`, `step_boxes`, `process`) with 3–6 clear phases and optional Lucide icons.",
       "avoidWhen": "Unordered items or branching conditional logic (use `flow_chart` for branching).",
       "supportedLayouts": [
@@ -715,6 +770,7 @@
     {
       "id": "step_circular",
       "role": "visual",
+      "title": "Circular Steps",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -726,6 +782,7 @@
     {
       "id": "hub_and_spoke",
       "role": "visual",
+      "title": "Hub & Spoke",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -737,6 +794,7 @@
     {
       "id": "flow_chart",
       "role": "visual",
+      "title": "Flowchart",
       "whenToUse": "Directed workflows, branching decision trees (`role: \"decision\"`), or focused single-task progressions (`variant: \"icon-above\"`, `status: \"active\" | \"planned\"`).",
       "avoidWhen": "Unconnected concepts with no sequential or causal relationship.",
       "supportedLayouts": [
@@ -748,6 +806,7 @@
     {
       "id": "timeline",
       "role": "visual",
+      "title": "Timeline",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -759,6 +818,7 @@
     {
       "id": "cycle_diagram",
       "role": "visual",
+      "title": "Cycle Diagram",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -770,6 +830,7 @@
     {
       "id": "connection_diagram",
       "role": "visual",
+      "title": "Many-to-One Diagram",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -781,6 +842,7 @@
     {
       "id": "roi_calculator",
       "role": "visual",
+      "title": "ROI Calculator",
       "whenToUse": "Progress gauges (`thermometer`), timers (`countdown`, `timer`), ROI formulas (`roi_calculator`), or offline web cards (`web-view`).",
       "avoidWhen": "Static decorative gauges without meaningful numbers.",
       "supportedLayouts": [
@@ -792,6 +854,7 @@
     {
       "id": "journey",
       "role": "visual",
+      "title": "Journey Map",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -803,6 +866,7 @@
     {
       "id": "contactus",
       "role": "visual",
+      "title": "Contact Slide",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -814,6 +878,7 @@
     {
       "id": "long_bio",
       "role": "visual",
+      "title": "Profile Bio",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -825,6 +890,7 @@
     {
       "id": "logogrid",
       "role": "visual",
+      "title": "Logo Grid",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -836,6 +902,7 @@
     {
       "id": "team",
       "role": "visual",
+      "title": "Team Grid",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -847,6 +914,7 @@
     {
       "id": "orgchart",
       "role": "visual",
+      "title": "Organization Chart",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -858,6 +926,7 @@
     {
       "id": "video",
       "role": "visual",
+      "title": "Video Poster",
       "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
@@ -869,6 +938,7 @@
     {
       "id": "table-v2",
       "role": "visual",
+      "title": "Data Table",
       "whenToUse": "Exact multi-column structured comparisons (`table-v2`) with explicit alignment and optional heatmap shading.",
       "avoidWhen": "Raw unformatted spreadsheet dumps exceeding readable projection density.",
       "supportedLayouts": [
@@ -880,6 +950,7 @@
     {
       "id": "slidePlaceholder",
       "role": "lifecycle",
+      "title": "Draft Placeholder",
       "whenToUse": "Explicit draft/pending placeholder (`slidePlaceholder`) during iterative deck construction.",
       "avoidWhen": "Finalized presentations ready for delivery.",
       "supportedLayouts": [
@@ -889,6 +960,7 @@
     {
       "id": "stackDiagram",
       "role": "visual",
+      "title": "Comparison Pillars",
       "whenToUse": "2-column neutral A/B comparisons (`compare-neutral` / `compare-clean`), Before → After shifts (`before-after` / `visual-before-after`), 1-active focus vs calm set-aside (`priority-focus`), or 3-pillar emphasized comparisons.",
       "avoidWhen": "Multi-step sequential flows with >4 steps or conditional branches.",
       "supportedLayouts": [
@@ -905,6 +977,7 @@
     {
       "id": "user_testimonial",
       "role": "visual",
+      "title": "Quote & Attribution",
       "whenToUse": "High-impact closing takeaways, key theses, or attributed quotations (`headline2` supports `layout: \"light\"` or dark cover, plus optional `visualData.subtitle` eyebrow and anchor `items`).",
       "avoidWhen": "Quantitative analysis or dense multi-item comparisons.",
       "supportedLayouts": [
@@ -914,6 +987,7 @@
     {
       "id": "calendar-month",
       "role": "visual",
+      "title": "Monthly Calendar",
       "whenToUse": "Schedules, roadmaps, sprints, and task tracks (`gantt_chart`, `kanban`, `calendar-month`, `calendar-week`, `horizontal-task-list`).",
       "avoidWhen": "Abstract concepts without dates, lanes, or milestones.",
       "supportedLayouts": [
@@ -925,6 +999,7 @@
     {
       "id": "calendar-week",
       "role": "visual",
+      "title": "Weekly Calendar",
       "whenToUse": "Schedules, roadmaps, sprints, and task tracks (`gantt_chart`, `kanban`, `calendar-month`, `calendar-week`, `horizontal-task-list`).",
       "avoidWhen": "Abstract concepts without dates, lanes, or milestones.",
       "supportedLayouts": [
@@ -936,6 +1011,7 @@
     {
       "id": "kanban",
       "role": "visual",
+      "title": "Kanban Board",
       "whenToUse": "Schedules, roadmaps, sprints, and task tracks (`gantt_chart`, `kanban`, `calendar-month`, `calendar-week`, `horizontal-task-list`).",
       "avoidWhen": "Abstract concepts without dates, lanes, or milestones.",
       "supportedLayouts": [
@@ -947,6 +1023,7 @@
     {
       "id": "horizontal-task-list",
       "role": "visual",
+      "title": "Task List",
       "whenToUse": "Schedules, roadmaps, sprints, and task tracks (`gantt_chart`, `kanban`, `calendar-month`, `calendar-week`, `horizontal-task-list`).",
       "avoidWhen": "Abstract concepts without dates, lanes, or milestones.",
       "supportedLayouts": [
@@ -958,6 +1035,7 @@
     {
       "id": "authoring",
       "role": "classic",
+      "title": "Classic Freeform Canvas",
       "whenToUse": "Freeform element canvas (`authoring`) only when semantic templates cannot express an art-directed composition.",
       "avoidWhen": "Reusable structured slides where layout constraints prevent overlap and overflow.",
       "supportedLayouts": [
@@ -967,6 +1045,7 @@
     {
       "id": "web-view",
       "role": "visual",
+      "title": "Web Reference",
       "whenToUse": "Progress gauges (`thermometer`), timers (`countdown`, `timer`), ROI formulas (`roi_calculator`), or offline web cards (`web-view`).",
       "avoidWhen": "Static decorative gauges without meaningful numbers.",
       "supportedLayouts": [
@@ -978,6 +1057,7 @@
     {
       "id": "action-number",
       "role": "visual",
+      "title": "Single Action Metric",
       "whenToUse": "High-priority measured outcomes (`big-numbers`, `action-number`) with `visualData.metrics` and explicit units/deltas.",
       "avoidWhen": "Fabricated numbers or unverified estimates.",
       "supportedLayouts": [
@@ -989,6 +1069,7 @@
     {
       "id": "world_map",
       "role": "visual",
+      "title": "Geographic Map",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -1000,6 +1081,7 @@
     {
       "id": "horizontal-funnel",
       "role": "visual",
+      "title": "Horizontal Funnel",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -1011,6 +1093,7 @@
     {
       "id": "sequence",
       "role": "visual",
+      "title": "Ordered Sequence",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -1022,6 +1105,7 @@
     {
       "id": "gears",
       "role": "visual",
+      "title": "Interlocking Gears",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -1033,6 +1117,7 @@
     {
       "id": "puzzle",
       "role": "visual",
+      "title": "Complementary Puzzle",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -1044,6 +1129,7 @@
     {
       "id": "math",
       "role": "extension",
+      "title": "Mathematical Equation",
       "whenToUse": "Scholarly slides: `math`, `code`, `research-method`, `citation-list`, `bilingual`, `academic-poster`.",
       "avoidWhen": "General keynotes where formal citation/equation density hurts audience pacing.",
       "supportedLayouts": [
@@ -1055,6 +1141,7 @@
     {
       "id": "code",
       "role": "extension",
+      "title": "Code Listing",
       "whenToUse": "Scholarly slides: `math`, `code`, `research-method`, `citation-list`, `bilingual`, `academic-poster`.",
       "avoidWhen": "General keynotes where formal citation/equation density hurts audience pacing.",
       "supportedLayouts": [
@@ -1066,6 +1153,7 @@
     {
       "id": "research-method",
       "role": "extension",
+      "title": "Research Method",
       "whenToUse": "Scholarly slides: `math`, `code`, `research-method`, `citation-list`, `bilingual`, `academic-poster`.",
       "avoidWhen": "General keynotes where formal citation/equation density hurts audience pacing.",
       "supportedLayouts": [
@@ -1077,6 +1165,7 @@
     {
       "id": "citation-list",
       "role": "extension",
+      "title": "Citation List",
       "whenToUse": "Scholarly slides: `math`, `code`, `research-method`, `citation-list`, `bilingual`, `academic-poster`.",
       "avoidWhen": "General keynotes where formal citation/equation density hurts audience pacing.",
       "supportedLayouts": [
@@ -1088,6 +1177,7 @@
     {
       "id": "architecture",
       "role": "extension",
+      "title": "System Architecture",
       "whenToUse": "Conceptual or structural relationships: `stackDiagram` (`before-after`, `compare-neutral`), `flow_chart` (`icon-above` + `status` or branching `decision`), `architecture`, `timeline`, `vennDiagram`, `hub_and_spoke`, `orgchart`, `pyramid`, `funnel`, `swot_diagram`.",
       "avoidWhen": "Forcing unrelated ideas into arbitrary boxes and arrows.",
       "supportedLayouts": [
@@ -1099,6 +1189,7 @@
     {
       "id": "heatmap",
       "role": "extension",
+      "title": "Data Heatmap",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -1110,6 +1201,7 @@
     {
       "id": "radar",
       "role": "extension",
+      "title": "Radar Chart",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -1121,6 +1213,7 @@
     {
       "id": "boxplot",
       "role": "extension",
+      "title": "Box Plot",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -1132,6 +1225,7 @@
     {
       "id": "histogram",
       "role": "extension",
+      "title": "Histogram",
       "whenToUse": "Verified quantitative comparisons, trends, distributions, or cumulative bridges (`chart_column`, `chart_bar`, `chart_line`, `chart_area`, `chart_waterfall`, `chart_pie`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`).",
       "avoidWhen": "Qualitative ideas or slides without real numeric data.",
       "supportedLayouts": [
@@ -1143,6 +1237,7 @@
     {
       "id": "bilingual",
       "role": "extension",
+      "title": "Bilingual Comparison",
       "whenToUse": "Scholarly slides: `math`, `code`, `research-method`, `citation-list`, `bilingual`, `academic-poster`.",
       "avoidWhen": "General keynotes where formal citation/equation density hurts audience pacing.",
       "supportedLayouts": [
@@ -1154,6 +1249,7 @@
     {
       "id": "academic-poster",
       "role": "extension",
+      "title": "Academic Poster Grid",
       "whenToUse": "Scholarly slides: `math`, `code`, `research-method`, `citation-list`, `bilingual`, `academic-poster`.",
       "avoidWhen": "General keynotes where formal citation/equation density hurts audience pacing.",
       "supportedLayouts": [

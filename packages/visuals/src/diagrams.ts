@@ -1,6 +1,6 @@
 import type { LocaleTag, Slide, VisualData } from '@slideforge/contracts';
 import { stackItemRange } from '@slideforge/contracts';
-import { mixHex, wrapMeasuredText } from '@slideforge/design-tokens';
+import { measureText, mixHex, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileFlowchart, semanticNodeMarks } from './flowchart.js';
 import { iconMarks } from './icons.js';
@@ -359,9 +359,22 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cyc
       const ey = cy + ry * Math.sin(endA);
       const largeArc = endA - startA > Math.PI ? 1 : 0;
       const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 ${largeArc} 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+      const sampleAngles = [startA, endA];
+      const firstQ = Math.ceil(startA / (Math.PI / 2));
+      const lastQ = Math.floor(endA / (Math.PI / 2));
+      for (let q = firstQ; q <= lastQ; q++) {
+        const qa = q * (Math.PI / 2);
+        if (qa > startA && qa < endA) sampleAngles.push(qa);
+      }
+      const arcXs = sampleAngles.map((a) => cx + rx * Math.cos(a));
+      const arcYs = sampleAngles.map((a) => cy + ry * Math.sin(a));
+      const minArcX = Math.min(...arcXs);
+      const maxArcX = Math.max(...arcXs);
+      const minArcY = Math.min(...arcYs);
+      const maxArcY = Math.max(...arcYs);
       marks.push({
         kind: 'path', d, stroke: arcColor, strokeWidth: 3.5, strokeLinecap: 'round',
-        bounds: { x: Math.min(sx, ex) - 6, y: Math.min(sy, ey) - 6, width: Math.max(12, Math.abs(ex - sx) + 12), height: Math.max(12, Math.abs(ey - sy) + 12) },
+        bounds: { x: minArcX - 6, y: minArcY - 6, width: Math.max(12, maxArcX - minArcX + 12), height: Math.max(12, maxArcY - minArcY + 12) },
         targetId: 'diagram',
       });
       const tx = -rx * Math.sin(endA);
@@ -844,13 +857,14 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
       const badgeLabel = item.badge?.trim() || (isAfter ? (locale === 'vi-VN' ? 'SAU' : 'AFTER') : (locale === 'vi-VN' ? 'TRƯỚC' : 'BEFORE'));
       const badgeFill = isAfter ? theme.accent : theme.surfaceAlt;
       const badgeInk = contrastTextFor(badgeFill);
+      const pillW = Math.min(w - (item.icon ? 132 : 72), Math.max(120, Math.ceil(measureText(badgeLabel, 20, 700, 'sans').width) + 32));
       marks.push({
-        kind: 'rect', x: x + 36, y: py + 36, width: 120, height: 36,
+        kind: 'rect', x: x + 36, y: py + 36, width: pillW, height: 36,
         radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 18,
         fill: badgeFill, stroke: isAfter ? undefined : theme.border, strokeWidth: 1, targetId: 'diagram',
       });
-      marks.push(makeText(badgeLabel, x + 96, py + 61, 20, {
-        align: 'middle', weight: 700, fill: badgeInk, backgroundFill: badgeFill, targetId: 'diagram',
+      marks.push(makeText(badgeLabel, x + 36 + pillW / 2, py + 61, 20, {
+        align: 'middle', weight: 700, maxWidth: pillW - 16, fill: badgeInk, backgroundFill: badgeFill, targetId: 'diagram',
       }));
       if (item.icon) {
         const iconBoxFill = isAfter ? theme.accentSoft : theme.background;
@@ -1038,15 +1052,17 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
       });
     }
     if (compareNeutral && item.badge?.trim()) {
+      const badgeLabel = item.badge.trim();
       const badgeFill = theme.surfaceAlt;
       const badgeInk = contrastTextFor(badgeFill);
+      const badgeW = Math.min(w - neutralPad * 2 - (item.icon ? 64 : 0), Math.max(52, Math.ceil(measureText(badgeLabel, 24, 700, 'sans').width) + 28));
       marks.push({
-        kind: 'rect', x: x + neutralPad, y: boxY + 34, width: 52, height: 42,
+        kind: 'rect', x: x + neutralPad, y: boxY + 34, width: badgeW, height: 42,
         radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10,
         fill: badgeFill, stroke: theme.border, strokeWidth: 1.25, targetId: 'diagram',
       });
-      marks.push(makeText(item.badge.trim(), x + neutralPad + 26, boxY + 63, 24, {
-        align: 'middle', weight: 700, fill: badgeInk, backgroundFill: badgeFill, targetId: 'diagram',
+      marks.push(makeText(badgeLabel, x + neutralPad + badgeW / 2, boxY + 63, 24, {
+        align: 'middle', weight: 700, maxWidth: badgeW - 14, fill: badgeInk, backgroundFill: badgeFill, targetId: 'diagram',
       }));
     } else if (variant === 'sequence') {
       marks.push({ kind: 'rect', x: x + 24, y: boxY + 24, width: 52, height: 42, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill: theme.accent, targetId: 'diagram' });
