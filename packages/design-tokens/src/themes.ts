@@ -327,6 +327,15 @@ export function chartSeriesColor(theme: SlideThemeSpec, index: number): string {
   return theme.series[offset] ?? extended[offset - theme.series.length]!;
 }
 
+const denseSeriesDashes = [
+  undefined, [22, 7], [9, 6], [2, 8], [17, 5, 3, 5], [22, 6, 3, 6, 3, 6],
+  [15, 13], [7, 13], [25, 4, 8, 4], [2, 5, 2, 11], [12, 4, 3, 4, 3, 10], [4, 5, 16, 10],
+] as const;
+
+export function chartSeriesDash(index: number, seriesCount: number): readonly number[] | undefined {
+  return seriesCount > 6 ? denseSeriesDashes[index] : undefined;
+}
+
 export function wcagContrastRatio(foregroundHex: string, backgroundHex: string): number {
   const fg = parseHex(foregroundHex);
   const bg = parseHex(backgroundHex);

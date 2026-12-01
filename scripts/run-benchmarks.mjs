@@ -255,6 +255,12 @@ async function main() {
         <div style="position:absolute;left:140px;top:150px;width:680px;height:38px;border-radius:8px;background:rgba(45,212,191,0.35);"></div>
         <div style="position:absolute;left:140px;top:240px;width:440px;height:440px;border-radius:24px;background:rgba(255,255,255,0.12);"></div>
       </div>`);
+    const reflectedStudioAsset = await synthPngAsset(page, studio, 960, 900, `
+      <div style="width:960px;height:900px;background:linear-gradient(145deg,#201A22 0%,#593028 66%,#B7703F 100%);position:relative;overflow:hidden">
+        <div style="position:absolute;inset:100px 135px 85px 160px;background:linear-gradient(115deg,#482B32 0%,#B07958 100%);border-radius:340px 340px 12px 12px;box-shadow:30px 28px 65px rgba(32,21,24,0.48)"></div>
+        <div style="position:absolute;left:265px;top:250px;width:420px;height:480px;background:linear-gradient(130deg,#F4D1A4 0%,#B7724E 77%);border-radius:260px 260px 6px 6px;box-shadow:inset 15px -25px 55px rgba(79,28,20,0.4)"></div>
+        <div style="position:absolute;left:355px;top:545px;width:250px;height:205px;border-radius:65% 50% 16px 16px;background:#4A3238;box-shadow:16px 23px 48px rgba(35,20,26,0.44)"></div>
+      </div>`);
     const wideStressAsset = await synthPngAsset(page, studio, 1500, 480, `
       <div style="width:1500px;height:480px;background:linear-gradient(90deg,#1E3A8A,#0D9488,#B45309);"></div>`);
 
@@ -543,7 +549,7 @@ async function main() {
             title: 'Mirror splits to reset visual rhythm.',
             body: 'Reversing image and typography placement prevents repetitive scanning fatigue across middle slides.',
             visualData: {
-              mediaMeta: { assetSha256: splitStudioAsset.sha256, fit: 'cover', mask: 'rounded', caption: 'Right-aligned focal photography' },
+              mediaMeta: { assetSha256: reflectedStudioAsset.sha256, fit: 'cover', mask: 'rounded', caption: 'Warm architectural study with a single focal object' },
             },
             notes: 'Note the intentional direction reversal.',
           },
@@ -697,7 +703,7 @@ async function main() {
           {
             template: { id: 'chart_column' },
             layout: 'split-right',
-            title: 'Measured compile latency (ms)',
+            title: 'Illustrative compile latency (ms)',
             body: 'Synthetic timing distribution across slide complexity tiers.',
             visualData: {
               valueUnit: 'ms',

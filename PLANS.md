@@ -64,7 +64,9 @@ The [PowerPoint trend chart review](harness/reviews/pptx-trend-charts.md) covers
 
 The [chart and flowchart design review](harness/reviews/chart-flowchart-refresh.md) covers open chart plots, D3 axes, dense labels, wrapped legends, Dagre-ranked flowcharts and theme colors in native PowerPoint charts.
 
-The [dense chart and flowchart review](harness/reviews/dense-chart-flowchart.md) verifies 12 series colors, matched trend stroke patterns, and measured connector-label wrapping. Dense graph routing and native PowerPoint line patterns remain candidates for follow-up.
+The [dense chart and flowchart review](harness/reviews/dense-chart-flowchart.md) verifies 12 series colors, matched trend stroke patterns, and measured connector-label wrapping.
+
+The [native line and editorial benchmark review](harness/reviews/native-series-and-editorial.md) verifies the line patterns in editable PowerPoint charts and removes the editorial benchmark's duplicate-image warning. Review dense flowchart routing next.
 
 ## Dependency sequencing and non-circular audit
 G5 implements and tests core protocol and currently available real tools; remaining generation/export tools are registered only when implemented, complete registry coverage is MCP-03 at G7. G4 MOT-05 tests the native presenter; G7 EXP-03 verifies offline equivalence. `pnpm test:release-hygiene` and `pnpm test:release-audit` are independent test suites, not calls back into the verifier. `pnpm verify` executes suites in dependency order and emits their evidence; `pnpm release:verify` reruns clean-checkout suites (or verifies an immediately preceding complete run bound to same immutable commit and fixture hashes, plus explicit release audit), validates ledger/hashes and package. Neither verifier can require evidence that its own current command has already succeeded. Final external command exits are logged after return. Do not use `release:verify` recursively. Recheck integration from G1–G9 after all tools are implemented.

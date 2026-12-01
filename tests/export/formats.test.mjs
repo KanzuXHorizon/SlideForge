@@ -235,6 +235,11 @@ test('line and area trends export native workbooks while authored trend annotati
     assert.equal(seriesColors.length, 12);
     assert.ok(seriesColors.every(Boolean));
     assert.equal(new Set(seriesColors).size, 12);
+    const dashes = [...nativeDense.chart.matchAll(/<a:custDash>(.*?)<\/a:custDash>/gu)].map(([, dash]) => dash);
+    assert.equal(dashes.length, 11);
+    assert.equal(new Set(dashes).size, 11);
+    assert.equal(dashes[0], '<a:ds d="550000" sp="175000"/>');
+    assert.doesNotMatch(nativeLine.chart, /<a:custDash>/u);
     assert.ok(output.fidelity.diagnostics.includes('PPTX_TREND_CHART_AS_SHAPES'));
     await mkdir('artifacts/export-slice/trends', { recursive: true });
     await writeFile('artifacts/export-slice/trends/trends.pptx', output.bytes);

@@ -239,3 +239,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## Dense chart and flowchart legibility
 
 - Added a twelve-color palette to Studio and native charts, matching line patterns in Studio, and wrapping inside connector lanes. See the [dense chart and flowchart review](reviews/dense-chart-flowchart.md) for visual and benchmark evidence.
+- Clean `pnpm release:verify` exited 0 at `7046606a25117091979e84a2577494c3afe60909` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## Native line patterns and editorial benchmark
+
+- Verified twelve native line patterns in the editable chart and resolved the repeated editorial image. The [visual comparison and benchmark](reviews/native-series-and-editorial.md) record the viewer result and ten-deck score.

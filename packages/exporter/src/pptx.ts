@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
-import { chartSeriesColor, resolveSlideTheme } from '@slideforge/design-tokens';
+import { chartSeriesColor, chartSeriesDash, resolveSlideTheme } from '@slideforge/design-tokens';
 import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
 
@@ -317,12 +317,10 @@ function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, 
   return { xml, native };
 }
 
-async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroCells: string[]) {
+async function preserveWorkbookZeros(zip: JSZip, chart: string, zeroCells: string[]) {
   // PptxGenJS 4 writes blanks for zero-valued cells in its single-level chart worksheet.
-  const slideRels = await zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`)?.async('string');
-  const chart = slideRels?.match(/Target="(?:\/ppt|\.\.)\/charts\/(chart\d+\.xml)"/u)?.[1];
-  const chartRels = chart && await zip.file(`ppt/charts/_rels/${chart}.rels`)?.async('string');
-  const workbookName = chartRels && chartRels.match(/Target="\.\.\/embeddings\/([\w.-]+\.xlsx)"/u)?.[1];
+  const chartRels = await zip.file(`ppt/charts/_rels/${chart}.rels`)?.async('string');
+  const workbookName = chartRels?.match(/Target="\.\.\/embeddings\/([\w.-]+\.xlsx)"/u)?.[1];
   const workbookPath = workbookName && `ppt/embeddings/${workbookName}`;
   const embedded = workbookPath && await zip.file(workbookPath)?.async('uint8array');
   if (!embedded || !workbookPath) throw new Error('PPTX chart workbook could not be resolved.');
@@ -341,6 +339,25 @@ async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroCells:
   zip.file(workbookPath, await workbook.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
 }
 
+async function applyChartStyles(zip: JSZip, chart: string, seriesCount: number) {
+  const path = `ppt/charts/${chart}`;
+  const xml = await zip.file(path)?.async('string');
+  if (!xml?.includes('<c:lineChart>')) throw new Error('PPTX native line chart could not be resolved.');
+  let seriesIndex = 0;
+  const updated = xml.replace(/<c:ser>[\s\S]*?<\/c:ser>/gu, (series) => {
+    const dash = chartSeriesDash(seriesIndex++, seriesCount);
+    if (!dash) return series;
+    const solid = '<a:prstDash val="solid"/>';
+    if (!series.includes(solid)) throw new Error('PPTX series stroke could not be resolved.');
+    // DrawingML uses thousandths of a percent of line width. The Studio stroke is 4 px.
+    const stops = dash.filter((_, index) => index % 2 === 0)
+      .map((stroke, index) => `<a:ds d="${stroke * 25_000}" sp="${dash[index * 2 + 1]! * 25_000}"/>`);
+    return series.replace(solid, `<a:custDash>${stops.join('')}</a:custDash>`);
+  });
+  if (seriesIndex !== seriesCount) throw new Error('PPTX line series count could not be verified.');
+  zip.file(path, updated);
+}
+
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined, locale: LocaleTag) {
   const pptx = new PptxGen();
   const theme = resolveSlideTheme(deck.theme);
@@ -348,7 +365,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
   const nativeObjects: Array<Map<string, NativeTarget>> = [];
-  const workbookZeros = new Map<number, string[]>();
+  const chartUpdates = new Map<number, { zeroCells: string[]; denseSeriesCount: number }>();
   for (const [index, { slide, scene }] of views.entries()) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
@@ -405,7 +422,8 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         });
         return { name, labels: data.categories, values: numeric };
       });
-      if (zeroCells.length) workbookZeros.set(index + 1, zeroCells);
+      const denseSeriesCount = trend === 'line' && workbookSeries.length > 6 ? workbookSeries.length : 0;
+      if (zeroCells.length || denseSeriesCount) chartUpdates.set(index + 1, { zeroCells, denseSeriesCount });
       const themedChart = Boolean(grouped || trend);
       const chartColors = themedChart ? data.series.map((item, series) => hex(
         ('color' in item ? item.color : undefined)
@@ -431,9 +449,15 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   const bytes = await pptx.write({ outputType: 'nodebuffer' });
   if (!(bytes instanceof Uint8Array)) throw new Error('PPTX writer did not return binary output.');
   const hasMotion = views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length);
-  if (!hasMotion && !workbookZeros.size) return { bytes: Buffer.from(bytes), nativeTracks: 0 };
+  if (!hasMotion && !chartUpdates.size) return { bytes: Buffer.from(bytes), nativeTracks: 0 };
   const zip = await JSZip.loadAsync(bytes);
-  for (const [slideNumber, rows] of workbookZeros) await preserveWorkbookZeros(zip, slideNumber, rows);
+  for (const [slideNumber, { zeroCells, denseSeriesCount }] of chartUpdates) {
+    const rels = await zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`)?.async('string');
+    const chart = rels?.match(/Target="(?:\/ppt|\.\.)\/charts\/(chart\d+\.xml)"/u)?.[1];
+    if (!chart) throw new Error('PPTX chart relationship could not be resolved.');
+    if (zeroCells.length) await preserveWorkbookZeros(zip, chart, zeroCells);
+    if (denseSeriesCount) await applyChartStyles(zip, chart, denseSeriesCount);
+  }
   let nativeTracks = 0;
   for (const [index, { slide }] of views.entries()) {
     const transition = transitionXml(slide.transition);

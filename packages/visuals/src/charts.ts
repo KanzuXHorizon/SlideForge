@@ -1,5 +1,5 @@
 import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
-import { chartSeriesColor, measureText, wrapMeasuredText } from '@slideforge/design-tokens';
+import { chartSeriesColor, chartSeriesDash, measureText, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
 import { endpointGutter, endpointMarks } from './line-labels.js';
@@ -94,11 +94,6 @@ function sourceAttributionMarks(slide: Slide, slot: Rect, theme: SlideThemeSpec,
   ];
 }
 
-const denseTrendDashes = [
-  undefined, '22 7', '9 6', '2 8', '17 5 3 5', '22 6 3 6 3 6',
-  '15 13', '7 13', '25 4 8 4', '2 5 2 11', '12 4 3 4 3 10', '4 5 16 10',
-] as const;
-
 function legendMarks(
   series: ReadonlyArray<{ name: string; color?: string }>,
   x: number,
@@ -131,7 +126,7 @@ function legendMarks(
     if (trend) {
       if (denseTrend) {
         marks.push({ kind: 'line', x1: cx, x2: cx + 44, y1: cy - 7, y2: cy - 7,
-          stroke: color, strokeWidth: 4, strokeDasharray: denseTrendDashes[idx], targetId: 'chart' });
+          stroke: color, strokeWidth: 4, strokeDasharray: chartSeriesDash(idx, series.length)?.join(' '), targetId: 'chart' });
       } else {
         marks.push({ kind: 'rect', x: cx, y: cy - 9, width: 24, height: 4, radius: 2, fill: color, targetId: 'chart' });
       }
@@ -398,7 +393,7 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
           marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22 * opacity, bounds: plot, targetId: 'chart' });
         }
         marks.push({ kind: 'path', d, stroke: color, strokeWidth: focus === si ? 6 : 4, strokeLinejoin: 'round',
-          strokeLinecap: 'round', strokeDasharray: coloredSeries.length > 6 ? denseTrendDashes[si] : undefined,
+          strokeLinecap: 'round', strokeDasharray: chartSeriesDash(si, coloredSeries.length)?.join(' '),
           opacity, bounds: plot, targetId: 'chart' });
       }
       for (const pt of segment) {
