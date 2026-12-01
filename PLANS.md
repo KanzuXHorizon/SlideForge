@@ -60,6 +60,8 @@ The [linked KPI review](harness/reviews/studio-linked-kpi.md) covers Studio and 
 
 The [linked table review](harness/reviews/studio-linked-table.md) covers manual authoring, live links to chart data, undo and redo, the visible-row advisory, and an editable table in PowerPoint desktop.
 
+The [PowerPoint trend chart review](harness/reviews/pptx-trend-charts.md) covers editable line and area charts, missing observations and genuine zero values, and the export explanation for chart features rendered as slide objects. The next data workflow review covers chart links across slides.
+
 ## Dependency sequencing and non-circular audit
 G5 implements and tests core protocol and currently available real tools; remaining generation/export tools are registered only when implemented, complete registry coverage is MCP-03 at G7. G4 MOT-05 tests the native presenter; G7 EXP-03 verifies offline equivalence. `pnpm test:release-hygiene` and `pnpm test:release-audit` are independent test suites, not calls back into the verifier. `pnpm verify` executes suites in dependency order and emits their evidence; `pnpm release:verify` reruns clean-checkout suites (or verifies an immediately preceding complete run bound to same immutable commit and fixture hashes, plus explicit release audit), validates ledger/hashes and package. Neither verifier can require evidence that its own current command has already succeeded. Final external command exits are logged after return. Do not use `release:verify` recursively. Recheck integration from G1–G9 after all tools are implemented.
 

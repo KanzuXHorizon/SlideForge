@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "746a98cf5b095176eaa12da405b50e9b867ecf47",
+  "lastVerifiedCommit": "92e1692fa095dbfd70790488a84656d69c3962c1",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -34,10 +34,11 @@
     "harness/reviews/studio-chart-import.md",
     "harness/reviews/studio-chart-series.md",
     "harness/reviews/studio-linked-kpi.md",
-    "harness/reviews/studio-linked-table.md"
+    "harness/reviews/studio-linked-table.md",
+    "harness/reviews/pptx-trend-charts.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Extend native PowerPoint line and area chart fidelity.",
+  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Review chart-linked data across slides.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

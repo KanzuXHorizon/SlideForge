@@ -1,6 +1,6 @@
 import type { AssetBlob, Deck, ExportFidelity, ExportRequest, LocalExport } from '@slideforge/contracts';
 import type { ExportSlide } from './export-types.js';
-import { encodePptx, namedSeriesExport, waterfallUsesShapes } from './pptx.js';
+import { encodePptx, trendChartUsesShapes, waterfallUsesShapes } from './pptx.js';
 import { bundleSlides, htmlSlides, printSlides } from './rendered.js';
 
 const mime = {
@@ -27,8 +27,8 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
       slide.motion?.tracks.some(({ targetId }) => targetId === 'table'))) {
       diagnostics.push('PPTX_ANIMATED_TABLE_AS_SHAPES');
     }
-    if (views.some(({ slide }) => slide.template?.id !== 'chart_column' && namedSeriesExport(slide))) {
-      diagnostics.push('PPTX_NAMED_SERIES_AS_SHAPES');
+    if (views.some(({ slide, scene }) => trendChartUsesShapes(slide) && scene.marks.some(({ targetId }) => targetId === 'chart'))) {
+      diagnostics.push('PPTX_TREND_CHART_AS_SHAPES');
     }
     if (transitions) diagnostics.push('PPTX_TRANSITION_SPEED_APPROXIMATED');
     if (views.some(({ slide }) => slide.transition?.type === 'zoom' || slide.transition?.type === 'morph')) diagnostics.push('PPTX_ADVANCED_TRANSITION_OMITTED');
@@ -45,7 +45,7 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
   };
   const single = (bytes: Uint8Array): LocalExport => ({ bytes, extension: format, mimeType: mime[format], fidelity });
   if (format === 'pptx') {
-    const { bytes, nativeTracks } = await encodePptx(deck, views, notesIncluded, resolve);
+    const { bytes, nativeTracks } = await encodePptx(deck, views, notesIncluded, resolve, fidelity.locale);
     if (nativeTracks > 0) diagnostics.push('PPTX_NATIVE_FADE', 'PPTX_FADE_EASING_APPROXIMATED');
     if (nativeTracks < views.reduce((total, { slide }) => total + (slide.motion?.tracks.length ?? 0), 0)) diagnostics.push('PPTX_TRACKS_STATIC');
     return single(bytes);

@@ -224,3 +224,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## 1 December 2026 · Linked Studio tables and native PPTX export
 
 - Added manual editing and chart-linked tables through the shared `updateTable` command. Targeted browser, scene and MCP checks passed. PowerPoint 16.0 opened the browser fixture and reported one editable table. See the [review and benchmark](reviews/studio-linked-table.md).
+- Clean `pnpm release:verify` exited 0 at `92e1692fa095dbfd70790488a84656d69c3962c1` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 1 December 2026 · Editable PowerPoint trend charts
+
+- Exported an editable native line chart and an editable native area chart. Slide objects preserve authored annotations and unsupported area configurations. The [PowerPoint trend chart review](reviews/pptx-trend-charts.md) records four fixture outcomes and the two visually inspected Office renders.

@@ -164,6 +164,68 @@ test('typed waterfall exports cumulative geometry as editable PowerPoint objects
   }
 });
 
+test('line and area trends export native workbooks while authored trend annotations retain shape fidelity', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const source = studio.execute({ operation: 'createDeck', title: 'Xu hướng khảo sát', locale: 'vi-VN', requestId: 'trend-fixture' });
+    const line = source.slides[0].id;
+    const area = '00000000-0000-4000-8000-000000000201';
+    const annotated = '00000000-0000-4000-8000-000000000202';
+    const gapArea = '00000000-0000-4000-8000-000000000203';
+    const trend = { categories: ['T1', 'T2', 'T3', 'T4'], series: [
+      { name: 'Đợt 1', values: [0, null, 12.5, -4.25] }, { name: 'Đợt 2', values: [2, 8, 10, 0] },
+    ] };
+    const deck = studio.execute({
+      operation: 'batch_commands', deckId: source.id, expectedRevision: source.revision, requestId: 'trend-data',
+      commands: [
+        { operation: 'switchTemplate', slideId: line, template: { id: 'chart_line' } },
+        { operation: 'updateText', slideId: line, title: 'Xu hướng có quan sát thiếu', body: '' },
+        { operation: 'updateVisualData', slideId: line, visualData: trend },
+        { operation: 'addSlide', afterId: line, slideId: area, template: { id: 'chart_area' } },
+        { operation: 'updateText', slideId: area, title: 'Biểu đồ vùng có đủ dữ liệu', body: '' },
+        { operation: 'updateDataset', slideId: area, rows: [{ label: 'T1', value: 0 }, { label: 'T2', value: 10 }, { label: 'T3', value: 12.5 }] },
+        { operation: 'addSlide', afterId: area, slideId: annotated, template: { id: 'chart_line' } },
+        { operation: 'updateVisualData', slideId: annotated, visualData: trend },
+        { operation: 'updateChartStyle', slideId: annotated, style: { referenceLine: { label: 'Ngưỡng', value: 10 } } },
+        { operation: 'addSlide', afterId: annotated, slideId: gapArea, template: { id: 'chart_area' } },
+        { operation: 'updateVisualData', slideId: gapArea, visualData: trend },
+      ],
+    });
+    const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const archive = await JSZip.loadAsync(output.bytes);
+    const slide = async (number) => archive.file(`ppt/slides/slide${number}.xml`).async('string');
+    const chartAndSheet = async (number) => {
+      const rels = await archive.file(`ppt/slides/_rels/slide${number}.xml.rels`).async('string');
+      const name = /\/charts\/(chart\d+\.xml)/u.exec(rels)?.[1];
+      assert.ok(name, 'Expected a native chart relationship');
+      const chart = await archive.file(`ppt/charts/${name}`).async('string');
+      const chartRels = await archive.file(`ppt/charts/_rels/${name}.rels`).async('string');
+      const book = /\/embeddings\/([\w.-]+\.xlsx)/u.exec(chartRels)?.[1];
+      const xlsx = await JSZip.loadAsync(await archive.file(`ppt/embeddings/${book}`).async('uint8array'));
+      return { chart, sheet: await xlsx.file('xl/worksheets/sheet1.xml').async('string') };
+    };
+    const nativeLine = await chartAndSheet(1);
+    assert.match(nativeLine.chart, /<c:lineChart>/u);
+    assert.match(nativeLine.chart, /<c:dispBlanksAs val="gap"\/>/u);
+    assert.match(nativeLine.sheet, /<c r="B2"><v>0<\/v><\/c>/u);
+    assert.match(nativeLine.sheet, /<c r="B3"><v><\/v><\/c>/u);
+    assert.match(nativeLine.sheet, /<c r="C5"><v>0<\/v><\/c>/u);
+    assert.match(nativeLine.sheet, /<c r="B5"><v>-4\.25<\/v><\/c>/u);
+    const nativeArea = await chartAndSheet(2);
+    assert.match(nativeArea.chart, /<c:areaChart>/u);
+    assert.match(nativeArea.chart, /Giá trị/u);
+    assert.match(nativeArea.sheet, /<c r="B2"><v>0<\/v><\/c>/u);
+    assert.match(await slide(3), /Ngưỡng/u);
+    assert.doesNotMatch(await slide(3), /<c:chart\b/u);
+    assert.doesNotMatch(await slide(4), /<c:chart\b/u);
+    assert.ok(output.fidelity.diagnostics.includes('PPTX_TREND_CHART_AS_SHAPES'));
+    await mkdir('artifacts/export-slice/trends', { recursive: true });
+    await writeFile('artifacts/export-slice/trends/trends.pptx', output.bytes);
+  } finally {
+    studio.close();
+  }
+});
+
 test('pyramid trapezoids and toothed/puzzle/cycle diagrams and chart_area export cleanly to PPTX SVG without clipping or opacity loss', async () => {
   const studio = new Studio(':memory:');
   try {
@@ -203,6 +265,7 @@ test('pyramid trapezoids and toothed/puzzle/cycle diagrams and chart_area export
             series: [{ name: 'Adoption', values: [24, 38, 52, 68] }],
           },
         },
+        { operation: 'updateChartStyle', slideId: s5, style: { showEndLabels: true } },
       ],
     });
     const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });

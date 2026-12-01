@@ -59,6 +59,7 @@ const vietnamese = {
   'CSV or TSV data': 'Dữ liệu CSV hoặc TSV',
   'First row contains headers': 'Dòng đầu là tiêu đề cột',
   'Replace data rows': 'Thay các dòng dữ liệu',
+  'Some trend charts use slide objects to preserve annotations or area chart gaps and series.': 'Một số biểu đồ xu hướng dùng đối tượng trên slide để giữ chú thích, ô thiếu hoặc nhiều chuỗi trong biểu đồ vùng.',
   'Table data': 'Dữ liệu bảng',
   'Use chart data for table': 'Dùng dữ liệu biểu đồ cho bảng',
   '{count} linked rows': '{count} dòng liên kết',

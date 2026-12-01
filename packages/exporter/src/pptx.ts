@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import JSZip from 'jszip';
 import { markBounds, targetBounds } from '@slideforge/scene';
-import type { AssetBlob, Deck, Slide } from '@slideforge/contracts';
+import type { AssetBlob, Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
 import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
@@ -16,8 +16,25 @@ export function waterfallUsesShapes(slide: Slide): boolean {
   return slide.template?.id === 'chart_waterfall' && Boolean(slide.visualData?.waterfall?.length);
 }
 
-export function namedSeriesExport(slide: Slide) {
+function namedSeriesExport(slide: Slide) {
   return supportsNamedChartSeries(slide.template?.id) ? namedChartData(slide) : undefined;
+}
+
+function trendType(slide: Slide) {
+  if (slide.template?.id === 'chart_line') return 'line';
+  if (slide.template?.id === 'chart_area') return 'area';
+  return undefined;
+}
+
+export function trendChartUsesShapes(slide: Slide) {
+  const trend = trendType(slide);
+  if (!trend) return false;
+  const style = slide.chartStyle;
+  if (style?.referenceLine || style?.showEndLabels || style?.focusSeriesIndex != null ||
+    slide.visualData?.sourceLabel?.trim() || slide.visualData?.valueUnit) return true;
+  const data = namedSeriesExport(slide);
+  return trend === 'area' && Boolean(data && (data.series.length !== 1 ||
+    data.categories.some((_, row) => data.series[0]?.values[row] == null)));
 }
 
 function addTableGrid(page: ReturnType<Writer['addSlide']>, table: TableGrid) {
@@ -323,7 +340,7 @@ async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroCells:
   zip.file(workbookPath, await workbook.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
 }
 
-export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined) {
+export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined, locale: LocaleTag) {
   const pptx = new PptxGen();
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = deck.title;
@@ -335,8 +352,10 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     page.background = { color: hex(scene.background) };
     const named = namedSeriesExport(slide);
     const grouped = slide.template?.id === 'chart_column' ? named : undefined;
+    const trend = trendType(slide);
     const plot = targetBounds(scene).get('chart');
-    const nativeRows = plot && (grouped || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
+    const nativeRows = plot && !trendChartUsesShapes(slide) &&
+      (grouped || (trend && named) || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
     const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
     const table = !animatedTargets.has('table') ? scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid : undefined;
     const objects = new Map<string, NativeTarget>();
@@ -369,9 +388,9 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     }
     if (table) addTableGrid(page, table);
     if (plot && nativeRows) {
-      const data = grouped ?? {
+      const data = (trend ? named : grouped) ?? {
         categories: slide.rows.map(({ label }) => label),
-        series: [{ name: 'Values', values: slide.rows.map(({ value }) => value) }],
+        series: [{ name: trend && locale === 'vi-VN' ? 'Giá trị' : 'Values', values: slide.rows.map(({ value }) => value) }],
       };
       const zeroCells: string[] = [];
       const workbookSeries = data.series.map(({ name, values }, series) => {
@@ -385,13 +404,21 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         return { name, labels: data.categories, values: numeric };
       });
       if (zeroCells.length) workbookZeros.set(index + 1, zeroCells);
-      page.addChart(pptx.ChartType.bar, workbookSeries, {
+      const authoredColors = named?.series.flatMap(({ color }, series) => {
+        const selected = color ?? (series === 0 ? slide.chartStyle?.accent : undefined);
+        return selected ? [hex(selected)] : [];
+      });
+      const chartColors = authoredColors?.length === workbookSeries.length ? authoredColors
+        : !named && slide.chartStyle?.accent ? [hex(slide.chartStyle.accent)] : undefined;
+      page.addChart(trend ? pptx.ChartType[trend] : pptx.ChartType.bar, workbookSeries, {
         objectName: nameObject('chart'),
         x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height),
         barDir: slide.template?.id === 'chart_column' ? 'col' : 'bar',
         barGrouping: 'clustered', displayBlanksAs: 'gap',
-        showLegend: Boolean(grouped), showValue: true, dataLabelFormatCode: 'General',
-        ...(grouped ? {} : { chartColors: ['9A431B'] }),
+        showLegend: trend ? slide.chartStyle?.showLegend !== false : Boolean(grouped),
+        showValue: !trend, dataLabelFormatCode: 'General',
+        ...(trend === 'line' ? { lineDataSymbol: 'circle' as const, lineSize: 2 } : {}),
+        chartColors: chartColors ?? (grouped || trend ? undefined : ['9A431B']),
         catAxisLabelPos: 'low', catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
       });
     }

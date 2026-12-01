@@ -11,7 +11,6 @@ const fidelityLabels = {
   PPTX_WATERFALL_EDITABLE_SHAPES: 'Waterfall bars and labels stay editable as shapes and text in PowerPoint.',
   PPTX_TABLE_VISIBLE_ROWS_ONLY: 'PowerPoint includes the visible table rows.',
   PPTX_ANIMATED_TABLE_AS_SHAPES: 'Animated tables use slide shapes in PowerPoint.',
-  PPTX_NAMED_SERIES_AS_SHAPES: 'Line and area series export as slide objects in PowerPoint.',
   PPTX_TRACKS_STATIC: 'Slide effects use a static frame in PowerPoint.',
   PPTX_TRANSITION_SPEED_APPROXIMATED: 'PowerPoint transitions use the closest standard speed.',
   PPTX_ADVANCED_TRANSITION_OMITTED: 'This PowerPoint export omits advanced transitions.',
@@ -77,7 +76,9 @@ export function ExportPanel({ deck, current, language, disabled }: {
     {error && <p role="alert" className="problem">{error}</p>}
     {fidelity && <>
       <p role="status">{t('Export ready.')}</p>
-      <ul className="fidelity-list">{fidelity.diagnostics.map((code) => <li key={code}>{fidelityLabels[code as keyof typeof fidelityLabels] ?? code}</li>)}</ul>
+      <ul className="fidelity-list">{fidelity.diagnostics.map((code) => <li key={code}>{code === 'PPTX_TREND_CHART_AS_SHAPES'
+        ? t('Some trend charts use slide objects to preserve annotations or area chart gaps and series.')
+        : fidelityLabels[code as keyof typeof fidelityLabels] ?? code}</li>)}</ul>
       <button className="secondary" type="button" onClick={() =>
         saveFile(new TextEncoder().encode(JSON.stringify(fidelity, null, 2)), 'application/json', 'slideforge-fidelity.json')}>
         {t('Download fidelity report')}
