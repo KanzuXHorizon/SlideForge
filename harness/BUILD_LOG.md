@@ -244,3 +244,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## Native line patterns and editorial benchmark
 
 - Verified twelve native line patterns in the editable chart and resolved the repeated editorial image. The [visual comparison and benchmark](reviews/native-series-and-editorial.md) record the viewer result and ten-deck score.
+- Clean `pnpm release:verify` exited 0 at `b4da0a19c2c13969af2b20052c467af997af3b50` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## Dense flowchart feedback routes
+
+- Assigned separate horizontal lanes to intersecting connector spans and preserved dashed native line shapes in PowerPoint. The [feedback routing review](reviews/flowchart-feedback-routing.md) records the measured overlap and viewer check.

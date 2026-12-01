@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "7046606a25117091979e84a2577494c3afe60909",
+  "lastVerifiedCommit": "b4da0a19c2c13969af2b20052c467af997af3b50",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -38,10 +38,11 @@
     "harness/reviews/pptx-trend-charts.md",
     "harness/reviews/chart-flowchart-refresh.md",
     "harness/reviews/dense-chart-flowchart.md",
-    "harness/reviews/native-series-and-editorial.md"
+    "harness/reviews/native-series-and-editorial.md",
+    "harness/reviews/flowchart-feedback-routing.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout. Review dense flowchart routing.",
+  "nextAction": "Run pnpm release:verify from a clean checkout. Review chart-linked data across slides.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

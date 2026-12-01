@@ -404,6 +404,27 @@ test('flowchart places connected lanes together even when destination nodes are 
   assert.deepEqual(inspectSceneQuality(scene), []);
 });
 
+test('flowchart separates overlapping feedback corridors and reuses space between disjoint loops', () => {
+  const nodes = Array.from({ length: 8 }, (_, index) => ({ id: `n${index}`, label: `Bước ${index + 1}` }));
+  const chain = nodes.slice(1).map((_, index) => ({ from: `n${index}`, to: `n${index + 1}` }));
+  const render = (feedback) => compileSlide({
+    title: 'Luồng phản hồi', body: '', rows: [], template: { id: 'flow_chart' },
+    visualData: { diagram: { nodes, edges: [...chain, ...feedback.map(([from, to], index) => ({
+      from: `n${from}`, to: `n${to}`, label: `Kiểm lại ${index + 1}`,
+    }))] } },
+  }, undefined, 'vi-VN');
+  const rails = (scene) => scene.marks.filter((mark) => mark.kind === 'line' && mark.targetId === 'diagram' &&
+    mark.strokeDasharray && mark.y1 === mark.y2 && Math.abs(mark.x1 - mark.x2) > 60);
+  const dense = render([[4, 0], [5, 1], [6, 1], [7, 2]]);
+  assert.equal(rails(dense).length, 4);
+  assert.equal(new Set(rails(dense).map(({ y1 }) => y1)).size, 4);
+  assert.equal(dense.marks.filter((mark) => mark.kind === 'text' && mark.text.startsWith('Kiểm lại')).length, 4);
+  assert.deepEqual(inspectSceneQuality(dense), []);
+  const sparse = render([[1, 0], [7, 6]]);
+  assert.equal(rails(sparse).length, 2);
+  assert.equal(rails(sparse)[0].y1, rails(sparse)[1].y1);
+});
+
 test('a long Vietnamese flowchart label wraps inside its connector lane', () => {
   const edgeLabel = 'Duyệt hồ sơ có đủ bằng chứng';
   const nodes = [

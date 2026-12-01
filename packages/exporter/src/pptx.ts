@@ -162,7 +162,9 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
         objectName,
         x: inch(Math.min(mark.x1, mark.x2)), y: inch(Math.min(mark.y1, mark.y2)),
         w: inch(Math.abs(mark.x2 - mark.x1)), h: inch(Math.abs(mark.y2 - mark.y1)),
-        flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0, line: { color: hex(mark.stroke), width: Math.max(1, (mark.strokeWidth ?? 2) / 2) },
+        flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0,
+        line: { color: hex(mark.stroke), width: Math.max(1, (mark.strokeWidth ?? 2) / 2),
+          ...(mark.targetId === 'diagram' && mark.strokeDasharray ? { dashType: 'dash' as const } : {}) },
       });
       break;
     case 'image': {

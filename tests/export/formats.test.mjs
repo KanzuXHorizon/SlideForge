@@ -164,6 +164,37 @@ test('typed waterfall exports cumulative geometry as editable PowerPoint objects
   }
 });
 
+test('dense flowchart feedback exports as native dashed lines with editable labels', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const deck = studio.execute({ operation: 'createDeck', title: 'Luồng phản hồi', locale: 'vi-VN', requestId: 'feedback-deck' });
+    const slideId = deck.slides[0].id;
+    const nodes = Array.from({ length: 8 }, (_, index) => ({ id: `n${index}`, label: `Bước ${index + 1}` }));
+    const edges = nodes.slice(1).map((_, index) => ({ from: `n${index}`, to: `n${index + 1}` }));
+    edges.push(...[[4, 0], [5, 1], [6, 1], [7, 2]].map(([from, to], index) => ({
+      from: `n${from}`, to: `n${to}`, label: `Kiểm lại ${index + 1}`,
+    })));
+    const edited = studio.execute({
+      operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: 'feedback-diagram',
+      commands: [
+        { operation: 'switchTemplate', slideId, template: { id: 'flow_chart' } },
+        { operation: 'updateText', slideId, title: 'Các vòng kiểm tra', body: 'Bốn đường phản hồi qua tám bước.' },
+        { operation: 'updateVisualData', slideId, visualData: { diagram: { nodes, edges } } },
+      ],
+    });
+    const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: edited.revision, format: 'pptx' });
+    const archive = await JSZip.loadAsync(output.bytes);
+    const xml = await archive.file('ppt/slides/slide1.xml').async('string');
+    assert.equal([...xml.matchAll(/<a:prstDash val="dash"\/>/gu)].length, 20);
+    for (let index = 1; index <= 4; index++) assert.ok(xml.includes(`Kiểm lại ${index}`));
+    await mkdir('artifacts/export-slice/feedback-flow', { recursive: true });
+    await writeFile('artifacts/export-slice/feedback-flow/feedback.pptx', output.bytes);
+    await writeFile('artifacts/export-slice/feedback-flow/feedback.svg', studio.revisionSvg(edited, slideId));
+  } finally {
+    studio.close();
+  }
+});
+
 test('line and area trends export native workbooks while authored trend annotations retain shape fidelity', async () => {
   const studio = new Studio(':memory:');
   try {

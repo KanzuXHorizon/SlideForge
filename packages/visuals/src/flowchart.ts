@@ -37,13 +37,13 @@ function groupRanks(nodes: Node[], edges: Edge[]): Node[][] {
     .map(([, column]) => column.sort((a, b) => a.order - b.order).map(({ node }) => node));
 }
 
-function placeNodes(columns: Node[][], slot: Rect) {
+function placeNodes(columns: Node[][], slot: Rect, topPadding = 50) {
   const positions = new Map<string, PositionedNode>();
   // Reserve a gutter above the nodes for backward and rank-skipping connections.
   const columnWidth = (slot.width - 48) / columns.length;
   const widestColumn = Math.max(...columns.map((column) => column.length));
   const spaciousIcons = columns.length <= 5 && widestColumn === 1 && columns.flat().some((n) => n.variant === 'icon-above');
-  const rowHeight = Math.min(spaciousIcons ? 280 : 190, (slot.height - 100) / widestColumn);
+  const rowHeight = Math.min(spaciousIcons ? 280 : 190, (slot.height - topPadding - 50) / widestColumn);
   const nodeWidth = Math.min(spaciousIcons ? 288 : 286, columnWidth * (spaciousIcons ? 0.78 : 0.59));
   const nodeHeight = Math.min(spaciousIcons ? 232 : 112, rowHeight * (spaciousIcons ? 0.84 : 0.76));
   for (const [rank, column] of columns.entries()) {
@@ -51,14 +51,15 @@ function placeNodes(columns: Node[][], slot: Rect) {
       positions.set(node.id, {
         rank, width: nodeWidth, height: nodeHeight,
         x: slot.x + 24 + (rank + 0.5) * columnWidth - nodeWidth / 2,
-        y: slot.y + slot.height / 2 + (row - (column.length - 1) / 2) * rowHeight - nodeHeight / 2,
+        y: slot.y + (slot.height + topPadding - 50) / 2
+          + (row - (column.length - 1) / 2) * rowHeight - nodeHeight / 2,
       });
     }
   }
   return positions;
 }
 
-function edgeLabelMarks(text: string, left: number, right: number, y: number, theme: SlideThemeSpec): Mark[] {
+function edgeLabelMarks(text: string, left: number, right: number, y: number, theme: SlideThemeSpec) {
   const size = 22;
   const weight = 600;
   const padding = 5;
@@ -79,19 +80,69 @@ function edgeLabelMarks(text: string, left: number, right: number, y: number, th
   const top = Math.min(...marks.map(({ bounds }) => bounds.y)) - 5;
   const end = Math.max(...marks.map(({ bounds }) => bounds.x + bounds.width)) + padding;
   const bottom = Math.max(...marks.map(({ bounds }) => bounds.y + bounds.height)) + 5;
-  return [{ kind: 'rect', x, y: top, width: end - x, height: bottom - top, fill: theme.surface,
-    radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, stroke: theme.border, strokeWidth: 1, targetId }, ...marks];
+  return [{ kind: 'rect' as const, x, y: top, width: end - x, height: bottom - top, fill: theme.surface,
+    radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, stroke: theme.border, strokeWidth: 1, targetId }, ...marks] as const;
+}
+
+const entryInset = 16;
+const exitInset = 10;
+const gutterGap = 8;
+
+function planGutter(edges: Edge[], positions: Map<string, PositionedNode>, slot: Rect, theme: SlideThemeSpec) {
+  const spans = edges.flatMap((edge) => {
+    const source = positions.get(edge.from)!;
+    const target = positions.get(edge.to)!;
+    if (target.rank === source.rank + 1) return [];
+    const exit = source.x + source.width + exitInset;
+    const entry = target.x - entryInset;
+    const left = Math.min(exit, entry);
+    const right = Math.max(exit, entry);
+    const label = edge.label?.trim();
+    const badge = label && edgeLabelMarks(label, left, right, 0, theme)[0];
+    return [{ edge, left: badge ? Math.min(left, badge.x) : left,
+      right: badge ? Math.max(right, badge.x + badge.width) : right, leading: badge ? -badge.y : 0 }];
+  }).sort((a, b) => a.left - b.left || b.right - a.right);
+  const lanes: Array<{ right: number; leading: number }> = [];
+  const assignments = new Map<Edge, number>();
+  for (const span of spans) {
+    let index = lanes.findIndex(({ right }) => span.left >= right + gutterGap);
+    if (index < 0) index = lanes.push({ right: span.right, leading: 0 }) - 1;
+    const lane = lanes[index]!;
+    lane.right = span.right;
+    lane.leading = Math.max(lane.leading, span.leading);
+    assignments.set(span.edge, index);
+  }
+  let used = 6;
+  const offsets = lanes.map(({ leading }) => {
+    used += leading + gutterGap;
+    return used;
+  });
+  // Keep the first label inside the slot. Compress only the spacing between lanes if needed.
+  const first = offsets[0] ?? 0;
+  const minimumSpacing = 4;
+  const minimum = first + Math.max(0, lanes.length - 1) * minimumSpacing;
+  const available = Math.max(minimum, Math.min(slot.height * 0.46, used));
+  const scale = used > minimum ? (available - minimum) / (used - minimum) : 1;
+  return {
+    position(edge: Edge) {
+      const index = assignments.get(edge);
+      if (index === undefined) return slot.y;
+      const minimumOffset = first + index * minimumSpacing;
+      return slot.y + minimumOffset + (offsets[index]! - minimumOffset) * scale;
+    },
+    padding: Math.max(50, available + (lanes.length ? 12 : 0)),
+  };
 }
 
 function connectionMarks(
   edge: Edge, source: PositionedNode, target: PositionedNode, gutter: number, theme: SlideThemeSpec,
-): Mark[] {
+) {
   const start = { x: source.x + source.width, y: source.y + source.height / 2 };
   const end = { x: target.x, y: target.y + target.height / 2 };
   const adjacent = target.rank === source.rank + 1;
   const elbow = (start.x + end.x) / 2;
-  const exit = adjacent ? elbow : start.x + 10;
-  const entry = adjacent ? elbow : end.x - 16;
+  const exit = adjacent ? elbow : start.x + exitInset;
+  const entry = adjacent ? elbow : end.x - entryInset;
   const points: Point[] = adjacent
     ? [start, { x: elbow, y: start.y }, { x: elbow, y: end.y }, end]
     : [start, { x: exit, y: start.y }, { x: exit, y: gutter }, { x: entry, y: gutter }, { x: entry, y: end.y }, end];
@@ -110,14 +161,15 @@ function connectionMarks(
   const arrowLength = Math.min(13, Math.max(8, end.x - entry));
   marks.push({ kind: 'polygon', points: [[end.x, end.y], [end.x - arrowLength, end.y - 6], [end.x - arrowLength, end.y + 6]], fill: theme.muted, targetId });
   const label = edge.label?.trim();
+  let labels: readonly Mark[] = [];
   if (label) {
     const fitsLastLeg = measureText(label, 22, 600).width + 12 <= end.x - elbow;
     const x1 = adjacent ? (start.y !== end.y && fitsLastLeg ? elbow : start.x) : Math.min(entry, exit);
     const x2 = adjacent ? end.x : Math.max(entry, exit);
     const y = adjacent ? end.y : gutter;
-    marks.push(...edgeLabelMarks(label, x1, x2, y, theme));
+    labels = edgeLabelMarks(label, x1, x2, y, theme);
   }
-  return marks;
+  return { marks, labels };
 }
 
 export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideThemeSpec): Mark[] {
@@ -224,10 +276,14 @@ export function compileFlowchart(slide: Slide, slot: Rect, theme: SlideThemeSpec
   if (!nodes.length) return [];
   const ids = new Set(nodes.map(({ id }) => id));
   const valid = edges.filter(({ from, to }) => ids.has(from) && ids.has(to));
-  const positions = placeNodes(groupRanks(nodes, valid), slot);
+  const columns = groupRanks(nodes, valid);
+  const gutter = planGutter(valid, placeNodes(columns, slot), slot, theme);
+  const positions = placeNodes(columns, slot, gutter.padding);
+  const connections = valid.map((edge) =>
+    connectionMarks(edge, positions.get(edge.from)!, positions.get(edge.to)!, gutter.position(edge), theme));
   return [
-    ...valid.flatMap((edge, index) =>
-      connectionMarks(edge, positions.get(edge.from)!, positions.get(edge.to)!, slot.y + 42 + (index % 3) * 10, theme)),
+    ...connections.flatMap(({ marks }) => marks),
+    ...connections.flatMap(({ labels }) => labels),
     ...nodes.flatMap((node) => semanticNodeMarks(node, positions.get(node.id)!, theme)),
   ];
 }
