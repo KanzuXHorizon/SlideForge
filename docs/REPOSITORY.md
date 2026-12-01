@@ -17,7 +17,7 @@ Starter kit intentionally contains specs and scoped boundary files, not dummy ap
 | `packages/quality` | semantic/geometry/image/eval diagnostics | contracts, model, scene, motion, layout |
 | `packages/storage` | sqlite, assets, revision log, atomic backup | contracts, model, assets |
 | `packages/importer` | native and reference adapters, reports | contracts, model, assets |
-| `packages/exporter` | PPTX/PNG/SVG/PDF/HTML + fidelity report | contracts, model, scene, motion, renderer |
+| `packages/exporter` | PPTX/PNG/SVG/PDF/HTML + fidelity report | contracts, model, scene, motion, renderer, design-tokens |
 | `packages/i18n` | ICU-style locale, formatter and translation validation | contracts, model |
 | `packages/service` | orchestration, transactions, auth, jobs, caching | above packages |
 | `packages/agent` | provider adapter, tools, planning, repair, traces | contracts, service, i18n |
@@ -28,6 +28,8 @@ Starter kit intentionally contains specs and scoped boundary files, not dummy ap
 | `apps/cli` | diagnostics, demo, export, migrations | service, contracts |
 
 Use adapter injection for font measurement/render worker and chart/diagram compilation in service pipeline; `layout` produces planned slots, visual compiler consumes slots, assembler in service resolves scene; no import cycle. Keep domain/presentation node identity stable. Store SQLite DB and blobs in app data (configurable directory, not source tree), all cache/artifacts/build output ignored. `tests/{unit,integration,e2e,visual,motion,i18n,mcp,export,security,eval,performance}` house shared tests; `fixtures/public` synthetic, `fixtures/private` ignored. `scripts` are cross-platform Node entrypoints. `docs/adr` decision records. `harness` checkpoints/evidence indices; raw logs in ignored artifacts. `.github/workflows` CI Linux and Windows, explicit browser install and frozen lockfile.
+
+The exporter uses the public design token resolver for native chart colors. This keeps the Studio and PowerPoint series palettes aligned.
 
 No blanket file-size cutoff replacing judgement: flag production modules above ~400 lines or functions above ~80 lines for review and extract cohesive responsibility when warranted; generated schemas and data excluded. Prefer small named functions, typed error/result, explicit interfaces at boundaries; no `any`, `@ts-ignore`, suppression without narrow justification. No duplicate utility copies, large inline style piles, 10 variants of same button, silent catch or global event bus. Use one design-token system, one state transition path, one revision authority, one scene compiler. Use lint/format/dependency/unused export and cycle checks with justified exceptions. Do not overengineer microservices or distributed queues for one user. Test business outcomes not implementation trivia. Include index map for agents, maintain ADRs and ownership boundaries.
 

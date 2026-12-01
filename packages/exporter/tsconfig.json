@@ -11,6 +11,7 @@
   ],
   "references": [
     { "path": "../scene" },
+    { "path": "../design-tokens" },
     {
       "path": "../contracts"
     }
