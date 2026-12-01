@@ -1,6 +1,18 @@
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Point = { x: number; y: number };
 export type Matrix = readonly [number, number, number, number, number, number];
+export type TableGrid = Rect & {
+  rowHeight: number;
+  omittedRows: number;
+  border: string;
+  rows: Array<Array<{
+    text: string;
+    align: 'left' | 'center' | 'right';
+    fill: string;
+    color: string;
+    bold: boolean;
+  }>>;
+};
 export { hitTestScene } from './hit.js';
 export { markBounds, targetBounds } from './geometry.js';
 
@@ -25,6 +37,8 @@ export type Mark = (
   allowOverlapGroup?: string;
   backgroundFill?: string;
   textRole?: 'cover' | 'heading' | 'body' | 'chart' | 'reference';
+  tableGrid?: TableGrid;
+  tableGridPart?: true;
 };
 
 export type Scene = { width: number; height: number; background: string; title: string; marks: Mark[] };

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { validWaterfallOrder } from './waterfall.js';
 import { chartSeriesLimits } from './chart-rows.js';
+import { tableLimits } from './table-data.js';
 
 // eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
 const safeText = z.string().regex(/^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u, 'Contains an unsupported control character.');
@@ -79,9 +80,10 @@ export const diagramEdgeSchema = z.strictObject({
 });
 
 export const tableDataSchema = z.strictObject({
-  headers: z.array(shortLabel).min(1).max(12),
-  rows: z.array(z.array(z.union([shortLabel, z.number(), z.null()])).max(12)).max(24),
-  align: z.array(z.enum(['left', 'right', 'center'])).max(12).optional(),
+  headers: z.array(shortLabel).min(1).max(tableLimits.columns),
+  rows: z.array(z.array(z.union([shortLabel, z.number(), z.null()])).max(tableLimits.columns)).max(tableLimits.rows),
+  align: z.array(z.enum(['left', 'right', 'center'])).max(tableLimits.columns).optional(),
+  source: z.literal('chart').optional(),
   heatmap: z.boolean().optional(),
   highlightRow: z.number().int().min(0).max(23).optional(),
   summaryRow: z.boolean().optional(),

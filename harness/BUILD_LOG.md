@@ -219,3 +219,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## 30 November 2026 · Studio linked KPI authoring
 
 - Added chart-based cell links and typed aggregates through the Studio inspector and MCP. Browser verified numeric recomputation, undo, missing values, removal and saved PPTX KPI text. The SDK compared the executed actions against all 69 registered operations. See the [KPI review, screenshots and benchmark](reviews/studio-linked-kpi.md).
+- Clean `pnpm release:verify` exited 0 at `746a98cf5b095176eaa12da405b50e9b867ecf47` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 1 December 2026 · Linked Studio tables and native PPTX export
+
+- Added manual editing and chart-linked tables through the shared `updateTable` command. Targeted browser, scene and MCP checks passed. PowerPoint 16.0 opened the browser fixture and reported one editable table. See the [review and benchmark](reviews/studio-linked-table.md).

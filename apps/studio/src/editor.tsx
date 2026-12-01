@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { chartRowLimits, flowchartDiagram, namedChartData, supportsNamedChartSeries, validWaterfallOrder, type LinkedStatistic, type NamedChartData, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
+import { chartRowLimits, flowchartDiagram, namedChartData, resolveTableData, supportsNamedChartSeries, validWaterfallOrder, type LinkedStatistic, type NamedChartData, type TableData, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
 import { execute, getHistory, importLocalImage, listThemes, previewCommands, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
@@ -20,6 +20,7 @@ import { WaterfallFields, serializeWaterfall, waterfallDraft } from './waterfall
 import { ChartImportFields } from './chart-import-fields';
 import { ChartSeriesFields, chartSeriesDraft } from './chart-series-fields';
 import { LinkedStatFields } from './linked-stat-fields';
+import { TableFields } from './table-fields';
 
 type SlideContentEdit = {
   title: string;
@@ -32,6 +33,7 @@ type SlideContentEdit = {
   waterfall?: VisualData['waterfall'];
   namedSeries?: NamedChartData | null;
   linkedStats?: LinkedStatistic[];
+  table?: TableData;
 };
 
 function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
@@ -56,7 +58,11 @@ function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
   const [lineStyle, setLineStyle] = useState(originalLineStyle);
   const [originalWaterfall] = useState(() => slide.template?.id === 'chart_waterfall' ? waterfallDraft(slide) : undefined);
   const [waterfall, setWaterfall] = useState(originalWaterfall);
-  const supportsSeries = supportsNamedChartSeries(slide.template?.id);
+  const isTable = slide.template?.id === 'table-v2';
+  const supportsSeries = isTable || supportsNamedChartSeries(slide.template?.id);
+  const [originalTable] = useState(() => isTable ? slide.visualData?.table ?? resolveTableData(slide, contentLocale) : undefined);
+  const [table, setTable] = useState(originalTable);
+  const tableDirty = JSON.stringify(table) !== JSON.stringify(originalTable);
   const [originalSeries] = useState(() => {
     const data = supportsSeries ? namedChartData(slide) : undefined;
     return data && chartSeriesDraft(data);
@@ -78,7 +84,7 @@ function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
   const graphDirty = JSON.stringify(graph) !== JSON.stringify(originalGraph);
   const pairDirty = JSON.stringify(pair) !== JSON.stringify(originalPair);
   const dirty = title !== slide.title || body !== slide.body || notes !== (slide.notes ?? '') ||
-    graphDirty || pairDirty || lineStyleDirty || waterfallDirty || seriesDirty || statsDirty || rows.length !== slide.rows.length ||
+    graphDirty || pairDirty || lineStyleDirty || waterfallDirty || seriesDirty || statsDirty || tableDirty || rows.length !== slide.rows.length ||
     rows.some((row, index) => row.label !== slide.rows[index]?.label || row.value !== String(slide.rows[index]?.value));
 
   useEffect(() => {
@@ -102,6 +108,7 @@ function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
       chartStyle, waterfall: waterfallDirty && waterfall ? serializeWaterfall(waterfall) : undefined,
       namedSeries: seriesDirty ? named ?? null : undefined,
       linkedStats: statsDirty ? linkedStats : undefined,
+      table: tableDirty ? table : undefined,
     });
   }
 
@@ -114,6 +121,7 @@ function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
     <fieldset disabled={busy} className="inspector-fields">
       <label>{t("Slide title")}<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label>{t("Slide body")}<textarea rows={4} maxLength={320} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+      {table && <TableFields table={table} data={{ rows: numericRows, visualData: draftVisualData }} locale={contentLocale} change={setTable} />}
       {!graph && !pair && !waterfall && <fieldset className="chart-form">
         <legend>{t("Chart data")}</legend>
         <ChartImportFields acceptsSeries={supportsSeries} apply={(imported) => {
@@ -317,7 +325,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
       </section>
       <aside className="inspector-panel" hidden={focusMode}>
         <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} contentLocale={deck.sourceLocale ?? 'en-US'} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
-          save={({ title, body, rows, notes, diagram, bilingual, chartStyle, waterfall, namedSeries, linkedStats }) => {
+          save={({ title, body, rows, notes, diagram, bilingual, chartStyle, waterfall, namedSeries, linkedStats, table }) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
               { operation: 'updateText', slideId, title, body }, { operation: 'updateDataset', slideId, rows },
             ];
@@ -335,6 +343,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
                 ...slide.visualData, categories: namedSeries?.categories, series: namedSeries?.series,
               },
             });
+            if (table) commands.push({ operation: 'updateTable', slideId, table });
             if (linkedStats) {
               const previous = new Map((slide.linkedStats ?? []).map((stat) => [stat.id, stat]));
               for (const { id: statId, ...stat } of linkedStats) {

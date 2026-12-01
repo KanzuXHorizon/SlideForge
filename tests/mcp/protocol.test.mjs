@@ -330,9 +330,16 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
       { operation: 'createDataset', slideId: s1, rows: [{ label: 'Alpha', value: 10 }, { label: 'Beta', value: 25 }] },
       { operation: 'linkStatistic', slideId: s1, statId: 'kpi-1', label: 'Beta KPI', rowIndex: 1, mode: 'value' },
       { operation: 'updateChartStyle', slideId: s1, style: { accent: '#155B98', showLegend: true, mode: 'grouped' } },
-      { operation: 'updateTable', slideId: s2, table: { headers: ['Col', 'Val'], rows: [['R1', 12]] } },
-      { operation: 'switchTemplate', slideId: s2, template: { id: 'flow_chart' } },
+      { operation: 'switchTemplate', slideId: s2, template: { id: 'table-v2' } },
+      { operation: 'updateDataset', slideId: s2, rows: [{ label: 'Live table row', value: 0 }] },
+      { operation: 'updateTable', slideId: s2, table: { headers: ['Col', 'Val'], rows: [['Manual fallback', 12]], source: 'chart' } },
     ]);
+    assert.equal(studio.get(deckId).slides.find(({ id }) => id === s2).visualData.table.source, 'chart');
+    const table = await call('render_slide', { deckId, slideId: s2 });
+    const tableSvg = (await client.readResource({ uri: table.uri })).contents[0].text;
+    assert.ok(tableSvg.includes('>Live table row</text>') && tableSvg.includes('>0</text>'));
+    assert.ok(!tableSvg.includes('>Manual fallback</text>'));
+    await batch([{ operation: 'switchTemplate', slideId: s2, template: { id: 'flow_chart' } }]);
     deck = (await call('update_dataset', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, rows: [{ label: 'Alpha', value: 15 }, { label: 'Beta', value: 30 }] })).deck;
     seenOps.add('updateDataset');
     assert.deepEqual(deck.slides.find(({ id }) => id === s1).linkedStats, [

@@ -1,8 +1,84 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
 import JSZip from 'jszip';
+
+test('edits a table and keeps linked chart values editable in PowerPoint', async ({ page }, testInfo) => {
+  const app = await launchStudio('linked-table');
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(app.origin);
+    await page.getByLabel('Presentation name').fill('Bảng khảo sát');
+    await page.getByLabel('Presentation language').selectOption('vi-VN');
+    await page.getByLabel('Presentation name').press('Enter');
+    await page.getByText('Template and content groups', { exact: false }).first().click();
+    await page.getByLabel('Slide template').selectOption('table-v2');
+    await page.getByRole('button', { name: 'Apply template' }).click();
+    await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
+    await page.getByText('Table data', { exact: true }).click();
+    await page.getByLabel('Table column header').fill('Địa điểm');
+    await page.getByRole('button', { name: 'Add table row' }).click();
+    await page.getByLabel('Table cell 1').fill('Trạm khảo sát');
+    await page.getByRole('button', { name: 'Add table column' }).click();
+    await page.getByLabel('Table column header').fill('Ghi chú');
+    await page.getByLabel('Table cell 1').fill('Đã kiểm tra');
+    await page.getByLabel('Slide title').fill('Kết quả khảo sát');
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    const deckId = new URL(page.url()).pathname.split('/').at(-1);
+    const readDeck = async () => (await page.request.get(`${app.origin}/api/decks/${deckId}`)).json();
+    await expect.poll(async () => (await readDeck()).slides[0].visualData?.table.rows).toEqual([['Trạm khảo sát', 'Đã kiểm tra']]);
+    await page.getByText('Import chart data', { exact: true }).click();
+    await page.getByLabel('First row contains headers').check();
+    await page.getByLabel('CSV or TSV data').fill('Khu vực;Đợt 1;Đợt 2\nHà Nội;0;12,5\nHuế;-4,25;');
+    await page.getByRole('button', { name: 'Replace data rows' }).click();
+    await page.getByText('Table data', { exact: true }).click();
+    await page.getByLabel('Use chart data for table').check();
+    await expect(page.getByRole('status').filter({ hasText: '2 linked rows' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    const preview = page.getByAltText(/^(Slide preview|Xem trước trang chiếu)$/u);
+    const svg = async () => (await page.request.get(new URL(await preview.getAttribute('src'), app.origin).href)).text();
+    await expect.poll(svg).toMatch(/12,5/u);
+    await page.getByLabel('Series to edit').selectOption('1');
+    await page.getByLabel('Value 1').fill('18.75');
+    const started = performance.now();
+    await page.getByRole('button', { name: 'Save slide' }).click();
+    await expect.poll(svg).toMatch(/18,75/u);
+    console.log(JSON.stringify({ linkedTableSaveToSvgMs: Math.round(performance.now() - started) }));
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(svg).toMatch(/12,5/u);
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect.poll(svg).toMatch(/18,75/u);
+    await page.reload();
+    const deck = await readDeck();
+    expect(deck.slides[0].visualData.table).toMatchObject({ source: 'chart', rows: [['Trạm khảo sát', 'Đã kiểm tra']] });
+    const response = await page.request.post(`${app.origin}/api/export`, {
+      headers: { Origin: app.origin }, data: { deckId, expectedRevision: deck.revision, format: 'pptx' },
+    });
+    expect(response.ok()).toBe(true);
+    const bytes = Buffer.from((await response.json()).base64, 'base64');
+    await writeFile(testInfo.outputPath('linked-table.pptx'), bytes);
+    const pptx = await JSZip.loadAsync(bytes);
+    const xml = await pptx.file('ppt/slides/slide1.xml').async('string');
+    expect(xml).toMatch(/<a:tbl>[\s\S]*Đợt 2[\s\S]*18,75[\s\S]*<a:t>—<\/a:t>[\s\S]*<\/a:tbl>/u);
+    await page.getByLabel('Interface language').selectOption('vi-VN');
+    await page.getByText('Dữ liệu bảng', { exact: true }).click();
+    await expect(page.getByLabel('Dùng dữ liệu biểu đồ cho bảng')).toBeChecked();
+    await preview.evaluate((image) => image.decode());
+    await page.screenshot({ path: testInfo.outputPath('table-vi.png') });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(audit.violations.map(({ id }) => id)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('table-vi-dark.png') });
+    await page.getByLabel('Dùng dữ liệu biểu đồ cho bảng').uncheck();
+    await expect(page.getByLabel('Ô trong bảng 1')).toHaveValue('Trạm khảo sát');
+    await page.getByRole('button', { name: 'Lưu trang chiếu' }).click();
+    await expect.poll(svg).toMatch(/Đã kiểm tra/u);
+  } finally {
+    await app.close();
+  }
+});
 
 test('authors named chart series with gaps and exports an editable grouped chart', async ({ page }, testInfo) => {
   const app = await launchStudio('named-series');

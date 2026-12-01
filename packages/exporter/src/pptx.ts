@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, Slide } from '@slideforge/contracts';
 import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
-import type { Mark } from '@slideforge/scene';
+import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
 
 const PptxGen = createRequire(import.meta.url)('pptxgenjs') as typeof import('pptxgenjs').default;
@@ -18,6 +18,20 @@ export function waterfallUsesShapes(slide: Slide): boolean {
 
 export function namedSeriesExport(slide: Slide) {
   return supportsNamedChartSeries(slide.template?.id) ? namedChartData(slide) : undefined;
+}
+
+function addTableGrid(page: ReturnType<Writer['addSlide']>, table: TableGrid) {
+  page.addTable(table.rows.map((row, index) => row.map((cell) => ({
+    text: cell.text,
+    options: {
+      align: cell.align, color: hex(cell.color), fill: { color: hex(cell.fill) }, bold: cell.bold,
+      fontSize: index === 0 ? 12 : 11,
+    },
+  }))), {
+    x: inch(table.x), y: inch(table.y), w: inch(table.width), rowH: inch(table.rowHeight),
+    autoPage: false, valign: 'middle', margin: [3, 7, 3, 7],
+    border: { type: 'solid', color: hex(table.border), pt: 0.5 },
+  });
 }
 
 function shapePaint(mark: {
@@ -324,6 +338,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     const plot = targetBounds(scene).get('chart');
     const nativeRows = plot && (grouped || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
     const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
+    const table = !animatedTargets.has('table') ? scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid : undefined;
     const objects = new Map<string, NativeTarget>();
     nativeObjects.push(objects);
     const nameObject = (targetId: string | undefined, text = false) => {
@@ -332,7 +347,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
       objects.set(name, { targetId, text });
       return name;
     };
-    const filtered = scene.marks.filter((mark) => mark.targetId !== 'chart' || !nativeRows);
+    const filtered = scene.marks.filter((mark) => (mark.targetId !== 'chart' || !nativeRows) && !(table && mark.tableGridPart));
     for (let i = 0; i < filtered.length; i++) {
       const mark = filtered[i]!;
       const objectName = nameObject(mark.targetId, mark.kind === 'text');
@@ -352,6 +367,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         addMark(pptx, page, mark, resolve, objectName);
       }
     }
+    if (table) addTableGrid(page, table);
     if (plot && nativeRows) {
       const data = grouped ?? {
         categories: slide.rows.map(({ label }) => label),

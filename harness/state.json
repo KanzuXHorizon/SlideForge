@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "e15c663a5e359880d56ac8762dca72342ab8e6f4",
+  "lastVerifiedCommit": "746a98cf5b095176eaa12da405b50e9b867ecf47",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -33,10 +33,11 @@
     "harness/reviews/studio-cross-deck-copy.md",
     "harness/reviews/studio-chart-import.md",
     "harness/reviews/studio-chart-series.md",
-    "harness/reviews/studio-linked-kpi.md"
+    "harness/reviews/studio-linked-kpi.md",
+    "harness/reviews/studio-linked-table.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Extend data parity to linked tables and native PowerPoint line or area charts.",
+  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Extend native PowerPoint line and area chart fidelity.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

@@ -33,6 +33,25 @@ test('linked KPI modes ignore gaps, preserve zero and avoid rebinding a renamed 
   assert.equal(linkedStatisticValue({ ...kpi, source: undefined, mode: 'value' }, data), 999);
 });
 
+test('table scene keeps data and footer semantics when extra rows are outside the viewport', () => {
+  const scene = compileSlide({
+    title: 'Field results', body: '', rows: [], template: { id: 'table-v2' },
+    visualData: { table: {
+      headers: ['Site', 'Value'],
+      rows: Array.from({ length: 9 }, (_, index) => [`Site ${index + 1}`, index]),
+      summaryRow: true,
+    }, sourceLabel: 'Survey record' },
+  });
+  const grid = scene.marks.find(({ tableGrid }) => tableGrid).tableGrid;
+  assert.equal(grid.omittedRows, 1);
+  assert.equal(grid.rows.length, 9);
+  assert.equal(grid.rows[1][1].text, '0');
+  assert.equal(grid.rows[8][1].bold, false);
+  const footer = scene.marks.find((mark) => mark.kind === 'text' && mark.text.includes('Showing 8 of 9'));
+  assert.ok(footer?.text.includes('Survey record'));
+  assert.equal(footer.tableGridPart, undefined);
+});
+
 test('font metrics distinguish wide glyphs and Vietnamese combining marks', () => {
   assert.ok(measureText('WWWW', 56, 700).width > measureText('iiii', 56, 700).width);
   assert.equal(measureText('Huế', 56, 700).width, measureText('Huế'.normalize('NFD'), 56, 700).width);

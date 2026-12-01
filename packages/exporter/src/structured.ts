@@ -20,6 +20,13 @@ export async function exportScenes(deck: Deck, views: ExportSlide[], options: Ex
       diagnostics.push('PPTX_ICONS_EMBEDDED_SVG');
     }
     if (views.some(({ slide }) => waterfallUsesShapes(slide))) diagnostics.push('PPTX_WATERFALL_EDITABLE_SHAPES');
+    if (views.some(({ scene }) => scene.marks.some(({ tableGrid }) => Boolean(tableGrid?.omittedRows)))) {
+      diagnostics.push('PPTX_TABLE_VISIBLE_ROWS_ONLY');
+    }
+    if (views.some(({ slide, scene }) => scene.marks.some(({ tableGrid }) => tableGrid) &&
+      slide.motion?.tracks.some(({ targetId }) => targetId === 'table'))) {
+      diagnostics.push('PPTX_ANIMATED_TABLE_AS_SHAPES');
+    }
     if (views.some(({ slide }) => slide.template?.id !== 'chart_column' && namedSeriesExport(slide))) {
       diagnostics.push('PPTX_NAMED_SERIES_AS_SHAPES');
     }

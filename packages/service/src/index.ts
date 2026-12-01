@@ -192,7 +192,7 @@ export class Studio {
         }
       }
     }
-    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'setSlideLayout', 'updateSmartItems', 'updateSlide', 'updateVisualData']);
+    const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'setSlideLayout', 'updateSmartItems', 'updateSlide', 'updateVisualData', 'updateTable']);
     const motionChecks = new Set(['updateMotion', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
     const changed = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
       'slideId' in item && layoutChecks.has(item.operation)).map(({ slideId }) => slideId));

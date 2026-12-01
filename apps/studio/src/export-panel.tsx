@@ -9,6 +9,8 @@ const fidelityLabels = {
   PPTX_FONTS_NOT_EMBEDDED: 'PowerPoint uses the viewer’s installed fonts.',
   PPTX_NATIVE_CHART_STYLE_MAY_DIFFER: 'Editable chart styling may differ in PowerPoint.',
   PPTX_WATERFALL_EDITABLE_SHAPES: 'Waterfall bars and labels stay editable as shapes and text in PowerPoint.',
+  PPTX_TABLE_VISIBLE_ROWS_ONLY: 'PowerPoint includes the visible table rows.',
+  PPTX_ANIMATED_TABLE_AS_SHAPES: 'Animated tables use slide shapes in PowerPoint.',
   PPTX_NAMED_SERIES_AS_SHAPES: 'Line and area series export as slide objects in PowerPoint.',
   PPTX_TRACKS_STATIC: 'Slide effects use a static frame in PowerPoint.',
   PPTX_TRANSITION_SPEED_APPROXIMATED: 'PowerPoint transitions use the closest standard speed.',

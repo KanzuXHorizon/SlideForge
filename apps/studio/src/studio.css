@@ -161,6 +161,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chart-import textarea { font-family: ui-monospace, monospace; font-weight: 400; tab-size: 4; }
 .chart-series-hint { margin: 0; font-size: 12px; }
 .chart-form .chart-series-grid th:last-child { width: 48%; }
+.table-cell-grid { width: 100%; table-layout: fixed; text-align: left; border-spacing: 4px; }
+.table-cell-grid th:last-child { width: 29px; }
 .linked-stats summary { cursor: pointer; font-weight: 650; padding-block: 4px; }
 .linked-stats[open] summary { margin-bottom: 8px; }
 .linked-stat { border: 1px solid var(--ui-border); border-radius: 8px; padding: 8px; }

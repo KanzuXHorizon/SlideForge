@@ -33,6 +33,8 @@ export type { VisualData } from './visuals.js';
 export { flowchartDiagram } from './flowchart.js';
 export { chartRowLimits, chartSeriesLimits, isChartCategory, namedChartData, supportsNamedChartSeries } from './chart-rows.js';
 export type { NamedChartData } from './chart-rows.js';
+export { resolveTableData, tableLimits } from './table-data.js';
+export type { TableData } from './table-data.js';
 export { linkedStatisticModes, linkedStatisticValue, visibleLinkedStatisticLimit } from './linked-statistic.js';
 export type { LinkedStatistic } from './linked-statistic.js';
 export { validWaterfallOrder, waterfallStages, type WaterfallStages } from './waterfall.js';

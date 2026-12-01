@@ -1,5 +1,5 @@
-import type { LocaleTag, Slide } from '@slideforge/contracts';
-import type { Mark, Rect } from '@slideforge/scene';
+import { resolveTableData, tableLimits, type LocaleTag, type Slide } from '@slideforge/contracts';
+import type { Mark, Rect, TableGrid } from '@slideforge/scene';
 import {
   contrastTextFor,
   formatNum,
@@ -11,42 +11,47 @@ import {
 } from './shared.js';
 
 function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const vi = locale === 'vi-VN';
-  const table = slide.visualData?.table ?? {
-    headers: vi ? ['Hạng mục', 'Đối chứng', 'Quan sát', 'Chênh lệch'] : ['Category', 'Baseline', 'Observed', 'Delta'],
-    rows: [
-      [vi ? 'Điểm A' : 'Site A', 40, 52, '+30%'],
-      [vi ? 'Điểm B' : 'Site B', 35, 31, '-11%'],
-      [vi ? 'Điểm C' : 'Site C', 28, 36, '+29%'],
-    ],
-    align: ['left', 'right', 'right', 'right'] as Array<'left' | 'right' | 'center'>,
-    heatmap: false,
-  };
+  const table = resolveTableData(slide, locale);
   const cols = table.headers.length;
-  const rows = table.rows.slice(0, 8);
-  const hasSource = Boolean(slide.visualData?.sourceLabel?.trim());
-  const sourceReserve = hasSource ? 42 : 0;
+  const rows = table.rows.slice(0, tableLimits.displayedRows);
+  const source = slide.visualData?.sourceLabel?.trim();
+  const omittedRows = table.rows.length - rows.length;
+  const rowLimit = omittedRows ? (locale === 'vi-VN'
+    ? `Hiển thị ${rows.length}/${table.rows.length} dòng`
+    : `Showing ${rows.length} of ${table.rows.length} rows`) : undefined;
+  const footer = [source, rowLimit].filter(Boolean).join(' · ');
+  const sourceReserve = footer ? 42 : 0;
   const colW = (slot.width - 48) / Math.max(1, cols);
   const rowH = Math.min(72, (slot.height - 48 - sourceReserve) / (rows.length + 1));
   const tableBoxH = Math.min(slot.height, Math.round(48 + (rows.length + 1) * rowH + sourceReserve));
-  const marks: Mark[] = [surfaceBox({ ...slot, height: tableBoxH }, theme, 'table')];
   const x0 = slot.x + 24;
   const y0 = slot.y + 24;
+  const grid: TableGrid = {
+    x: x0, y: y0, width: slot.width - 48, height: (rows.length + 1) * rowH,
+    rowHeight: rowH, omittedRows, border: theme.border, rows: [],
+  };
+  const marks: Mark[] = [{ ...surfaceBox({ ...slot, height: tableBoxH }, theme, 'table'), tableGrid: grid }];
   const headerFill = theme.accent;
   const headerInk = contrastTextFor(headerFill);
   marks.push({
     kind: 'rect', x: x0, y: y0, width: slot.width - 48, height: rowH,
     radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill: headerFill, targetId: 'table',
   });
-  table.headers.forEach((h, ci) => {
-    const al = table.align?.[ci] === 'right' ? 'end' : table.align?.[ci] === 'center' ? 'middle' : 'start';
+  function addCell(row: TableGrid['rows'][number], ci: number, text: string, y: number, bg: string, color: string, bold: boolean, size: number, numeric = false) {
+    const align = table.align?.[ci] ?? 'left';
+    const al = align === 'right' ? 'end' : align === 'center' ? 'middle' : 'start';
     const tx = al === 'end' ? x0 + (ci + 1) * colW - 18 : al === 'middle' ? x0 + ci * colW + colW / 2 : x0 + ci * colW + 18;
-    marks.push(makeText(h, tx, y0 + rowH / 2 + 8, 24, { align: al, weight: 700, fill: headerInk, maxWidth: colW - 28, backgroundFill: headerFill, targetId: 'table' }));
-  });
+    row.push({ text, align, fill: bg, color, bold });
+    marks.push(makeText(text, tx, y + rowH / 2 + 8, size, { align: al, weight: bold ? 700 : 400, tabularNums: numeric || al === 'end',
+      fill: color, maxWidth: colW - 28, backgroundFill: bg, targetId: 'table' }));
+  }
+  const header: TableGrid['rows'][number] = [];
+  grid.rows.push(header);
+  table.headers.forEach((text, ci) => addCell(header, ci, text, y0, headerFill, headerInk, true, 24));
   rows.forEach((row, ri) => {
     const ry = y0 + (ri + 1) * rowH;
     const isHighlighted = table.highlightRow === ri;
-    const isSummary = Boolean(table.summaryRow) && ri === rows.length - 1;
+    const isSummary = Boolean(table.summaryRow) && ri === table.rows.length - 1;
     const bg = isHighlighted ? theme.accentSoft : ri % 2 === 0 ? theme.background : theme.surfaceAlt;
     const cellInk = isHighlighted ? contrastTextFor(theme.accentSoft) : theme.ink;
     marks.push({ kind: 'rect', x: x0, y: ry, width: slot.width - 48, height: rowH, fill: bg, targetId: 'table' });
@@ -55,23 +60,21 @@ function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
     } else {
       marks.push({ kind: 'line', x1: x0, y1: ry + rowH, x2: x0 + slot.width - 48, y2: ry + rowH, stroke: theme.border, strokeWidth: 1, targetId: 'table' });
     }
+    const gridRow: TableGrid['rows'][number] = [];
+    grid.rows.push(gridRow);
     table.headers.forEach((_, ci) => {
       const cell = row[ci];
-      const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell) : String(cell);
-      const al = table.align?.[ci] === 'right' ? 'end' : table.align?.[ci] === 'center' ? 'middle' : 'start';
-      const tx = al === 'end' ? x0 + (ci + 1) * colW - 18 : al === 'middle' ? x0 + ci * colW + colW / 2 : x0 + ci * colW + 18;
-      marks.push(makeText(text, tx, ry + rowH / 2 + 8, 22, {
-        align: al, weight: ci === 0 || isHighlighted || isSummary ? 700 : 400, tabularNums: typeof cell === 'number' || al === 'end',
-        maxWidth: colW - 28, fill: cellInk, backgroundFill: bg, targetId: 'table',
-      }));
+      const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell, 12) : cell;
+      addCell(gridRow, ci, text, ry, bg, cellInk, ci === 0 || isHighlighted || isSummary, 22, typeof cell === 'number');
     });
   });
-  if (hasSource && slide.visualData?.sourceLabel) {
-    marks.push(makeText(slide.visualData.sourceLabel.trim(), x0, y0 + (rows.length + 1) * rowH + 30, 20, {
+  const gridParts = marks.length;
+  if (footer) {
+    marks.push(makeText(footer, x0, y0 + (rows.length + 1) * rowH + 30, 20, {
       fill: theme.muted, maxWidth: slot.width - 48, backgroundFill: surfaceFill(theme), targetId: 'table', textRole: 'chart',
     }));
   }
-  return marks;
+  return marks.map((mark, index) => index < gridParts ? { ...mark, tableGridPart: true } : mark);
 }
 
 function compileGantt(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
