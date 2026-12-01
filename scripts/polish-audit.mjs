@@ -66,6 +66,53 @@ try {
     }
   }
 
+  const denseChart = {
+    ...sampleSlideForTemplate('chart_line', 'vi-VN'),
+    title: 'Mười hai chuỗi theo dõi',
+    body: 'Nét đường và màu phân biệt từng chuỗi trong chú giải.',
+    chartStyle: { showLegend: true },
+    visualData: {
+      categories: Array.from({ length: 8 }, (_, index) => `T${index + 1}`),
+      series: Array.from({ length: 12 }, (_, series) => ({
+        name: `Đợt ${series + 1}`,
+        values: Array.from({ length: 8 }, (_, category) =>
+          5 + series * 3 + category * 0.5 + Math.sin(category * 0.8 + series * 0.6) * 1.8),
+      })),
+    },
+  };
+  const longFlow = {
+    ...sampleSlideForTemplate('flow_chart', 'vi-VN'),
+    title: 'Luồng duyệt hồ sơ',
+    body: 'Nhãn dài tự xuống dòng trong khoảng nối.',
+    visualData: { diagram: {
+      nodes: [
+        { id: 'receive', label: 'Tiếp nhận', role: 'start' },
+        { id: 'check', label: 'Kiểm tra', role: 'decision' },
+        { id: 'approve', label: 'Phê duyệt', role: 'step' },
+        { id: 'record', label: 'Lưu hồ sơ', role: 'step' },
+        { id: 'notify', label: 'Thông báo', role: 'end' },
+      ],
+      edges: [
+        { from: 'receive', to: 'check' },
+        { from: 'check', to: 'approve', label: 'Duyệt hồ sơ có đủ bằng chứng' },
+        { from: 'approve', to: 'record' },
+        { from: 'record', to: 'notify' },
+      ],
+    } },
+  };
+  for (const [name, slide, theme] of [
+    ['dense-chart-light', denseChart, undefined],
+    ['dense-chart-dark', denseChart, { id: 'dark-professional', name: 'Dark Professional' }],
+    ['flowchart-long-label', longFlow, undefined],
+  ]) {
+    const deck = { version: 1, id: '00000000-0000-4000-8000-000000000ac', revision: 1,
+      title: 'Visual stress fixtures', sourceLocale: 'vi-VN', slides: [slide], theme };
+    const svg = studio.revisionSvg(deck, slide.id, undefined, 'vi-VN');
+    await page.setContent(`<!doctype html><html><body style="margin:0">${svg}</body></html>`);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `${slidesDir}/${name}.png` });
+  }
+
   // Theme comparison sheet if multiple themes are registered on Deck
   const themes = studio.listThemes();
   const themeCards = [];

@@ -1,8 +1,9 @@
 import dagre from '@dagrejs/dagre';
 import { flowchartDiagram, type Slide, type VisualData } from '@slideforge/contracts';
+import { measureText, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Point, Rect } from '@slideforge/scene';
 import { iconMarks, resolveRoleIcon } from './icons.js';
-import { contrastTextFor, makeText, wrapTextLines, type SlideThemeSpec } from './shared.js';
+import { contrastTextFor, makeText, truncateToWidth, wrapTextLines, type SlideThemeSpec } from './shared.js';
 
 type Graph = NonNullable<VisualData['diagram']>;
 type Node = Graph['nodes'][number];
@@ -57,6 +58,31 @@ function placeNodes(columns: Node[][], slot: Rect) {
   return positions;
 }
 
+function edgeLabelMarks(text: string, left: number, right: number, y: number, theme: SlideThemeSpec): Mark[] {
+  const size = 22;
+  const weight = 600;
+  const padding = 5;
+  const width = Math.min(320, right - left - padding * 2 - 2);
+  const lines = width < 16 ? ['…'] : wrapMeasuredText(text, width, size, weight);
+  const visible = lines.slice(0, 3);
+  const clipped = width < 16 || lines.length > visible.length;
+  if (lines.length > visible.length) {
+    const ending = visible.at(-1)!;
+    visible[visible.length - 1] = truncateToWidth(`${ending}…`, width, size, weight);
+  }
+  const marks = visible.map((label, index) => ({
+    ...makeText(label, (left + right) / 2, y - 13 - (visible.length - index - 1) * 26, size, {
+      align: 'middle', weight, fill: theme.ink, backgroundFill: theme.surface, targetId,
+    }), ...(clipped && index === visible.length - 1 ? { truncated: true as const } : {}),
+  }));
+  const x = Math.min(...marks.map(({ bounds }) => bounds.x)) - padding;
+  const top = Math.min(...marks.map(({ bounds }) => bounds.y)) - 5;
+  const end = Math.max(...marks.map(({ bounds }) => bounds.x + bounds.width)) + padding;
+  const bottom = Math.max(...marks.map(({ bounds }) => bounds.y + bounds.height)) + 5;
+  return [{ kind: 'rect', x, y: top, width: end - x, height: bottom - top, fill: theme.surface,
+    radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, stroke: theme.border, strokeWidth: 1, targetId }, ...marks];
+}
+
 function connectionMarks(
   edge: Edge, source: PositionedNode, target: PositionedNode, gutter: number, theme: SlideThemeSpec,
 ): Mark[] {
@@ -83,18 +109,13 @@ function connectionMarks(
   }
   const arrowLength = Math.min(13, Math.max(8, end.x - entry));
   marks.push({ kind: 'polygon', points: [[end.x, end.y], [end.x - arrowLength, end.y - 6], [end.x - arrowLength, end.y + 6]], fill: theme.muted, targetId });
-  if (edge.label?.trim()) {
-    const labelStart = start.y === end.y ? start.x : elbow;
-    const x1 = adjacent ? labelStart : Math.min(entry, exit);
+  const label = edge.label?.trim();
+  if (label) {
+    const fitsLastLeg = measureText(label, 22, 600).width + 12 <= end.x - elbow;
+    const x1 = adjacent ? (start.y !== end.y && fitsLastLeg ? elbow : start.x) : Math.min(entry, exit);
     const x2 = adjacent ? end.x : Math.max(entry, exit);
     const y = adjacent ? end.y : gutter;
-    const label = makeText(edge.label, (x1 + x2) / 2, y - 13, 22, {
-      align: 'middle', maxWidth: Math.max(120, x2 - x1 + 24), weight: 600, fill: theme.ink,
-      backgroundFill: theme.surface, targetId,
-    });
-    marks.push({ kind: 'rect', x: label.bounds.x - 9, y: label.bounds.y - 5,
-      width: label.bounds.width + 18, height: label.bounds.height + 10, fill: theme.surface,
-      radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, stroke: theme.border, strokeWidth: 1, targetId }, label);
+    marks.push(...edgeLabelMarks(label, x1, x2, y, theme));
   }
   return marks;
 }

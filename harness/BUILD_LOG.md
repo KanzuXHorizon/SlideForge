@@ -234,3 +234,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## 1 December 2026 · Chart and flowchart design refresh
 
 - Adopted D3 Scale and Dagre for axes and flowchart layout. The [visual review](reviews/chart-flowchart-refresh.md) records the before and after benchmark, gallery, and PowerPoint 16.0 comparison.
+- Clean `pnpm release:verify` exited 0 at `5ff47b7442b818189d22513170d3d9971c9a6b67` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## Dense chart and flowchart legibility
+
+- Added a twelve-color palette to Studio and native charts, matching line patterns in Studio, and wrapping inside connector lanes. See the [dense chart and flowchart review](reviews/dense-chart-flowchart.md) for visual and benchmark evidence.

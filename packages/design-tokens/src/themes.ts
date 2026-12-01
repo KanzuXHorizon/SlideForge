@@ -318,6 +318,15 @@ export function softTint(accentHex: string, backgroundHex: string, isDark: boole
   return mixHex(accentHex, backgroundHex, isDark ? 0.24 : 0.14);
 }
 
+const extendedSeriesLight = ['#594514', '#AC236D', '#30486A', '#5F348C', '#54621E', '#006377'] as const;
+const extendedSeriesDark = ['#C4E56B', '#F0ABFC', '#FDBA9A', '#91AAFF', '#7DDEDB', '#E2E8F0'] as const;
+
+export function chartSeriesColor(theme: SlideThemeSpec, index: number): string {
+  const extended = theme.isDark ? extendedSeriesDark : extendedSeriesLight;
+  const offset = index % (theme.series.length + extended.length);
+  return theme.series[offset] ?? extended[offset - theme.series.length]!;
+}
+
 export function wcagContrastRatio(foregroundHex: string, backgroundHex: string): number {
   const fg = parseHex(foregroundHex);
   const bg = parseHex(backgroundHex);

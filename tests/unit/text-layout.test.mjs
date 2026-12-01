@@ -266,6 +266,16 @@ test('trend and column legends wrap all 12 supported series on a narrow slide', 
     const labels = scene.marks.filter((mark) => mark.kind === 'text' && series.some(({ name }) => mark.text === name));
     assert.equal(labels.length, 12, id);
     assert.ok(new Set(labels.map(({ y }) => y)).size > 1, id);
+    const dataMarks = id === 'chart_line'
+      ? scene.marks.filter(({ kind, stroke, targetId }) => kind === 'path' && stroke && targetId === 'chart')
+      : scene.marks.filter(({ kind, barBaseY }) => kind === 'rect' && barBaseY !== undefined);
+    assert.equal(new Set(dataMarks.map((mark) => id === 'chart_line' ? mark.stroke : mark.fill)).size, 12, id);
+    if (id === 'chart_line') {
+      assert.equal(new Set(dataMarks.map(({ strokeDasharray }) => strokeDasharray)).size, 12);
+      const samples = scene.marks.filter(({ kind, strokeWidth }) => kind === 'line' && strokeWidth === 4);
+      assert.deepEqual(samples.map(({ stroke, strokeDasharray }) => [stroke, strokeDasharray]),
+        dataMarks.map(({ stroke, strokeDasharray }) => [stroke, strokeDasharray]));
+    }
     assert.deepEqual(inspectSceneQuality(scene), [], id);
   }
 });
@@ -391,6 +401,33 @@ test('flowchart places connected lanes together even when destination nodes are 
   assert.equal(labels.get('Review'), labels.get('Approve'));
   assert.equal(labels.get('Check'), labels.get('Report'));
   assert.notEqual(labels.get('Review'), labels.get('Check'));
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});
+
+test('a long Vietnamese flowchart label wraps inside its connector lane', () => {
+  const edgeLabel = 'Duyệt hồ sơ có đủ bằng chứng';
+  const nodes = [
+    { id: 'start', label: 'Nhận', role: 'start' },
+    { id: 'validate', label: 'Kiểm tra', role: 'step' },
+    { id: 'end', label: 'Duyệt', role: 'end' },
+    { id: 'record', label: 'Lưu', role: 'step' },
+    { id: 'notify', label: 'Báo', role: 'step' },
+  ];
+  const scene = compileSlide({
+    title: 'Luồng duyệt', body: '', rows: [], template: { id: 'flow_chart' },
+    visualData: { diagram: { nodes, edges: [
+      { from: 'start', to: 'validate' }, { from: 'validate', to: 'end', label: edgeLabel },
+      { from: 'end', to: 'record' }, { from: 'record', to: 'notify' },
+    ] } },
+  }, undefined, 'vi-VN');
+  const marks = scene.marks.filter(({ targetId }) => targetId === 'diagram');
+  const labels = marks.filter((mark) => mark.kind === 'text' && !nodes.some(({ label }) => mark.text === label));
+  assert.equal(labels.length, 3);
+  assert.equal(labels.map(({ text }) => text).join(' '), edgeLabel);
+  const blocks = marks.filter((mark) => mark.kind === 'rect' && mark.strokeWidth >= 2);
+  const badge = marks.find((mark) => mark.kind === 'rect' && mark.strokeWidth === 1);
+  assert.ok(badge.x > blocks[1].x + blocks[1].width);
+  assert.ok(badge.x + badge.width < blocks[2].x);
   assert.deepEqual(inspectSceneQuality(scene), []);
 });
 

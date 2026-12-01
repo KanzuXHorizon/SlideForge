@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  chartSeriesColor,
   embeddedTypography,
   fontStackCss,
   measureText,
@@ -13,6 +14,18 @@ import {
   wcagContrastRatio,
   wrapMeasuredText,
 } from '../../packages/design-tokens/dist/index.js';
+
+test('every slide theme gives 12 default chart series distinct colors above 3:1 on both plot surfaces', () => {
+  for (const theme of slideThemeList) {
+    const colors = Array.from({ length: 12 }, (_, index) => chartSeriesColor(theme, index));
+    assert.equal(new Set(colors).size, 12, theme.id);
+    assert.deepEqual(colors.slice(0, 6), theme.series, theme.id);
+    for (const color of colors) {
+      assert.ok(wcagContrastRatio(color, theme.background) >= 3, `${theme.id}: ${color} on background`);
+      assert.ok(wcagContrastRatio(color, theme.surface) >= 3, `${theme.id}: ${color} on surface`);
+    }
+  }
+});
 
 test('six distinct slide theme families satisfy WCAG AA contrast and compositional differentiation', () => {
   assert.equal(slideThemeList.length, 6);

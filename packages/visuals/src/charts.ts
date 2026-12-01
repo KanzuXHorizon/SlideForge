@@ -1,5 +1,5 @@
 import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
-import { measureText, wrapMeasuredText } from '@slideforge/design-tokens';
+import { chartSeriesColor, measureText, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
 import { endpointGutter, endpointMarks } from './line-labels.js';
@@ -94,6 +94,11 @@ function sourceAttributionMarks(slide: Slide, slot: Rect, theme: SlideThemeSpec,
   ];
 }
 
+const denseTrendDashes = [
+  undefined, '22 7', '9 6', '2 8', '17 5 3 5', '22 6 3 6 3 6',
+  '15 13', '7 13', '25 4 8 4', '2 5 2 11', '12 4 3 4 3 10', '4 5 16 10',
+] as const;
+
 function legendMarks(
   series: ReadonlyArray<{ name: string; color?: string }>,
   x: number,
@@ -105,14 +110,15 @@ function legendMarks(
   const marks: Mark[] = [];
   const { width, trend } = options;
   const entries = width === undefined ? series.slice(0, 5) : series;
-  const labelOffset = trend ? 34 : 22;
+  const denseTrend = trend && series.length > 6;
+  const labelOffset = denseTrend ? 54 : trend ? 34 : 22;
   const itemGap = 22;
   const labelWidth = width === undefined ? undefined : Math.max(22,
     Math.min(240, Math.floor(width / Math.min(5, entries.length || 1)) - labelOffset - itemGap));
   let cx = x;
   let row = 0;
   entries.forEach((s, idx) => {
-    const color = s.color ?? theme.series[idx % theme.series.length]!;
+    const color = s.color ?? chartSeriesColor(theme, idx);
     const labelOptions = { weight: 600, fill: theme.ink, backgroundFill: bg,
       targetId: 'chart', maxWidth: labelWidth } as const;
     const measuredLabel = makeText(s.name, 0, 0, 22, labelOptions);
@@ -123,7 +129,12 @@ function legendMarks(
     }
     const cy = y + row * 34;
     if (trend) {
-      marks.push({ kind: 'rect', x: cx, y: cy - 9, width: 24, height: 4, radius: 2, fill: color, targetId: 'chart' });
+      if (denseTrend) {
+        marks.push({ kind: 'line', x1: cx, x2: cx + 44, y1: cy - 7, y2: cy - 7,
+          stroke: color, strokeWidth: 4, strokeDasharray: denseTrendDashes[idx], targetId: 'chart' });
+      } else {
+        marks.push({ kind: 'rect', x: cx, y: cy - 9, width: 24, height: 4, radius: 2, fill: color, targetId: 'chart' });
+      }
     } else {
       marks.push({ kind: 'rect', x: cx, y: cy - 13, width: 13, height: 13, radius: 3, fill: color, targetId: 'chart' });
     }
@@ -172,7 +183,7 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
     series.forEach((s, si) => {
       const val = s.values[ci];
       if (val === null || val === undefined) return;
-      const color = s.color ?? theme.series[si % theme.series.length]!;
+      const color = s.color ?? chartSeriesColor(theme, si);
       const valueY = axis.position(val);
       const h = Math.abs(zeroY - valueY);
       const bx = cx - (barCount * barW + (barCount - 1) * gap) / 2 + si * (barW + gap);
@@ -321,7 +332,7 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const showLegend = style?.showLegend !== false;
   const coloredSeries = series.map((item, index) => ({
-    ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? theme.series[index % theme.series.length]!,
+    ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? chartSeriesColor(theme, index),
   }));
   const sources = !style?.showEndLabels && coloredSeries.length <= 3 ? sourceAttributionMarks(slide, slot, theme, bg) : [];
   const source = sources[0];
@@ -387,7 +398,8 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
           marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22 * opacity, bounds: plot, targetId: 'chart' });
         }
         marks.push({ kind: 'path', d, stroke: color, strokeWidth: focus === si ? 6 : 4, strokeLinejoin: 'round',
-          strokeLinecap: 'round', opacity, bounds: plot, targetId: 'chart' });
+          strokeLinecap: 'round', strokeDasharray: coloredSeries.length > 6 ? denseTrendDashes[si] : undefined,
+          opacity, bounds: plot, targetId: 'chart' });
       }
       for (const pt of segment) {
         const endLabel = pt.index === last && style?.showEndLabels;

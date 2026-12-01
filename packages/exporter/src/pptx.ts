@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
-import { resolveSlideTheme } from '@slideforge/design-tokens';
+import { chartSeriesColor, resolveSlideTheme } from '@slideforge/design-tokens';
 import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
 
@@ -410,7 +410,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
       const chartColors = themedChart ? data.series.map((item, series) => hex(
         ('color' in item ? item.color : undefined)
         ?? (series === 0 ? slide.chartStyle?.accent : undefined)
-        ?? theme.series[series % theme.series.length]!,
+        ?? chartSeriesColor(theme, series),
       )) : [hex(slide.chartStyle?.accent ?? '9A431B')];
       page.addChart(trend ? pptx.ChartType[trend] : pptx.ChartType.bar, workbookSeries, {
         objectName: nameObject('chart'),

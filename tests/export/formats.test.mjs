@@ -172,6 +172,7 @@ test('line and area trends export native workbooks while authored trend annotati
     const area = '00000000-0000-4000-8000-000000000201';
     const annotated = '00000000-0000-4000-8000-000000000202';
     const gapArea = '00000000-0000-4000-8000-000000000203';
+    const dense = '00000000-0000-4000-8000-000000000204';
     const trend = { categories: ['T1', 'T2', 'T3', 'T4'], series: [
       { name: 'Đợt 1', color: '#6852CE', values: [0, null, 12.5, -4.25] }, { name: 'Đợt 2', values: [2, 8, 10, 0] },
     ] };
@@ -189,6 +190,14 @@ test('line and area trends export native workbooks while authored trend annotati
         { operation: 'updateChartStyle', slideId: annotated, style: { referenceLine: { label: 'Ngưỡng', value: 10 } } },
         { operation: 'addSlide', afterId: annotated, slideId: gapArea, template: { id: 'chart_area' } },
         { operation: 'updateVisualData', slideId: gapArea, visualData: trend },
+        { operation: 'addSlide', afterId: gapArea, slideId: dense, template: { id: 'chart_line' } },
+        { operation: 'updateText', slideId: dense, title: 'Mười hai chuỗi theo dõi', body: '' },
+        { operation: 'updateVisualData', slideId: dense, visualData: {
+          categories: trend.categories,
+          series: Array.from({ length: 12 }, (_, index) => ({
+            name: `Đợt ${index + 1}`, values: [5 + index * 3, 6 + index * 3, 8 + index * 3, 7 + index * 3],
+          })),
+        } },
       ],
     });
     const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
@@ -220,6 +229,12 @@ test('line and area trends export native workbooks while authored trend annotati
     assert.match(await slide(3), /Ngưỡng/u);
     assert.doesNotMatch(await slide(3), /<c:chart\b/u);
     assert.doesNotMatch(await slide(4), /<c:chart\b/u);
+    const nativeDense = await chartAndSheet(5);
+    const seriesColors = [...nativeDense.chart.matchAll(/<c:ser>([\s\S]*?)<\/c:ser>/gu)]
+      .map(([, xml]) => /<a:srgbClr val="([0-9A-F]{6})"/u.exec(xml)?.[1]);
+    assert.equal(seriesColors.length, 12);
+    assert.ok(seriesColors.every(Boolean));
+    assert.equal(new Set(seriesColors).size, 12);
     assert.ok(output.fidelity.diagnostics.includes('PPTX_TREND_CHART_AS_SHAPES'));
     await mkdir('artifacts/export-slice/trends', { recursive: true });
     await writeFile('artifacts/export-slice/trends/trends.pptx', output.bytes);
