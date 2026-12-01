@@ -229,3 +229,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## 1 December 2026 · Editable PowerPoint trend charts
 
 - Exported an editable native line chart and an editable native area chart. Slide objects preserve authored annotations and unsupported area configurations. The [PowerPoint trend chart review](reviews/pptx-trend-charts.md) records four fixture outcomes and the two visually inspected Office renders.
+- Clean `pnpm release:verify` exited 0 at `340a274a5200f12cdedb01e07df9e2f6164249a5` with 49 pass, 0 fail and 0 pending. The evidence checker exited 0.
+
+## 1 December 2026 · Chart and flowchart design refresh
+
+- Adopted D3 Scale and Dagre for axes and flowchart layout. The [visual review](reviews/chart-flowchart-refresh.md) records the before and after benchmark, gallery, and PowerPoint 16.0 comparison.

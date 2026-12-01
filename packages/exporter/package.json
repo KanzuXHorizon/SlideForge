@@ -9,8 +9,9 @@
     }
   },
   "dependencies": {
-    "@slideforge/scene": "workspace:*",
     "@slideforge/contracts": "workspace:*",
+    "@slideforge/design-tokens": "workspace:*",
+    "@slideforge/scene": "workspace:*",
     "jszip": "3.10.2",
     "playwright": "1.62.0",
     "pptxgenjs": "4.0.1",

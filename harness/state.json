@@ -14,7 +14,7 @@
     "G8": "verified",
     "G9": "verified"
   },
-  "lastVerifiedCommit": "92e1692fa095dbfd70790488a84656d69c3962c1",
+  "lastVerifiedCommit": "340a274a5200f12cdedb01e07df9e2f6164249a5",
   "evidence": [
     "harness/reviews/manual-slice.md",
     "harness/reviews/storage-recovery.md",
@@ -35,10 +35,11 @@
     "harness/reviews/studio-chart-series.md",
     "harness/reviews/studio-linked-kpi.md",
     "harness/reviews/studio-linked-table.md",
-    "harness/reviews/pptx-trend-charts.md"
+    "harness/reviews/pptx-trend-charts.md",
+    "harness/reviews/chart-flowchart-refresh.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout for current release evidence. Review chart-linked data across slides.",
+  "nextAction": "Run pnpm release:verify from a clean checkout. Review expanded chart series encoding and dense flowchart routing.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

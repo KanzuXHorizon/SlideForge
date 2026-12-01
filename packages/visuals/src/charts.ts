@@ -1,5 +1,5 @@
 import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
-import { wrapMeasuredText } from '@slideforge/design-tokens';
+import { measureText, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
 import { endpointGutter, endpointMarks } from './line-labels.js';
@@ -100,43 +100,75 @@ function legendMarks(
   y: number,
   theme: SlideThemeSpec,
   bg: string,
-): Mark[] {
+  options: { width?: number; trend?: boolean } = {},
+) {
   const marks: Mark[] = [];
+  const { width, trend } = options;
+  const entries = width === undefined ? series.slice(0, 5) : series;
+  const labelOffset = trend ? 34 : 22;
+  const itemGap = 22;
+  const labelWidth = width === undefined ? undefined : Math.max(22,
+    Math.min(240, Math.floor(width / Math.min(5, entries.length || 1)) - labelOffset - itemGap));
   let cx = x;
-  series.slice(0, 5).forEach((s, idx) => {
+  let row = 0;
+  entries.forEach((s, idx) => {
     const color = s.color ?? theme.series[idx % theme.series.length]!;
-    marks.push({ kind: 'rect', x: cx, y: y - 16, width: 18, height: 18, radius: 4, fill: color, targetId: 'chart' });
-    const label = makeText(s.name, cx + 26, y, 22, { weight: 600, fill: theme.ink, backgroundFill: bg, targetId: 'chart' });
-    marks.push(label);
-    const w = label.kind === 'text' ? label.bounds.width : 80;
-    cx += 44 + w;
+    const labelOptions = { weight: 600, fill: theme.ink, backgroundFill: bg,
+      targetId: 'chart', maxWidth: labelWidth } as const;
+    const measuredLabel = makeText(s.name, 0, 0, 22, labelOptions);
+    const itemWidth = labelOffset + measuredLabel.bounds.width;
+    if (width !== undefined && cx !== x && cx - x + itemWidth > width) {
+      cx = x;
+      row += 1;
+    }
+    const cy = y + row * 34;
+    if (trend) {
+      marks.push({ kind: 'rect', x: cx, y: cy - 9, width: 24, height: 4, radius: 2, fill: color, targetId: 'chart' });
+    } else {
+      marks.push({ kind: 'rect', x: cx, y: cy - 13, width: 13, height: 13, radius: 3, fill: color, targetId: 'chart' });
+    }
+    marks.push(makeText(measuredLabel.text, cx + labelOffset, cy, 22, labelOptions));
+    cx += itemWidth + itemGap;
   });
-  return marks;
+  return { marks, extraHeight: row * 34 };
 }
 
 function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, grouped: boolean, theme: SlideThemeSpec): Mark[] {
-  const { categories, series } = extractCategoriesAndSeries(slide, locale);
+  const chartData = extractCategoriesAndSeries(slide, locale);
+  const { categories } = chartData;
+  const series = chartData.series.map((item, index) => ({
+    ...item, color: item.color ?? (index === 0 ? slide.chartStyle?.accent : undefined),
+  }));
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
-  marks.push(...legendMarks(series, slot.x + 36, slot.y + 42, theme, bg));
-  if (series.length <= 3) marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
+  const sources = series.length <= 3 ? sourceAttributionMarks(slide, slot, theme, bg) : [];
+  const source = sources[0];
+  const legendWidth = source?.kind === 'text' ? source.bounds.x - slot.x - 60 : slot.width - 72;
+  const legend = legendMarks(series, slot.x + 36, slot.y + 42, theme, bg, { width: legendWidth });
+  marks.push(...legend.marks, ...sources);
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const min = Math.min(0, ...allVals);
   const max = Math.max(0, ...allVals);
   // Reserve headroom above top bar & below lowest negative bar so value labels never intersect bars.
-  const axis = verticalValueAxis(slot, slot.y + 124, Math.max(80, slot.height - (min < 0 ? 232 : 196)), min, max, locale, theme, bg);
+  const axis = verticalValueAxis(slot, slot.y + 124 + legend.extraHeight,
+    Math.max(80, slot.height - (min < 0 ? 232 : 196) - legend.extraHeight), min, max, locale, theme, bg);
   const zeroY = axis.position(0);
   marks.push(...axis.marks);
   const colGroupW = axis.width / Math.max(1, categories.length);
   const barCount = grouped ? series.length : 1;
   const gap = Math.min(6, colGroupW / (barCount * 4));
   const groupWidth = colGroupW - Math.min(28, colGroupW * 0.22);
-  const barW = Math.min(68, (groupWidth - (barCount - 1) * gap) / barCount);
+  const barW = Math.min(92, (groupWidth - (barCount - 1) * gap) / barCount);
   const showValues = barCount === 1 || barW >= 44;
+  const labelStride = Math.max(1, Math.ceil(70 / colGroupW));
+  const finalCategory = categories.length - 1;
   categories.forEach((cat, ci) => {
     const cx = axis.x + ci * colGroupW + colGroupW / 2;
-    marks.push(makeText(cat, cx, slot.y + slot.height - 36, 22, {
-      align: 'middle', weight: 600, maxWidth: colGroupW - 12, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
-    }));
+    if (ci === 0 || ci === finalCategory || (ci % labelStride === 0 && finalCategory - ci >= labelStride)) {
+      marks.push(makeText(cat, cx, slot.y + slot.height - 36, 22, {
+        align: 'middle', weight: 600, maxWidth: Math.max(22, Math.min(colGroupW * labelStride - 12,
+          2 * (slot.x + slot.width - cx - 12))), fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      }));
+    }
     series.forEach((s, si) => {
       const val = s.values[ci];
       if (val === null || val === undefined) return;
@@ -175,7 +207,7 @@ function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rank
     marks.push(...legendMarks([
       { name: s0.name, color: c0 },
       { name: s1.name, color: c1 },
-    ], slot.x + 36, slot.y + 42, theme, bg));
+    ], slot.x + 36, slot.y + 42, theme, bg).marks);
     marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
 
     const vals0 = s0.values.map((v) => v ?? 0);
@@ -291,12 +323,15 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   const coloredSeries = series.map((item, index) => ({
     ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? theme.series[index % theme.series.length]!,
   }));
-  if (showLegend) marks.push(...legendMarks(coloredSeries, slot.x + 36, slot.y + 42, theme, bg));
-  if (!style?.showEndLabels && coloredSeries.length <= 3) marks.push(...sourceAttributionMarks(slide, slot, theme, bg));
+  const sources = !style?.showEndLabels && coloredSeries.length <= 3 ? sourceAttributionMarks(slide, slot, theme, bg) : [];
+  const source = sources[0];
+  const legendWidth = source?.kind === 'text' ? source.bounds.x - slot.x - 60 : slot.width - 72;
+  const legend = legendMarks(showLegend ? coloredSeries : [], slot.x + 36, slot.y + 42, theme, bg, { width: legendWidth, trend: true });
+  marks.push(...legend.marks, ...sources);
   if (reference) marks.push(makeText(`${reference.label} · ${formatMeasure(locale, reference.value, unit)}`,
-    slot.x + 36, slot.y + (showLegend ? 80 : 42), 22,
+    slot.x + 36, slot.y + (showLegend ? 80 + legend.extraHeight : 42), 22,
     { weight: 600, maxWidth: slot.width - 72, fill: theme.muted, backgroundFill: bg, targetId: 'chart' }));
-  const y = slot.y + (reference && showLegend ? 116 : 82);
+  const y = slot.y + (reference && showLegend ? 116 : 82) + legend.extraHeight;
   const height = slot.y + slot.height - y - 72;
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   if (reference) allVals.push(reference.value);
@@ -311,7 +346,9 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   });
   const labels = style?.showEndLabels ? endpoints : [];
   const gutter = endpointGutter(labels.map(({ text }) => text), slot.width);
-  const axis = verticalValueAxis({ ...slot, width: slot.width - gutter }, y, height, min, max, locale, theme, bg);
+  const lastCategoryWidth = Math.min(120, measureText(categories.at(-1) ?? '', 22, 400).width);
+  const insetRight = Math.max(0, Math.ceil(lastCategoryWidth / 2) + 12 - 40 - gutter);
+  const axis = verticalValueAxis({ ...slot, width: slot.width - gutter - insetRight }, y, height, min, max, locale, theme, bg);
   const plot: Rect = { x: axis.x, y, width: axis.width, height };
   const zeroY = axis.position(0);
   marks.push(...axis.marks);
@@ -324,15 +361,22 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   }
 
   const stepX = categories.length > 1 ? plot.width / (categories.length - 1) : plot.width / 2;
+  const labelStride = Math.max(1, Math.ceil(100 / Math.max(1, stepX)));
+  const finalCategory = categories.length - 1;
   categories.forEach((cat, i) => {
+    if (i !== finalCategory && i !== 0 && (i % labelStride !== 0 || finalCategory - i < labelStride)) return;
     const cx = categories.length > 1 ? plot.x + i * stepX : plot.x + plot.width / 2;
-    marks.push(makeText(cat, cx, plot.y + plot.height + 34, 22, { align: 'middle', weight: 600, fill: theme.ink, backgroundFill: bg, targetId: 'chart' }));
+    const maxWidth = Math.max(1, Math.min(stepX * labelStride - 16, 2 * (cx - slot.x - 12),
+      2 * (slot.x + slot.width - cx - 12)));
+    marks.push(makeText(cat, cx, plot.y + plot.height + 36, 22, {
+      align: 'middle', weight: 400, maxWidth, fill: theme.muted, backgroundFill: bg, targetId: 'chart',
+    }));
   });
   coloredSeries.forEach((s, si) => {
     const color = s.color;
     const focus = style?.focusSeriesIndex;
     const muted = focus != null && coloredSeries[focus] && focus !== si;
-    const opacity = muted ? 0.42 : 1;
+    const opacity = muted ? 0.66 : 1;
     const last = endpoints.find(({ index }) => index === si)?.last;
     let segment: Array<{ x: number; y: number; index: number }> = [];
     const flush = () => {
@@ -342,12 +386,14 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
           const areaD = `${d} L ${segment.at(-1)!.x.toFixed(1)} ${zeroY.toFixed(1)} L ${segment[0]!.x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
           marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22 * opacity, bounds: plot, targetId: 'chart' });
         }
-        marks.push({ kind: 'path', d, stroke: color, strokeWidth: focus === si ? 5 : 4, opacity, bounds: plot, targetId: 'chart' });
+        marks.push({ kind: 'path', d, stroke: color, strokeWidth: focus === si ? 6 : 4, strokeLinejoin: 'round',
+          strokeLinecap: 'round', opacity, bounds: plot, targetId: 'chart' });
       }
       for (const pt of segment) {
-        const radius = pt.index === last && style?.showEndLabels ? 10 : 7;
+        const endLabel = pt.index === last && style?.showEndLabels;
+        const radius = endLabel ? 9 : 6;
         marks.push({ kind: 'ellipse', x: pt.x - radius, y: pt.y - radius,
-          width: 2 * radius, height: 2 * radius, fill: color, stroke: bg, strokeWidth: 2, opacity, targetId: 'chart' });
+          width: 2 * radius, height: 2 * radius, fill: endLabel ? color : bg, stroke: color, strokeWidth: 3, opacity, targetId: 'chart' });
       }
       segment = [];
     };
@@ -665,7 +711,7 @@ function compileRadar(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
     });
     marks.push({ kind: 'polygon', points: pts, fill: color, opacity: 0.25, stroke: color, strokeWidth: 3, targetId: 'chart' });
   });
-  marks.push(...legendMarks(series, slot.x + slot.width * 0.66, slot.y + 80, theme, bg));
+  marks.push(...legendMarks(series, slot.x + slot.width * 0.66, slot.y + 80, theme, bg).marks);
   return marks;
 }
 

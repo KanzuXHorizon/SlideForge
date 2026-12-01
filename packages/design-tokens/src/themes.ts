@@ -89,7 +89,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     displayFont: 'serif',
     bodyFont: 'sans',
     monoFont: 'mono',
-    plotStyle: 'framed',
+    plotStyle: 'open',
     background: '#F8F9FA',
     surface: '#EEF2F6',
     surfaceAlt: '#E2E8F0',

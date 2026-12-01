@@ -173,7 +173,7 @@ test('line and area trends export native workbooks while authored trend annotati
     const annotated = '00000000-0000-4000-8000-000000000202';
     const gapArea = '00000000-0000-4000-8000-000000000203';
     const trend = { categories: ['T1', 'T2', 'T3', 'T4'], series: [
-      { name: 'Đợt 1', values: [0, null, 12.5, -4.25] }, { name: 'Đợt 2', values: [2, 8, 10, 0] },
+      { name: 'Đợt 1', color: '#6852CE', values: [0, null, 12.5, -4.25] }, { name: 'Đợt 2', values: [2, 8, 10, 0] },
     ] };
     const deck = studio.execute({
       operation: 'batch_commands', deckId: source.id, expectedRevision: source.revision, requestId: 'trend-data',
@@ -207,6 +207,8 @@ test('line and area trends export native workbooks while authored trend annotati
     const nativeLine = await chartAndSheet(1);
     assert.match(nativeLine.chart, /<c:lineChart>/u);
     assert.match(nativeLine.chart, /<c:dispBlanksAs val="gap"\/>/u);
+    assert.match(nativeLine.chart, /val="6852CE"/u);
+    assert.match(nativeLine.chart, /val="155B98"/u);
     assert.match(nativeLine.sheet, /<c r="B2"><v>0<\/v><\/c>/u);
     assert.match(nativeLine.sheet, /<c r="B3"><v><\/v><\/c>/u);
     assert.match(nativeLine.sheet, /<c r="C5"><v>0<\/v><\/c>/u);

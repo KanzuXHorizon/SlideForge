@@ -12,8 +12,8 @@ const outDir = `artifacts/polish/${tag}`;
 const slidesDir = `${outDir}/slides`;
 
 const showcaseIds = [
-  'title', 'big-numbers', 'chart_column', 'chart_line',
-  'chart_waterfall', 'vennDiagram', 'flow_chart', 'bilingual',
+  'title', 'big-numbers', 'chart_column', 'chart_bar', 'chart_line', 'chart_area',
+  'chart_waterfall', 'chart_pie', 'slicechart', 'vennDiagram', 'flow_chart', 'bilingual',
 ];
 
 await mkdir(slidesDir, { recursive: true });

@@ -9,9 +9,14 @@
     }
   },
   "dependencies": {
+    "@dagrejs/dagre": "1.1.5",
     "@slideforge/contracts": "workspace:*",
     "@slideforge/design-tokens": "workspace:*",
     "@slideforge/scene": "workspace:*",
+    "d3-scale": "4.0.3",
     "lucide-static": "^1.84.0"
+  },
+  "devDependencies": {
+    "@types/d3-scale": "4.0.9"
   }
 }

@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
+import { resolveSlideTheme } from '@slideforge/design-tokens';
 import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
 
@@ -342,6 +343,7 @@ async function preserveWorkbookZeros(zip: JSZip, slideNumber: number, zeroCells:
 
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined, locale: LocaleTag) {
   const pptx = new PptxGen();
+  const theme = resolveSlideTheme(deck.theme);
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
@@ -404,12 +406,12 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         return { name, labels: data.categories, values: numeric };
       });
       if (zeroCells.length) workbookZeros.set(index + 1, zeroCells);
-      const authoredColors = named?.series.flatMap(({ color }, series) => {
-        const selected = color ?? (series === 0 ? slide.chartStyle?.accent : undefined);
-        return selected ? [hex(selected)] : [];
-      });
-      const chartColors = authoredColors?.length === workbookSeries.length ? authoredColors
-        : !named && slide.chartStyle?.accent ? [hex(slide.chartStyle.accent)] : undefined;
+      const themedChart = Boolean(grouped || trend);
+      const chartColors = themedChart ? data.series.map((item, series) => hex(
+        ('color' in item ? item.color : undefined)
+        ?? (series === 0 ? slide.chartStyle?.accent : undefined)
+        ?? theme.series[series % theme.series.length]!,
+      )) : [hex(slide.chartStyle?.accent ?? '9A431B')];
       page.addChart(trend ? pptx.ChartType[trend] : pptx.ChartType.bar, workbookSeries, {
         objectName: nameObject('chart'),
         x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height),
@@ -417,8 +419,10 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         barGrouping: 'clustered', displayBlanksAs: 'gap',
         showLegend: trend ? slide.chartStyle?.showLegend !== false : Boolean(grouped),
         showValue: !trend, dataLabelFormatCode: 'General',
-        ...(trend === 'line' ? { lineDataSymbol: 'circle' as const, lineSize: 2 } : {}),
-        chartColors: chartColors ?? (grouped || trend ? undefined : ['9A431B']),
+        ...(trend === 'line' ? { lineDataSymbol: 'circle' as const, lineDataSymbolSize: 5, lineSize: 2 } : {}),
+        chartColors,
+        ...(themedChart ? { catAxisLabelColor: hex(theme.muted), valAxisLabelColor: hex(theme.muted),
+          legendColor: hex(theme.ink), valGridLine: { color: hex(theme.grid), size: 0.7 } } : {}),
         catAxisLabelPos: 'low', catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
       });
     }

@@ -1,3 +1,4 @@
+import dagre from '@dagrejs/dagre';
 import { flowchartDiagram, type Slide, type VisualData } from '@slideforge/contracts';
 import type { Mark, Point, Rect } from '@slideforge/scene';
 import { iconMarks, resolveRoleIcon } from './icons.js';
@@ -19,23 +20,20 @@ function groupRanks(nodes: Node[], edges: Edge[]): Node[][] {
     const columns = Math.ceil(Math.sqrt(nodes.length * 1.5));
     return Array.from({ length: columns }, (_, column) => nodes.filter((_, index) => index % columns === column));
   }
-  const ranks = new Map(nodes.map(({ id }) => [id, 0]));
-  const inbound = new Map(nodes.map(({ id }) => [id, 0]));
-  for (const edge of edges) inbound.set(edge.to, inbound.get(edge.to)! + 1);
-  const queue = nodes.filter(({ id }) => inbound.get(id) === 0);
-  for (const { id } of queue) {
-    for (const { to } of edges.filter(({ from }) => from === id)) {
-      ranks.set(to, Math.max(ranks.get(to)!, ranks.get(id)! + 1));
-      const remaining = inbound.get(to)! - 1;
-      inbound.set(to, remaining);
-      if (remaining === 0) queue.push(nodes.find((node) => node.id === to)!);
-    }
+  const ids = new Map(nodes.map(({ id }, index) => [id, String(index)]));
+  const graph = new dagre.graphlib.Graph({ multigraph: true }).setGraph({ rankdir: 'LR' });
+  for (const id of ids.values()) graph.setNode(id, { width: 1, height: 1 });
+  edges.forEach(({ from, to }, index) => graph.setEdge(ids.get(from)!, ids.get(to)!, {}, String(index)));
+  dagre.layout(graph);
+  const columns = new Map<number, Array<{ node: Node; order: number }>>();
+  for (const node of nodes) {
+    const { rank = 0, y: order } = graph.node(ids.get(node.id)!);
+    const column = columns.get(rank) ?? [];
+    column.push({ node, order });
+    columns.set(rank, column);
   }
-  // A cycle has no topological rank. Keep its nodes and route feedback in the outer gutter.
-  const lastRank = Math.max(...ranks.values());
-  const columns = Array.from({ length: lastRank + 1 }, (): Node[] => []);
-  for (const node of nodes) columns[ranks.get(node.id)!]!.push(node);
-  return columns.filter((column) => column.length > 0);
+  return [...columns].sort(([a], [b]) => a - b)
+    .map(([, column]) => column.sort((a, b) => a.order - b.order).map(({ node }) => node));
 }
 
 function placeNodes(columns: Node[][], slot: Rect) {
@@ -45,14 +43,14 @@ function placeNodes(columns: Node[][], slot: Rect) {
   const widestColumn = Math.max(...columns.map((column) => column.length));
   const spaciousIcons = columns.length <= 5 && widestColumn === 1 && columns.flat().some((n) => n.variant === 'icon-above');
   const rowHeight = Math.min(spaciousIcons ? 280 : 190, (slot.height - 100) / widestColumn);
-  const nodeWidth = Math.min(spaciousIcons ? 288 : 268, columnWidth * (spaciousIcons ? 0.78 : 0.52));
-  const nodeHeight = Math.min(spaciousIcons ? 232 : 106, rowHeight * (spaciousIcons ? 0.84 : 0.76));
+  const nodeWidth = Math.min(spaciousIcons ? 288 : 286, columnWidth * (spaciousIcons ? 0.78 : 0.59));
+  const nodeHeight = Math.min(spaciousIcons ? 232 : 112, rowHeight * (spaciousIcons ? 0.84 : 0.76));
   for (const [rank, column] of columns.entries()) {
     for (const [row, node] of column.entries()) {
       positions.set(node.id, {
         rank, width: nodeWidth, height: nodeHeight,
         x: slot.x + 24 + (rank + 0.5) * columnWidth - nodeWidth / 2,
-        y: slot.y + (slot.height + (spaciousIcons ? 0 : 36)) / 2 + (row - (column.length - 1) / 2) * rowHeight - nodeHeight / 2,
+        y: slot.y + slot.height / 2 + (row - (column.length - 1) / 2) * rowHeight - nodeHeight / 2,
       });
     }
   }
@@ -90,10 +88,13 @@ function connectionMarks(
     const x1 = adjacent ? labelStart : Math.min(entry, exit);
     const x2 = adjacent ? end.x : Math.max(entry, exit);
     const y = adjacent ? end.y : gutter;
-    marks.push(makeText(edge.label, (x1 + x2) / 2, y - 10, 22, {
+    const label = makeText(edge.label, (x1 + x2) / 2, y - 13, 22, {
       align: 'middle', maxWidth: Math.max(120, x2 - x1 + 24), weight: 600, fill: theme.ink,
-      backgroundFill: theme.background, targetId,
-    }));
+      backgroundFill: theme.surface, targetId,
+    });
+    marks.push({ kind: 'rect', x: label.bounds.x - 9, y: label.bounds.y - 5,
+      width: label.bounds.width + 18, height: label.bounds.height + 10, fill: theme.surface,
+      radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, stroke: theme.border, strokeWidth: 1, targetId }, label);
   }
   return marks;
 }
@@ -101,12 +102,13 @@ function connectionMarks(
 export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideThemeSpec): Mark[] {
   const decision = node.role === 'decision' || node.variant === 'decision';
   const terminal = node.role === 'start' || node.role === 'end';
+  const entry = node.role === 'start';
   const database = node.role === 'database' || node.role === 'storage' || node.variant === 'database';
   const iconAbove = node.variant === 'icon-above' && box.height >= 150 && !decision && !database && !terminal;
   const sharp = theme.surfaceStyle === 'swiss-sharp';
   const active = node.status === 'active';
   const done = node.status === 'done';
-  const fill = decision ? theme.accent : terminal ? theme.ink : active ? theme.background : theme.surface;
+  const fill = decision ? theme.accent : entry ? theme.background : terminal ? theme.ink : active ? theme.background : theme.surface;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   const shapes: Mark[] = [];
@@ -164,8 +166,9 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
   } else {
     shapes.push({
       kind: 'rect', x: box.x, y: box.y, width: box.width, height: box.height, fill,
-      radius: sharp ? 0 : terminal ? box.height / 2 : 6,
-      stroke: terminal ? undefined : theme.border, strokeWidth: 2, targetId,
+      radius: sharp ? 0 : terminal ? box.height / 2 : 14,
+      stroke: entry || active ? theme.accent : done ? theme.positive : terminal ? undefined : theme.border,
+      strokeWidth: entry || active ? 3 : 2, targetId,
     });
     const showIcon = !terminal && box.width >= 150 && (Boolean(node.icon) || (node.role ? ICON_ROLES.has(node.role) : false) || node.variant === 'icon-leading' || node.variant === 'service-card');
     if (showIcon) {

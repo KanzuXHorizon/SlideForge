@@ -241,6 +241,35 @@ test('shared Cartesian axes label each gridline at its data position and keep mi
   }
 });
 
+test('dense trend charts keep observations and use spaced category labels', () => {
+  const categories = Array.from({ length: 64 }, (_, index) => `Ngày ${index + 1}`);
+  const scene = compileSlide({
+    title: 'Chuỗi quan sát', body: '', rows: [], layout: 'split-left', template: { id: 'chart_line' },
+    visualData: { categories, series: [{ name: 'Lượt đo', values: categories.map((_, index) => index) }] },
+  }, undefined, 'vi-VN');
+  const marks = scene.marks.filter(({ targetId }) => targetId === 'chart');
+  const labels = marks.filter((mark) => mark.kind === 'text' && categories.includes(mark.text));
+  assert.ok(labels.length > 2 && labels.length < categories.length);
+  assert.equal(labels[0].text, categories[0]);
+  assert.equal(labels.at(-1).text, categories.at(-1));
+  assert.ok(labels.every(({ bounds }, i) => !i || labels[i - 1].bounds.x + labels[i - 1].bounds.width < bounds.x));
+  assert.equal(marks.filter(({ kind }) => kind === 'ellipse').length, 64);
+});
+
+test('trend and column legends wrap all 12 supported series on a narrow slide', () => {
+  const series = Array.from({ length: 12 }, (_, index) => ({ name: `Đợt ${index + 1}`, values: [index, index + 1] }));
+  for (const id of ['chart_line', 'chart_column']) {
+    const scene = compileSlide({
+      title: 'Các đợt đo', body: '', rows: [], layout: 'split-left', template: { id },
+      visualData: { categories: ['T1', 'T2'], series },
+    }, undefined, 'vi-VN');
+    const labels = scene.marks.filter((mark) => mark.kind === 'text' && series.some(({ name }) => mark.text === name));
+    assert.equal(labels.length, 12, id);
+    assert.ok(new Set(labels.map(({ y }) => y)).size > 1, id);
+    assert.deepEqual(inspectSceneQuality(scene), [], id);
+  }
+});
+
 test('a narrow grouped column chart keeps adjacent bars separate and zero distinct from a gap', () => {
   const categories = Array.from({ length: 12 }, (_, index) => `T${index + 1}`);
   const scene = compileSlide({
@@ -342,6 +371,27 @@ test('flowchart renders explicit labeled branches, terminates arrows at nodes, a
   const explicitNone = render({ nodes: chain, edges: [] });
   for (const { label } of chain) assert.ok(explicitNone.marks.some((mark) => mark.kind === 'text' && mark.text === label), label);
   assert.ok(!explicitNone.marks.some((mark) => mark.targetId === 'diagram' && mark.kind === 'line'));
+});
+
+test('flowchart places connected lanes together even when destination nodes are listed in reverse order', () => {
+  const nodes = ['Start', 'Review', 'Check', 'Report', 'Approve', 'End']
+    .map((label) => ({ id: label.toLowerCase(), label }));
+  const edges = [
+    { from: 'start', to: 'review' }, { from: 'start', to: 'check' },
+    { from: 'review', to: 'approve' }, { from: 'check', to: 'report' },
+    { from: 'approve', to: 'end' }, { from: 'report', to: 'end' },
+  ];
+  const scene = compileSlide({
+    title: 'Two review lanes', body: '', rows: [], template: { id: 'flow_chart' },
+    visualData: { diagram: { nodes, edges } },
+  });
+  const labels = new Map(scene.marks.filter((mark) => mark.kind === 'text' && mark.targetId === 'diagram')
+    .map(({ text, y }) => [text, y]));
+  assert.equal(labels.size, nodes.length);
+  assert.equal(labels.get('Review'), labels.get('Approve'));
+  assert.equal(labels.get('Check'), labels.get('Report'));
+  assert.notEqual(labels.get('Review'), labels.get('Check'));
+  assert.deepEqual(inspectSceneQuality(scene), []);
 });
 
 test('set diagrams retain all authored copy and reserve circles for declared overlap', () => {
