@@ -256,6 +256,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - The [recurring report review](reviews/report-period-refresh.md) records targeted browser, service and PowerPoint checks. The participant pilot is pending.
 - The Windows launch and Office rehearsal used the synthetic data. Studio E2E passed 15/15 after declaring the existing CSP script policy explicitly and generating fixtures ahead of the workers.
 - Report preview now includes existing KPIs, linked tables and supported charts driven by the same changed rows. The review records the reproduced omission, named KPI values in Studio, and preservation of the saved data after closing preview.
+- The preview service reuses one compiled scene for SVG and quality checks. The [PER-01 review](reviews/preview-single-scene.md) records the local 24-slide benchmark and the comparison with the saved deck's hashes and diagnostics.
 
 ## Studio UI/UX overhaul, benchmark, and accessibility polish
 

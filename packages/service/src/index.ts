@@ -13,7 +13,7 @@ import { auditDeckPreflight, critiqueSlideDesign, validateSlideQuality } from '@
 import type { CritiqueIssue } from '@slideforge/quality';
 import { renderSvg, renderTransitionSvg } from '@slideforge/renderer';
 import type { SvgPlayback } from '@slideforge/renderer';
-import { inspectTextGeometry } from '@slideforge/scene';
+import { inspectTextGeometry, type Scene } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
 import { iconCount, searchIcons as searchLucideIcons, validateChartData, validateTimelineData } from '@slideforge/visuals';
@@ -38,6 +38,12 @@ export { maxArchiveBytes } from '@slideforge/importer';
 function chartCritiqueIssues(slide: Slide): CritiqueIssue[] {
   return [...validateChartData(slide), ...validateTimelineData(slide)]
     .map((issue) => ({ ...issue, category: 'communication', severity: 'error' }));
+}
+
+function inspectSceneQuality(slide: Slide, scene: Scene) {
+  const quality = validateSlideQuality(slide, scene);
+  const chart = [...validateChartData(slide), ...validateTimelineData(slide)];
+  return { ok: quality.ok && chart.length === 0, diagnostics: [...quality.diagnostics, ...chart] };
 }
 
 function deterministicUuid(seed: string) {
@@ -265,11 +271,12 @@ export class Studio {
     const previews = options.scope === 'slide' && requested ? [requested] : visible.filter(({ id }) => !reportSlideIds || reportSlideIds.has(id));
     const slides = previews.map((source) => {
       const slide = localizedSlide(previewDeck, source, locale);
-      const svg = this.revisionSvg(previewDeck, slide.id, undefined, locale);
+      const scene = compileSlide(slide, undefined, locale, previewDeck.theme, this.slideContext(previewDeck, source));
+      const svg = this.render(previewDeck, slide, undefined, locale, scene);
       if (slide.id === options.renderSlideId) renderedPreview = { slideId: slide.id, locale, svg };
       return {
         slideId: slide.id,
-        quality: this.inspectQuality(slide, locale, previewDeck.theme, this.slideContext(previewDeck, source)),
+        quality: inspectSceneQuality(slide, scene),
         renderSha256: createHash('sha256').update(svg).digest('hex'),
       };
     });
@@ -383,9 +390,7 @@ export class Studio {
 
   inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: CompileContext) {
     const scene = compileSlide(slide, undefined, locale, deckTheme, context);
-    const quality = validateSlideQuality(slide, scene);
-    const chart = [...validateChartData(slide), ...validateTimelineData(slide)];
-    return { ok: quality.ok && chart.length === 0, diagnostics: [...quality.diagnostics, ...chart] };
+    return inspectSceneQuality(slide, scene);
   }
 
   validateDeck(deckId: string, revision?: number, locales?: LocaleTag[]) {

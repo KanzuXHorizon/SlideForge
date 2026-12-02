@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { chromium } from 'playwright';
@@ -53,6 +54,7 @@ try {
     commands: [{ operation: 'setSlideLayout', slideId, layout: 'split-left' }],
   };
   const previewTimings = { deck: [], slide: [] };
+  let deckPreview;
   for (let index = 0; index < 15; index++) {
     const previews = {};
     const scopes = index % 2 ? ['slide', 'deck'] : ['deck', 'slide'];
@@ -64,8 +66,18 @@ try {
     assert.equal(previews.deck.slides.length, slideCount);
     assert.deepEqual(previews.slide.slides, previews.deck.slides.filter((entry) => entry.slideId === slideId));
     assert.deepEqual(previews.slide.renderedPreview, previews.deck.renderedPreview);
+    deckPreview = previews.deck;
   }
   assert.equal(studio.get(previewDeck.id).revision, previewDeck.revision);
+  const committed = studio.execute(batch);
+  const verified = studio.validateDeck(committed.id).slides;
+  for (const { slideId: id, quality, renderSha256 } of deckPreview.slides) {
+    const svg = studio.slideSvg(committed.id, id);
+    const { ok, diagnostics } = verified.find(({ slideId: validatedId }) => validatedId === id);
+    assert.equal(renderSha256, createHash('sha256').update(svg).digest('hex'));
+    assert.deepEqual(quality, { ok, diagnostics });
+    if (id === slideId) assert.equal(deckPreview.renderedPreview.svg, svg);
+  }
   const report = {
     node: process.version, platform: os.platform(), architecture: os.arch(), cpu: os.cpus()[0]?.model,
     memoryGiB: Math.round(os.totalmem() / 2 ** 30), browser: browser.version(),
