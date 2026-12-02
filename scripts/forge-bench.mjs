@@ -324,6 +324,321 @@ function buildGenerationRequest(caseId, runTag) {
           },
         ],
       };
+    case 'finance-01':
+      return {
+        requestId: reqId,
+        title: 'Synthetic Financial Summary (2025 vs 2026)',
+        subtitle: 'Revenue grew +30k USD while operating profit held flat at 35k USD',
+        locale: 'en-US',
+        includeCover: false,
+        slides: [
+          {
+            title: '2026 operating profit remained 35k USD despite +15% revenue growth',
+            body: 'Higher cost of goods (+25k) and operating expense (+5k) offset the +30k revenue gain.',
+            intent: 'table',
+            rows: [],
+            visualData: {
+              sourceLabel: 'Synthetic figures in USD thousand; Operating Profit = Revenue − COGS − OpEx',
+              table: {
+                headers: ['Line Item', '2025 (k USD)', '2026 (k USD)', 'YoY Delta'],
+                rows: [
+                  ['Revenue', 200, 230, '+30 (+15%)'],
+                  ['Cost of Goods Sold (COGS)', 120, 145, '+25 (+21%)'],
+                  ['Operating Expense (OpEx)', 45, 50, '+5 (+11%)'],
+                  ['Derived Operating Profit', 35, 35, '0 (0%)'],
+                ],
+                align: ['left', 'right', 'right', 'right'],
+                summaryRow: true,
+              },
+            },
+          },
+          {
+            title: '2026 profit bridge: 230k revenue yields 35k operating profit',
+            body: 'Cumulative bridge from gross top-line revenue down to net operating profit.',
+            intent: 'waterfall',
+            rows: [],
+            visualData: {
+              valueUnit: 'k USD',
+              sourceLabel: 'Synthetic FY2026 P&L bridge (USD thousand)',
+              waterfall: [
+                { kind: 'opening', label: 'Revenue', value: 230 },
+                { kind: 'change', label: 'COGS', value: -145 },
+                { kind: 'change', label: 'OpEx', value: -50 },
+                { kind: 'total', label: 'Operating Profit' },
+              ],
+            },
+          },
+          {
+            title: 'Margin compression kept operating profit flat at 35k USD',
+            body: 'Operating margin narrowed from 17.5% in 2025 to 15.2% in 2026; margin recovery requires COGS discipline.',
+            intent: 'statement',
+            rows: [],
+            items: [],
+          },
+        ],
+      };
+    case 'tech-01':
+      return {
+        requestId: reqId,
+        title: 'Event-Driven Order Architecture & Resilience',
+        subtitle: 'Synchronous API gateway boundary paired with asynchronous queue workers',
+        locale: 'en-US',
+        includeCover: false,
+        slides: [
+          {
+            title: 'End-to-end topology: Client through API Gateway to Workers',
+            body: 'Order Service commits transactional state to DB and emits events via Queue to Worker.',
+            intent: 'flowchart',
+            rows: [],
+            visualData: {
+              diagram: {
+                nodes: [
+                  { id: 'client', label: 'Client', role: 'actor', icon: 'users' },
+                  { id: 'gw', label: 'API Gateway', role: 'api', icon: 'shield-check' },
+                  { id: 'auth', label: 'Auth Service', role: 'service', icon: 'lock' },
+                  { id: 'order', label: 'Order Service', role: 'service', icon: 'server', status: 'active' },
+                  { id: 'db', label: 'DB', role: 'database' },
+                  { id: 'queue', label: 'Queue', role: 'queue', icon: 'layers' },
+                  { id: 'worker', label: 'Worker', role: 'service', icon: 'cpu' },
+                  { id: 'notify', label: 'Notification', role: 'output', icon: 'bell' },
+                ],
+                edges: [
+                  { from: 'client', to: 'gw', label: 'HTTPS' },
+                  { from: 'gw', to: 'auth', label: 'Verify' },
+                  { from: 'gw', to: 'order', label: 'Create' },
+                  { from: 'order', to: 'db', label: 'Write' },
+                  { from: 'order', to: 'queue', label: 'Publish' },
+                  { from: 'queue', to: 'worker', label: 'Consume' },
+                  { from: 'worker', to: 'notify', label: 'Emit' },
+                ],
+              },
+            },
+          },
+          {
+            title: 'Request flow isolates fast ACK from async worker execution',
+            body: 'Client receives response right after DB persistence + queue publication.',
+            intent: 'process',
+            rows: [],
+            items: [
+              { title: '1. Authenticate edge', body: 'Client calls API Gateway, which validates JWT via Auth Service.' },
+              { title: '2. Persist order', body: 'Order Service writes canonical record directly to DB.' },
+              { title: '3. Enqueue work', body: 'Order Service publishes event to Queue and returns 202.' },
+              { title: '4. Deliver notification', body: 'Worker processes Queue message and triggers Notification.' },
+            ],
+          },
+          {
+            title: 'Failure handling relies on idempotent keys and bounded retry',
+            body: 'Transient delivery failures stay safe across retries without duplicate side effects.',
+            intent: 'flowchart',
+            rows: [],
+            visualData: {
+              diagram: {
+                nodes: [
+                  { id: 'f1', label: 'Worker consumes event', sublabel: 'Attach idempotency key', variant: 'icon-above', icon: 'layers' },
+                  { id: 'f2', label: 'Deduplicate in DB', sublabel: 'Check processed key log', variant: 'icon-above', icon: 'database', status: 'active' },
+                  { id: 'f3', label: 'Dispatch Notification', sublabel: 'Record completion ack', variant: 'icon-above', icon: 'check-circle' },
+                ],
+                edges: [
+                  { from: 'f1', to: 'f2' },
+                  { from: 'f2', to: 'f3' },
+                ],
+                rules: [
+                  { condition: 'Transient network error', action: 'Retry with exponential backoff + jitter up to max attempt cap.', icon: 'refresh-cw' },
+                  { condition: 'Duplicate message delivery', action: 'Idempotency key matches DB log; skip dispatch and ack safely.', icon: 'shield-check' },
+                  { condition: 'Exhausted retries', action: 'Route event cleanly to dead-letter inspection without data loss.', icon: 'alert-circle' },
+                ],
+              },
+            },
+          },
+        ],
+      };
+    case 'timeline-02':
+      return {
+        requestId: reqId,
+        title: '8-Week Product Delivery Plan',
+        subtitle: 'Overlapping phases leading to week-8 launch milestone',
+        locale: 'en-US',
+        includeCover: false,
+        slides: [
+          {
+            title: 'Weeks 1–8 delivery roadmap with overlapping Build and QA',
+            body: 'True-scale weekly tracks ending in a Week 8 Launch milestone.',
+            intent: 'gantt',
+            rows: [],
+            visualData: {
+              valueUnit: 'W',
+              diagram: {
+                nodes: [
+                  { id: 'g1', label: 'Discovery', start: 1, end: 2, status: 'done' },
+                  { id: 'g2', label: 'Design', start: 2, end: 4, status: 'done' },
+                  { id: 'g3', label: 'Development', start: 4, end: 7, status: 'active' },
+                  { id: 'g4', label: 'QA Testing', start: 6, end: 8, status: 'planned' },
+                  { id: 'g5', label: 'Launch', start: 8, end: 8, role: 'milestone', status: 'milestone' },
+                ],
+              },
+            },
+          },
+        ],
+      };
+    case 'content-dense-01':
+      return {
+        requestId: reqId,
+        title: 'Option Comparison Across 7 Evaluation Criteria',
+        subtitle: 'Synthetic evaluation matrix scored 1 to 5 across three options',
+        locale: 'en-US',
+        includeCover: false,
+        slides: [
+          {
+            title: 'Evaluation Matrix: Criteria 1–7 across Options A, B, and C',
+            body: 'Structured 7-row decision matrix with explicit 1–5 scoring scale.',
+            intent: 'table',
+            rows: [],
+            visualData: {
+              sourceLabel: 'Synthetic evaluation scores out of 5 (higher = stronger fit on that criterion)',
+              table: {
+                headers: ['Criterion', 'Option A', 'Option B', 'Option C'],
+                rows: [
+                  ['Criterion 1', 1, 2, 3],
+                  ['Criterion 2', 2, 3, 4],
+                  ['Criterion 3', 4, 3, 2],
+                  ['Criterion 4', 5, 4, 3],
+                  ['Criterion 5', 2, 2, 2],
+                  ['Criterion 6', 1, 5, 3],
+                  ['Criterion 7', 4, 4, 4],
+                ],
+                align: ['left', 'right', 'right', 'right'],
+              },
+            },
+          },
+        ],
+      };
+    case 'stress-text-01':
+      return {
+        requestId: reqId,
+        title: 'Kiểm định dữ liệu đa ngôn ngữ',
+        subtitle: 'Kiểm tra dấu tiếng Việt và nhãn độ dài biến thiên',
+        locale: 'vi-VN',
+        includeCover: false,
+        slides: [
+          {
+            title: 'Đánh giá hiệu quả quy trình kiểm định dữ liệu đa ngôn ngữ',
+            body: 'Chuẩn đầu ra yêu cầu độ dài 120–150 chữ, thời gian <=45 phút và chất lượng đạt chuẩn >=4/5.',
+            intent: 'kpi',
+            rows: [],
+            visualData: {
+              sourceLabel: 'Ràng buộc nguyên văn: ≥4/5 · ≤45 phút · 120–150 chữ',
+              metrics: [
+                { id: 'st1', label: 'Chất lượng đầu ra', value: 4, unit: '/5', comparator: '>=', kind: 'target', emphasis: 'hero' },
+                { id: 'st2', label: 'Thời gian xử lý', value: 45, unit: 'phút', comparator: '<=', kind: 'target' },
+                { id: 'st3', label: 'Độ dài chuẩn', value: 135, unit: 'chữ', kind: 'target', context: 'Khung 120–150 chữ không rút gọn' },
+              ],
+            },
+          },
+          {
+            title: 'Phân loại 7 nhóm dữ liệu có độ dài nhãn không đồng đều',
+            body: 'Bảo toàn trọn vẹn tên nhóm tiếng Việt có dấu từ nhãn cực ngắn đến chuỗi kỹ thuật dài.',
+            intent: 'table',
+            rows: [],
+            visualData: {
+              table: {
+                headers: ['Mã', 'Nhóm dữ liệu cần đối chiếu nguyên văn', 'Ngưỡng mục tiêu'],
+                rows: [
+                  ['N1', 'Tên viết tắt', '0 lỗi ký tự'],
+                  ['N2', 'Dữ liệu bảng số thực', 'Đủ 100% đơn vị'],
+                  ['N3', 'Chuỗi kiểm định câu dài tiếng Việt có dấu thanh điệu phức tạp', 'Không cắt chữ'],
+                  ['N4', 'Khoảng thời gian ≤45 phút cho mỗi lượt rà soát hoàn chỉnh', 'Đúng thang đo'],
+                  ['N5', 'Ngưỡng rubric ≥4/5 điểm trước khi phê duyệt xuất bản', 'Rõ trạng thái'],
+                  ['N6', 'Đoạn tóm tắt 120–150 chữ giữ nguyên cấu trúc 5W1H cốt lõi', 'Khớp nguồn gốc'],
+                  ['N7', 'Kiểm tra cuối', 'Đủ dấu NFC'],
+                ],
+                align: ['left', 'left', 'right'],
+              },
+            },
+          },
+        ],
+      };
+    case 'brand-01':
+      return {
+        requestId: reqId,
+        title: 'Harborview Museum Membership',
+        subtitle: 'Founding Patron Preview — Ivory & Deep Teal',
+        locale: 'en-US',
+        includeCover: true,
+        theme: {
+          id: 'editorial-premium',
+          name: 'Museum Ivory & Deep Teal',
+          accent: '#0F5C5C',
+          background: '#FAF8F5',
+        },
+        slides: [
+          {
+            title: 'Member privileges crafted around quiet gallery access',
+            body: 'Designed with calm typographic hierarchy and zero decorative stock imagery.',
+            intent: 'comparison',
+            rows: [],
+            items: [
+              { title: 'Early exhibition entry', body: 'Private Tuesday mornings before public opening hours.' },
+              { title: 'Curator monographs', body: 'Quarterly print essays and archive notes included at launch.' },
+            ],
+          },
+          {
+            title: 'Founding preview reception — Date TBD',
+            body: 'Event schedule remains tentative pending gallery restoration milestones; no provisional date has been set.',
+            intent: 'statement',
+            rows: [],
+            items: [],
+          },
+          {
+            title: 'Reserve a founding invitation notice',
+            body: 'Join the curatorial dispatch list to receive the confirmed opening date once finalized.',
+            intent: 'statement',
+            layout: 'manifesto',
+            rows: [],
+            items: [],
+          },
+        ],
+      };
+    case 'education-01':
+      return {
+        requestId: reqId,
+        title: 'Vòng tuần hoàn nước trong tự nhiên',
+        subtitle: 'Bài giảng khoa học cho học sinh — 4 giai đoạn khép kín',
+        locale: 'vi-VN',
+        includeCover: false,
+        slides: [
+          {
+            title: 'Chu trình khép kín của nước qua 4 giai đoạn liên tiếp',
+            body: 'Nước luân chuyển không ngừng từ mặt biển lên khí quyển rồi trở lại đất liền.',
+            intent: 'cycle',
+            rows: [],
+            visualData: { subtitle: 'Vòng tuần hoàn' },
+            items: [
+              { title: 'Bốc hơi', body: 'Nắng làm nóng mặt nước biển, sông hồ tạo thành hơi nước bay lên.' },
+              { title: 'Ngưng tụ', body: 'Lên cao gặp lạnh, hơi nước tụ lại thành các giọt nhỏ kết nên mây.' },
+              { title: 'Mưa rơi', body: 'Giọt nước đủ nặng rơi xuống mặt đất thành mưa hoặc tuyết.' },
+              { title: 'Tập trung dòng chảy', body: 'Nước mưa thấm xuống đất và chảy theo sông suối quay lại biển.' },
+            ],
+          },
+          {
+            title: 'Ba động lực chính duy trì vòng tuần hoàn nước mỗi ngày',
+            body: 'Năng lượng Mặt Trời và trọng lực phối hợp nhịp nhàng trong tự nhiên.',
+            intent: 'auto',
+            rows: [],
+            items: [
+              { title: 'Nhiệt Mặt Trời', body: 'Cung cấp năng lượng chuyển nước lỏng thành hơi ẩm.' },
+              { title: 'Không khí lạnh trên cao', body: 'Làm hơi nước ngưng tụ thành mây trắng và mây mưa.' },
+              { title: 'Trọng lực Trái Đất', body: 'Kéo hạt mưa rơi xuống và đưa dòng nước xuôi về đại dương.' },
+            ],
+          },
+          {
+            title: 'Câu hỏi thảo luận: Điều gì xảy ra nếu cây xanh trên lưu vực bị mất?',
+            body: 'Suy nghĩ xem tốc độ dòng chảy bề mặt, lượng nước thấm xuống đất và nguy cơ lũ quét thay đổi ra sao.',
+            intent: 'statement',
+            rows: [],
+            items: [],
+          },
+        ],
+      };
     default:
       throw new Error(`Unknown benchmark case: ${caseId}`);
   }
