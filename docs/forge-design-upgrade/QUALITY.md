@@ -39,3 +39,7 @@ Follows `Z:\SlideForge\.slideforge-goal\ForgeSlide_Antigravity_Upgrade_Kit\bench
 - Rendered `artifacts/forge-upgrade/slices/slice-b-kpi/slide-001.png` (`big-numbers` with 3 target KPI cards + supporting comparison table + `sourceLabel` fixed-variables strip).
 - Visual inspection caught `4 /5` unit spacing and fixed `formatMeasure` in `packages/visuals/src/shared.ts` for `/` unit prefixes (`≥ 4/5`).
 
+### Slice C & BL-07 Visual Checks (`slice-c-brand`, `slice-bl07-table`)
+- `artifacts/forge-upgrade/slices/slice-c-brand/slide-001.png`: Verified crisp `#F37021` + `#FFFFFF` accent hierarchy, zero `#CCFBF1` mint leakage, readable `accentAccessible` text fills, and stable 3-zone footer under `split-right`.
+- `artifacts/forge-upgrade/slices/slice-bl07-table/slide-001.png` & `table.pptx`: Visually verified 3-column Vietnamese risk table allocates ~4x width to the action column (`Hành động ứng phó cụ thể`) over the short risk column (`Rủi ro`), wraps cleanly without `...` truncation, keeps subtle orange `highlightRow`, and preserves footer + source strip.
+

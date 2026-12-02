@@ -1156,3 +1156,45 @@ test('custom orange brand accent keeps WCAG contrast, eliminates mint leakage, a
   const leftFooter = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'footer' && m.text === 'AIF101 — Group 15');
   assert.ok(leftFooter && leftFooter.kind === 'text' && leftFooter.x < 200, `Left footer drifted in split-right: ${leftFooter?.x}`);
 });
+
+test('proportional table allocates wider action columns and wraps multiline text without truncation', () => {
+  const slide = {
+    id: 'prop-table-1',
+    title: 'Kế hoạch dự phòng rủi ro',
+    body: '',
+    rows: [],
+    template: { id: 'table-v2' },
+    visualData: {
+      sourceLabel: 'Kịch bản thuyết trình nhóm 15',
+      table: {
+        headers: ['Rủi ro', 'Dấu hiệu nhận biết', 'Hành động ứng phó cụ thể'],
+        rows: [
+          [
+            'Mất mạng',
+            'Slide / demo không tải được quá 10 giây',
+            'Bật ngay bản PPTX/PDF dự phòng đã lưu cục bộ trên máy thuyết trình',
+          ],
+          [
+            'Cháy giờ 6 phút',
+            'Còn 2 phút trước khi kết thúc ở slide 4',
+            'Bỏ qua phần phụ lục, nói thẳng kết quả kiểm chứng và thông điệp kết',
+          ],
+          [
+            'Quên 5W1H / AI',
+            'Nhắc thiếu bước kiểm tra nguồn trước khi nộp',
+            'Chỉ lỗi & sửa trực tiếp theo nguyên tắc Nếu... thì... để đảm bảo không sai 5W1H',
+          ],
+        ],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const grid = scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid;
+  assert.ok(grid?.colWidths && grid.colWidths.length === 3, 'Expected proportional colWidths on TableGrid');
+  assert.ok(grid.colWidths[2] > grid.colWidths[0] * 1.4, `Expected action column >> risk column, got ${grid.colWidths}`);
+  assert.ok(grid?.rowHeights && grid.rowHeights.length === 4, 'Expected rowHeights for header + 3 rows');
+  const tableTextMarks = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'table');
+  assert.ok(!tableTextMarks.some((m) => m.truncated), 'Proportional wrapped cells should not truncate long Vietnamese actions');
+  assert.ok(tableTextMarks.some((m) => m.text.includes('5W1H')), 'Full action text including 5W1H should appear in scene marks');
+});

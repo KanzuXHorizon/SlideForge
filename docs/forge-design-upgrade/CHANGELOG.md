@@ -1,5 +1,11 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — Slice BL-07: Proportional Table Columns, Multiline Wrapping & Native PPTX Column/Row Sizing
+- Extended `TableGrid` in `packages/scene/src/index.ts` with optional `colWidths?: number[]` and `rowHeights?: number[]`.
+- Upgraded `compileTable` (`packages/visuals/src/tables.ts`) with water-filled proportional column allocation (`computeProportionalColWidths`), word-preserving multiline wrapping (`splitCellLines`), dynamic row heights (`rowHeights`), vertical column hairlines, and `makeText` width guards while keeping all text >=20px.
+- Updated `addTableGrid` (`packages/exporter/src/pptx.ts`) to emit native `colW` and `rowH` arrays when present.
+- Verified with `test:text-layout` (44/44), `test:templates` (16/16), `test:export` (5/5 + 3/3 E2E), `test:architecture` (1/1), `lint`, and visual inspection of `artifacts/forge-upgrade/slices/slice-bl07-table/slide-001.png`.
+
 ## 2026-12-02 — Slice E (BL-05): Synchronized `slide-authoring` Skill Upgrade
 - Upgraded `SKILL.md`, `presentation-planning.md`, `layout-selection.md`, `charts.md`, `diagrams-and-flows.md`, `themes-and-colors.md`, `visual-quality.md`, and `anti-patterns.md` under `skills/slideforge/slide-authoring/` and mirrored identically to `.agents/skills/slide-authoring/`.
 - Added `SlideIntent` blueprint discipline, `includeCover: false` exact slide-count guidance, baseline-vs-target KPI schema, proportional `visualData.timeline`, `accentAccessible` brand contrast rules, and `REDUNDANT_COPY` avoidance using verified MCP tool names.
