@@ -1,5 +1,11 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — Slice BL-08: Flowchart Conditional Rules Strip & Step Numbering Hygiene
+- Added `diagramRuleSchema` and optional `rules` array to `diagramDataSchema` (`packages/contracts/src/visuals.ts`).
+- Implemented `ruleStripMarks()` in `packages/visuals/src/flowchart.ts` splitting vertical space cleanly between the horizontal workflow nodes and an aligned conditional-rules strip (`Nếu... thì...` / `If... then...`) with accent stripe, optional icon, >=20px accessible condition header, and multiline wrapped action copy.
+- Added `cleanStepTitle()` in `packages/agent/src/index.ts` so derived `diagram.nodes` and numbered badge templates (`process`, `step_chevrons`) do not visually duplicate `1` + `1.` prefixes while preserving source data on non-numbered templates.
+- Verified with `test:text-layout` (45/45), `test:templates` (16/16), `eval` (9/9 + 1/1 E2E), `test:architecture` (1/1), `lint`, and visual inspection of `artifacts/forge-upgrade/slices/slice-bl08-flowchart/slide-001.png`.
+
 ## 2026-12-02 — Slice BL-07: Proportional Table Columns, Multiline Wrapping & Native PPTX Column/Row Sizing
 - Extended `TableGrid` in `packages/scene/src/index.ts` with optional `colWidths?: number[]` and `rowHeights?: number[]`.
 - Upgraded `compileTable` (`packages/visuals/src/tables.ts`) with water-filled proportional column allocation (`computeProportionalColWidths`), word-preserving multiline wrapping (`splitCellLines`), dynamic row heights (`rowHeights`), vertical column hairlines, and `makeText` width guards while keeping all text >=20px.

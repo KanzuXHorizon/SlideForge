@@ -18,6 +18,12 @@ type Candidate = { template: TemplateChoice; layout?: string };
 
 const DURATION_SUFFIX_RE = /\(\s*(\d+(?:\.\d+)?)\s*(p|phút|m|min|mins|h|giờ)\s*\)\s*$/iu;
 const ARROW_SPLIT_RE = /\s+(?:->|→)\s+/u;
+const STEP_PREFIX_RE = /^\d+[.)]\s+/u;
+
+function cleanStepTitle(title: string): string {
+  const stripped = title.replace(STEP_PREFIX_RE, '').trim();
+  return stripped || title;
+}
 
 function deriveVisualData(section: Outline, locale: LocaleTag): VisualData | undefined {
   const base: VisualData = section.visualData ? structuredClone(section.visualData) : {};
@@ -80,8 +86,9 @@ function deriveVisualData(section: Outline, locale: LocaleTag): VisualData | und
     base.diagram = {
       nodes: section.items.map((it, idx) => ({
         id: `n${idx + 1}`,
-        label: it.title,
+        label: cleanStepTitle(it.title),
         ...(it.body.trim() ? { sublabel: it.body.trim() } : {}),
+        ...(section.items.length <= 5 ? { variant: 'icon-above' as const } : {}),
         role: idx === 0 ? 'start' : idx === section.items.length - 1 ? 'end' : 'step',
       })),
       edges: section.items.slice(1).map((_, idx) => ({ from: `n${idx + 1}`, to: `n${idx + 2}` })),
@@ -249,7 +256,16 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
       const key = candidateKey(option);
       attempts.push(key);
       const layout = section.layout ?? option.layout;
-      const candidate: Slide = { ...draft, template: option.template, ...(layout ? { layout } : {}) };
+      const numberedBadgeTemplate = option.template.id === 'process' || option.template.id === 'step_chevrons';
+      const candidateItems = numberedBadgeTemplate
+        ? draft.items?.map((item) => ({ ...item, title: cleanStepTitle(item.title) }))
+        : draft.items;
+      const candidate: Slide = {
+        ...draft,
+        ...(candidateItems ? { items: candidateItems } : {}),
+        template: option.template,
+        ...(layout ? { layout } : {}),
+      };
       const review = studio.checkDraftSlide(candidate, outline.locale, deck.theme);
       if (!review.renderSha256) {
         issue = review.issue;

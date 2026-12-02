@@ -1198,3 +1198,43 @@ test('proportional table allocates wider action columns and wraps multiline text
   assert.ok(!tableTextMarks.some((m) => m.truncated), 'Proportional wrapped cells should not truncate long Vietnamese actions');
   assert.ok(tableTextMarks.some((m) => m.text.includes('5W1H')), 'Full action text including 5W1H should appear in scene marks');
 });
+
+test('flowchart renders emphasized active gate and conditional rules strip cleanly without overlap', () => {
+  const slide = {
+    id: 'flow-rules-1',
+    title: 'AI Workflow & Bộ lọc con người',
+    body: 'AI tạo bản nháp nhanh, con người kiểm chứng 5W1H trước khi duyệt.',
+    rows: [],
+    template: { id: 'flow_chart' },
+    visualData: {
+      diagram: {
+        nodes: [
+          { id: 'n1', label: 'Đặt đề bài & Ẩn danh', sublabel: 'Che tên & link nội bộ', variant: 'icon-above', icon: 'file-text' },
+          { id: 'n2', label: 'AI nháp 3 vòng', sublabel: 'Tổng hợp & đối chiếu', variant: 'icon-above', icon: 'sparkles' },
+          { id: 'n3', label: 'Human Filter Gate', sublabel: 'Kiểm chứng 5W1H', variant: 'icon-above', icon: 'shield-check', status: 'active' },
+          { id: 'n4', label: 'Xuất bản chuẩn', sublabel: 'Đủ nguồn & KPI', variant: 'icon-above', icon: 'check-circle' },
+        ],
+        edges: [
+          { from: 'n1', to: 'n2' },
+          { from: 'n2', to: 'n3' },
+          { from: 'n3', to: 'n4' },
+        ],
+        rules: [
+          { condition: 'Nếu thiếu 5W1H', action: 'Trả về AI bổ sung đúng dữ kiện còn thiếu trước khi ghép bảng.', icon: 'alert-circle' },
+          { condition: 'Nếu giọng khô / sáo', action: 'Viết lại câu khẳng định ngắn với số liệu đối chiếu cụ thể.', icon: 'sparkles' },
+          { condition: 'Nếu trích sai nguồn', action: 'Chặn phát hành ngay, đối chiếu lại tài liệu gốc rồi mới ký duyệt.', icon: 'shield-check' },
+        ],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const diagramText = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'diagram');
+  assert.ok(!diagramText.some((m) => m.truncated), 'Flowchart nodes and rule cards should not truncate');
+  assert.ok(diagramText.some((m) => m.text.includes('Nếu thiếu 5W1H')), 'Rule condition missing from scene');
+  assert.ok(diagramText.some((m) => m.text.includes('Chặn phát hành ngay')), 'Rule action missing from scene');
+  const ruleHeading = diagramText.find((m) => m.text.includes('Nếu thiếu 5W1H'));
+  const nodeTexts = diagramText.filter((m) => m.text.includes('Human Filter Gate'));
+  assert.ok(ruleHeading && nodeTexts.length > 0 && ruleHeading.y > nodeTexts[0].y + 80,
+    'Conditional rules strip should sit cleanly below the workflow node row');
+});

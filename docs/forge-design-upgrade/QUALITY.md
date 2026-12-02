@@ -42,4 +42,5 @@ Follows `Z:\SlideForge\.slideforge-goal\ForgeSlide_Antigravity_Upgrade_Kit\bench
 ### Slice C & BL-07 Visual Checks (`slice-c-brand`, `slice-bl07-table`)
 - `artifacts/forge-upgrade/slices/slice-c-brand/slide-001.png`: Verified crisp `#F37021` + `#FFFFFF` accent hierarchy, zero `#CCFBF1` mint leakage, readable `accentAccessible` text fills, and stable 3-zone footer under `split-right`.
 - `artifacts/forge-upgrade/slices/slice-bl07-table/slide-001.png` & `table.pptx`: Visually verified 3-column Vietnamese risk table allocates ~4x width to the action column (`Hành động ứng phó cụ thể`) over the short risk column (`Rủi ro`), wraps cleanly without `...` truncation, keeps subtle orange `highlightRow`, and preserves footer + source strip.
+- `artifacts/forge-upgrade/slices/slice-bl08-flowchart/slide-001.png`: Visually verified 4-stage `flow_chart` with emphasized `Human Filter Gate` (`status: 'active'`, solid accent icon halo + top stripe) and 3 aligned conditional rule cards (`Nếu thiếu 5W1H`, `Nếu giọng khô / sáo`, `Nếu trích sai nguồn`) cleanly positioned beneath the flow track with zero truncation or collision.
 

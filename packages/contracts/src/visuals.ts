@@ -95,9 +95,16 @@ export const tableDataSchema = z.strictObject({
   summaryRow: z.boolean().optional(),
 });
 
+export const diagramRuleSchema = z.strictObject({
+  condition: shortLabel,
+  action: mediumText,
+  icon: z.string().regex(/^[a-z0-9-]{1,64}$/).optional(),
+});
+
 export const diagramDataSchema = z.strictObject({
   nodes: z.array(diagramNodeSchema).max(32),
   edges: z.array(diagramEdgeSchema).max(64).optional(),
+  rules: z.array(diagramRuleSchema).max(6).optional(),
 });
 
 export const timelineSegmentSchema = z.strictObject({
