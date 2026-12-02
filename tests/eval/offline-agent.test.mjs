@@ -442,6 +442,32 @@ test('offline planner preserves exact slide count with includeCover:false, appli
     assert.equal(res.deck.slides[2].template?.id, 'table-v2');
     assert.equal(res.deck.slides[3].template?.id, 'timeline');
     assert.equal(res.deck.slides[4].template?.id, 'headline2');
+
+    // KPI slide with both structured metrics and supporting table routes to big-numbers rather than swallowing Hero KPIs.
+    const kpiWithTable = generateOffline(studio, {
+      requestId: 'kpi-plus-table-routing',
+      title: 'KPI + Table Test',
+      locale: 'en-US',
+      includeCover: false,
+      slides: [{
+        title: 'Target turnaround & baseline',
+        body: 'Baseline ~120m with <=45m target (not yet measured).',
+        intent: 'kpi',
+        rows: [],
+        visualData: {
+          metrics: [
+            { label: 'Turnaround', baselineValue: 120, value: 45, unit: 'min', comparator: '<=', kind: 'target', emphasis: 'hero' },
+            { label: 'Score', value: 4, unit: '/5', comparator: '>=', kind: 'target' },
+          ],
+          table: {
+            headers: ['Criterion', 'Before', 'Target'],
+            rows: [['Time', '~120m', '<=45m'], ['Errors', 'Manual', '0']],
+          },
+        },
+      }],
+    });
+    assert.equal(kpiWithTable.status, 'created');
+    assert.equal(kpiWithTable.deck.slides[0].template?.id, 'big-numbers');
   } finally {
     studio.close();
   }

@@ -126,17 +126,17 @@ function ranked(input: Outline, index: number, total: number, recent: readonly s
       { template: list(2) },
     ], recent);
   }
-  if (visualData?.table || input.intent === 'table') {
+  if (input.intent === 'kpi' || (visualData?.metrics?.length && input.intent !== 'table')) {
     return avoidRecent([
-      { template: { id: 'table-v2' } },
+      { template: { id: 'big-numbers' } },
+      ...(input.rows.length ? [{ template: { id: 'dashboard' } as TemplateChoice }] : []),
       { template: { id: 'cards' } },
       { template: list(2) },
     ], recent);
   }
-  if (visualData?.metrics?.length || input.intent === 'kpi') {
+  if (visualData?.table || input.intent === 'table') {
     return avoidRecent([
-      { template: { id: 'big-numbers' } },
-      ...(input.rows.length ? [{ template: { id: 'dashboard' } as TemplateChoice }] : []),
+      { template: { id: 'table-v2' } },
       { template: { id: 'cards' } },
       { template: list(2) },
     ], recent);
