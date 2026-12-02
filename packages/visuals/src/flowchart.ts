@@ -196,12 +196,13 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
       radius: sharp ? 0 : 12, stroke, strokeWidth: active ? 3 : 1.5, targetId,
     });
     if (active) {
-      shapes.push({ kind: 'rect', x: box.x, y: box.y, width: box.width, height: 6, radius: 0, fill: theme.accent, targetId });
+      const insetX = sharp ? 0 : 8;
+      shapes.push({ kind: 'rect', x: box.x + insetX, y: box.y, width: box.width - insetX * 2, height: 6, radius: 0, fill: theme.accent, targetId });
     }
     const iconId = node.icon ?? resolveRoleIcon(node.role);
     const badgeSize = 56;
     const badgeFill = active ? theme.accent : theme.accentSoft;
-    const badgeInk = active ? contrastTextFor(badgeFill) : theme.accent;
+    const badgeInk = active ? contrastTextFor(badgeFill) : theme.accentAccessible;
     shapes.push({
       kind: 'ellipse', x: x - badgeSize / 2, y: box.y + 24, width: badgeSize, height: badgeSize,
       fill: badgeFill, targetId, allowOverlapGroup: 'icon',
@@ -217,7 +218,7 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
       const lastTitle = titleLines.at(-1);
       const subY = (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : box.y + 118) + 38;
       shapes.push(...wrapTextLines(node.sublabel.trim(), x, subY, box.width - 28, 20, 26, 2, {
-        align: 'middle', weight: active ? 700 : 400, fill: active ? theme.accent : theme.muted, backgroundFill: fill, targetId,
+        align: 'middle', weight: active ? 700 : 400, fill: active ? theme.accentAccessible : theme.muted, backgroundFill: fill, targetId,
       }));
     }
     return shapes;

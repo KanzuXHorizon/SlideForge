@@ -137,7 +137,7 @@ function compileCalendarMonth(slide: Slide, slot: Rect, locale: LocaleTag, theme
     marks.push({ kind: 'rect', x, y, width: colW - 6, height: rowH - 8, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, fill, stroke: theme.border, strokeWidth: 1, targetId: 'calendar' });
     marks.push(makeText(String(dayNum), x + 10, y + 28, 20, { weight: 700, tabularNums: true, fill: numInk, backgroundFill: fill, targetId: 'calendar' }));
     if (ev?.[0]) {
-      marks.push(makeText(ev[0], x + 10, y + 58, 20, { fill: theme.isDark ? numInk : theme.accent, weight: 600, maxWidth: colW - 24, backgroundFill: fill, targetId: 'calendar' }));
+      marks.push(makeText(ev[0], x + 10, y + 58, 20, { fill: theme.isDark ? numInk : theme.accentAccessible, weight: 600, maxWidth: colW - 24, backgroundFill: fill, targetId: 'calendar' }));
     }
   }
   return marks;
@@ -220,7 +220,7 @@ function compileKanbanOrTasks(slide: Slide, slot: Rect, locale: LocaleTag, horiz
       marks.push({ kind: 'rect', x: x + 20, y: cy, width: colW - 40, height: 104, radius, fill: theme.background, stroke: theme.border, strokeWidth: 1.5, targetId: 'kanban' });
       marks.push(makeText(card.title, x + 36, cy + 44, 24, { weight: 700, maxWidth: colW - 72, fill: theme.ink, backgroundFill: theme.background, targetId: 'kanban' }));
       const tag = card.done ? (vi ? 'Xong' : 'Done') : card.percent !== undefined ? `${card.percent}%` : (card.tag ?? (vi ? 'Mở' : 'Open'));
-      marks.push(makeText(tag, x + 36, cy + 80, 20, { fill: card.done ? theme.positive : theme.accent, weight: 600, tabularNums: true, backgroundFill: theme.background, targetId: 'kanban' }));
+      marks.push(makeText(tag, x + 36, cy + 80, 20, { fill: card.done ? theme.positive : theme.accentAccessible, weight: 600, tabularNums: true, backgroundFill: theme.background, targetId: 'kanban' }));
     });
   });
   return marks;

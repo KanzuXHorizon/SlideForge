@@ -733,7 +733,7 @@ function compileProportionalTimeline(
           ? Math.max(tSlot.y + 84, stemEnd - 12 - (totalLines - 1) * 25)
           : stemEnd + 24;
         const tMarks = wrapTextLines(titleStr, anchorX, startY, boxW, 20, 25, 2, {
-          align: 'middle', weight: 700, fill: entry.isExtra ? theme.accent : theme.ink, backgroundFill: bg, targetId: 'diagram',
+          align: 'middle', weight: 700, fill: entry.isExtra ? theme.accentAccessible : theme.ink, backgroundFill: bg, targetId: 'diagram',
         });
         marks.push(...tMarks);
         if (entry.seg.detail) {
@@ -1076,7 +1076,7 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
       const badgeLabel = item.badge?.trim() || (isAfter ? (vi ? 'SAU' : 'AFTER') : (vi ? 'TRƯỚC' : 'BEFORE'));
       const captionY = miniY + miniH + 46;
       marks.push(...wrapTextLines(`${badgeLabel}: ${item.title}`, x + 36, captionY, w - 72, 30, 40, 2, {
-        weight: 700, fill: isAfter ? theme.accent : theme.ink, backgroundFill: cardFill, targetId: 'diagram', textRole: 'body',
+        weight: 700, fill: isAfter ? theme.accentAccessible : theme.ink, backgroundFill: cardFill, targetId: 'diagram', textRole: 'body',
       }));
       if (item.body.trim()) {
         marks.push(...wrapTextLines(item.body, x + 36, captionY + 56, w - 72, 26, 36, 2, {

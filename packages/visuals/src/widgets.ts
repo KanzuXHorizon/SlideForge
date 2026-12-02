@@ -165,7 +165,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, locale: LocaleTag, t
       const x = slot.x + (idx % 3) * (w + 24);
       const y = slot.y + Math.floor(idx / 3) * (h + 24);
       marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'research'));
-      marks.push(makeText(k!, x + 24, y + 46, 24, { weight: 700, fill: theme.accent, backgroundFill: bg, targetId: 'research' }));
+      marks.push(makeText(k!, x + 24, y + 46, 24, { weight: 700, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'research' }));
       marks.push(...wrapTextLines(v!, x + 24, y + 90, w - 48, 22, 32, 3, { fill: theme.ink, backgroundFill: bg, targetId: 'research' }));
     });
     return marks;
@@ -192,7 +192,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, locale: LocaleTag, t
       const x = slot.x + (i % 3) * (w + 24);
       const y = slot.y + Math.floor(i / 3) * (h + 24);
       marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'poster'));
-      marks.push(makeText(it.title, x + 24, y + 46, 24, { weight: 700, fill: theme.accent, maxWidth: w - 48, backgroundFill: bg, targetId: 'poster' }));
+      marks.push(makeText(it.title, x + 24, y + 46, 24, { weight: 700, fill: theme.accentAccessible, maxWidth: w - 48, backgroundFill: bg, targetId: 'poster' }));
       marks.push(...wrapTextLines(it.body, x + 24, y + 86, w - 48, 22, 30, 4, { fill: theme.ink, backgroundFill: bg, targetId: 'poster' }));
     }
     return marks;

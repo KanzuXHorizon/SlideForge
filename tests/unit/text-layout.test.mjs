@@ -1121,3 +1121,38 @@ test('auditDeckPreflight detects CARD_MONOCULTURE and MONOTONOUS_COMPOSITION_FIN
     studio.close();
   }
 });
+
+test('custom orange brand accent keeps WCAG contrast, eliminates mint leakage, and keeps footer anchors stable across split-right', () => {
+  const theme = {
+    id: 'scientific-research',
+    name: 'Brand Orange',
+    accent: '#F37021',
+    background: '#FFFFFF',
+    master: {
+      footer: { left: 'AIF101 — Group 15', center: 'Final Demo', showSlideNumber: true, showTotalSlides: true },
+    },
+  };
+  const slide = {
+    id: 'brand-split-1',
+    title: 'Workflow & Verification',
+    body: 'Four stages from brief to human filter.',
+    rows: [],
+    template: { id: 'flow_chart' },
+    layout: 'split-right',
+    visualData: {
+      subtitle: 'Human Gate Active',
+      diagram: {
+        nodes: [
+          { id: 'n1', label: 'Brief', variant: 'icon-above', icon: 'file-text' },
+          { id: 'n2', label: 'Draft', variant: 'icon-above', icon: 'sparkles', status: 'active', sublabel: '3 rounds' },
+        ],
+        edges: [{ from: 'n1', to: 'n2' }],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US', theme, { index: 2, total: 5, master: theme.master });
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  assert.ok(!scene.marks.some((m) => 'fill' in m && m.fill === '#CCFBF1'), 'Unexplained mint #CCFBF1 must not appear');
+  const leftFooter = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'footer' && m.text === 'AIF101 — Group 15');
+  assert.ok(leftFooter && leftFooter.kind === 'text' && leftFooter.x < 200, `Left footer drifted in split-right: ${leftFooter?.x}`);
+});

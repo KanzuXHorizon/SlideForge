@@ -1,5 +1,5 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
-import { measureText, wcagContrastRatio, wrapMeasuredText, type FontWeight } from '@slideforge/design-tokens';
+import { measureText, wrapMeasuredText, type FontWeight } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { contrastTextFor, formatMeasure, makeText, surfaceBox, surfaceFill, type SlideThemeSpec } from './shared.js';
 import { compileTable } from './tables.js';
@@ -46,7 +46,7 @@ function metricCopy(metric: Metric, width: number, locale: LocaleTag, hero: bool
   const subText = [targetPrefix + (metric.delta ?? ''), metric.context ?? ''].filter((s) => s.trim()).join(' · ');
   const labelReserve = metric.kind ? 148 : 0;
   const labelMaxW = Math.max(140, width - labelReserve);
-  const valueFill = isHero && wcagContrastRatio(theme.accent, surfaceFill(theme)) >= 3.0 ? theme.accent : theme.ink;
+  const valueFill = isHero ? theme.accentAccessible : theme.ink;
   const fields: Array<MetricField & { maxW: number }> = [
     { text: metric.label, size: compact ? 24 : 26, weight: 700, fill: theme.muted, gap: compact ? 4 : 6, maxW: labelMaxW },
     { text: baselineText, size: 20, weight: 600, fill: theme.muted, gap: 2, maxW: width },
