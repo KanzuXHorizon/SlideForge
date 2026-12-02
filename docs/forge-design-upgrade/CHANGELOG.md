@@ -1,5 +1,9 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — Slice D (BL-04): Redundant Copy Detection
+- Implemented `redundantCopyIssues()` in `packages/quality/src/audit.ts` emitting `REDUNDANT_COPY` when `body` duplicates `subtitle` or when `body`/`subtitle` substantially echoes `title`, while permitting concise signposting.
+- Verified with positive & negative tests in `tests/unit/templates.test.mjs` and zero false positives across all 73+11 catalog fixtures.
+
 ## 2026-12-02 — Slice C (BL-03): Theme Accent Hygiene, Orange+White Contrast & Footer Anchor Fix
 - Added `accentAccessible` token across `SlideThemeSpec` (`packages/design-tokens/src/themes.ts`); updated `resolveSlideTheme()` to preserve bright brand accents like `#F37021`, compute dark `#0B1220` `onAccent`, derive >=4.5:1 `accentAccessible`, and recompute `accentSoft` via `softTint()` (eliminating stale mint `#CCFBF1` leakage).
 - Switched accent text fills in `compile.ts`, `flowchart.ts`, `diagrams.ts`, `tables.ts`, `widgets.ts`, and `kpi.ts` to `theme.accentAccessible`.

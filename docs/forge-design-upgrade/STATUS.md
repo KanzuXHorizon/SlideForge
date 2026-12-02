@@ -3,7 +3,7 @@
 - **Branch**: `forge-design-upgrade`
 - **Base Commit**: `b4da0a19c2c13969af2b20052c467af997af3b50` (with pre-existing staged Studio/i18n/E2E user work preserved untouched)
 - **Last Updated**: 2026-12-02
-- **Current Phase**: Step 4 — Slice C (BL-03) verified; next is Slice D (BL-04: Title/subtitle/body redundancy detection)
+- **Current Phase**: Step 4 — Slice D (BL-04) verified; next is Slice E (BL-05: Upgrade `slide-authoring` skill in both mirrors)
 
 ## Baseline Test Suite Snapshot (2026-12-02)
 - `node scripts/preflight.mjs`: PASS (`requirements: 49`, `referenceEntries: 73`, `motionPresets: 50`, `mcpTools: 49`)
@@ -12,7 +12,7 @@
 - `pnpm lint`: PASS
 - `pnpm test`: PASS (65/65 subtests)
 - `pnpm test:architecture`: PASS (1/1)
-- `pnpm test:templates`: PASS (15/15, includes proportional timeline + EN/VI assertions)
+- `pnpm test:templates`: PASS (16/16, includes proportional timeline + `REDUNDANT_COPY` assertions)
 - `pnpm test:text-layout`: PASS (43/43, includes Hero KPI + Slice C brand/footer tests)
 - `pnpm eval`: PASS (9/9 unit + 1/1 E2E)
 - `pnpm test:mcp`: PASS (5/5)
@@ -22,8 +22,9 @@
 2. **Slice A / BL-01 (P0) — Proportional duration timeline**: VERIFIED.
 3. **Slice BL-06 (P0) — Exact slide count & semantic planner routing**: VERIFIED.
 4. **Slice B / BL-02 (P0) — Hero KPI & baseline-vs-target**: VERIFIED.
-5. **Slice C / BL-03 (P0) — Theme accent hygiene, contrast & stable master anchors**: VERIFIED (`#F37021` + `accentAccessible` + no mint leakage + consistent left footer).
-6. **Slice D / BL-04 (P0) — Title/subtitle/body redundancy detection**: Next up (`REDUNDANT_COPY` diagnostic in `packages/quality/src/audit.ts`).
+5. **Slice C / BL-03 (P0) — Theme accent hygiene, contrast & stable master anchors**: VERIFIED.
+6. **Slice D / BL-04 (P0) — Title/subtitle/body redundancy detection**: VERIFIED (`REDUNDANT_COPY` in `packages/quality/src/audit.ts`).
+7. **Slice E / BL-05 (P1) — Upgrade `slide-authoring` skill**: Next up (sync both mirrors).
 5. **Slice C / BL-03 (P0) — Theme accent hygiene, contrast & stable master anchors**: Preserve brand accent (`#F37021`), eliminate unexplained mint, consistent title & 3-zone footer anchors.
 6. **Slice D / BL-04 (P0) — Title/subtitle/body redundancy detection**: Flag echoing copy in `packages/quality/src/audit.ts`.
 7. **Slice E / BL-05 (P1) — Upgrade `slide-authoring` skill**: Sync both mirrors (`skills/slideforge/` and `.agents/skills/`).

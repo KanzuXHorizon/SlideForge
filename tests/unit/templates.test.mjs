@@ -565,3 +565,44 @@ test('proportional duration timeline sizes segments by duration, separates Q&A, 
     studio.close();
   }
 });
+
+test('critique flags redundant title/subtitle/body copy while allowing distinct signposting', () => {
+  const echoSlide = {
+    id: 'redundant-1',
+    title: 'Sơ đồ AI Workflow và Bộ lọc con người',
+    body: 'Sơ đồ AI Workflow và Bộ lọc con người.',
+    rows: [],
+    template: { id: 'standard' },
+    visualData: { subtitle: 'Quy trình 4 bước từ Event Brief đến Bộ lọc' },
+  };
+  const echoScene = compileSlide(echoSlide, undefined, 'vi-VN');
+  const echoCritique = critiqueSlideDesign(echoSlide, echoScene, [], 'vi-VN');
+  assert.ok(echoCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
+    `Expected REDUNDANT_COPY for echoed title/body: ${JSON.stringify(echoCritique.issues)}`);
+
+  const dupSubSlide = {
+    id: 'redundant-2',
+    title: 'Key Risks & Mitigation Plan',
+    body: 'Four operational risks and offline fallbacks',
+    rows: [],
+    template: { id: 'standard' },
+    visualData: { subtitle: 'Four operational risks and offline fallbacks.' },
+  };
+  const dupScene = compileSlide(dupSubSlide, undefined, 'en-US');
+  const dupCritique = critiqueSlideDesign(dupSubSlide, dupScene, [], 'en-US');
+  assert.ok(dupCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
+    `Expected REDUNDANT_COPY for echoed body/subtitle: ${JSON.stringify(dupCritique.issues)}`);
+
+  const cleanSlide = {
+    id: 'non-redundant-1',
+    title: 'Revenue grew 33% QoQ in Q4',
+    body: 'Driven by enterprise renewals across APAC.',
+    rows: [],
+    template: { id: 'standard' },
+    visualData: { subtitle: 'Q4 OVERVIEW' },
+  };
+  const cleanScene = compileSlide(cleanSlide, undefined, 'en-US');
+  const cleanCritique = critiqueSlideDesign(cleanSlide, cleanScene, [], 'en-US');
+  assert.ok(!cleanCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
+    `Unexpected REDUNDANT_COPY on distinct copy: ${JSON.stringify(cleanCritique.issues)}`);
+});

@@ -86,6 +86,63 @@ function countWords(text: string): number {
 
 const GENERIC_COPY_RE = /(?:^|\s)(?:Sample:|Mẫu:|lorem ipsum\b|placeholder text\b)/iu;
 
+function normalizeCopyTokens(text: string): string[] {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/u)
+    .filter((t) => t.length >= 2);
+}
+
+function isEchoingCopy(a: string, b: string, minTokens = 4): boolean {
+  const ta = normalizeCopyTokens(a);
+  const tb = normalizeCopyTokens(b);
+  if (ta.length < minTokens || tb.length < minTokens) return false;
+  const setA = new Set(ta);
+  const setB = new Set(tb);
+  let shared = 0;
+  for (const tok of setA) if (setB.has(tok)) shared += 1;
+  const minSize = Math.min(setA.size, setB.size);
+  const maxSize = Math.max(setA.size, setB.size);
+  return minSize > 0 && shared / minSize >= 0.85 && shared / maxSize >= 0.65;
+}
+
+function redundantCopyIssues(slide: Slide): CritiqueIssue[] {
+  const title = slide.title.trim();
+  const body = slide.body.trim();
+  const subtitle = slide.visualData?.subtitle?.trim() ?? '';
+  if (body && subtitle && isEchoingCopy(body, subtitle, 3)) {
+    return [{
+      category: 'communication',
+      severity: 'warning',
+      code: 'REDUNDANT_COPY',
+      message: 'Body and subtitle duplicate the same message.',
+      suggestion: 'Remove the duplicate line or turn the subtitle into a concise section eyebrow.',
+    }];
+  }
+  if (title && body && isEchoingCopy(title, body, 4)) {
+    return [{
+      category: 'communication',
+      severity: 'warning',
+      code: 'REDUNDANT_COPY',
+      message: 'Slide body repeats the headline instead of adding new insight.',
+      suggestion: 'Keep the takeaway in the headline and reserve the body for distinct supporting context.',
+    }];
+  }
+  if (title && subtitle && isEchoingCopy(title, subtitle, 4)) {
+    return [{
+      category: 'communication',
+      severity: 'warning',
+      code: 'REDUNDANT_COPY',
+      message: 'Slide subtitle repeats the headline.',
+      suggestion: 'Use a short signposting kicker or omit the subtitle.',
+    }];
+  }
+  return [];
+}
+
 const SPLIT_FRIENDLY_ARCHETYPES = new Set([
   'chart_column', 'chart_bar', 'chart_line', 'chart_area', 'chart_waterfall', 'chart_pie', 'slicechart',
   'big-numbers', 'action-number', 'heatmap', 'radar', 'boxplot', 'histogram', 'world_map', 'xygraph',
@@ -180,7 +237,14 @@ export function critiqueSlideDesign(
   locale?: LocaleTag,
 ): DesignCritique {
   const quality = validateSlideQuality(slide, scene);
-  const issues: CritiqueIssue[] = [...contextIssues, ...diagramIssues(slide), ...setIssues(slide), ...bilingualIssues(slide), ...comparisonIssues(slide)];
+  const issues: CritiqueIssue[] = [
+    ...contextIssues,
+    ...diagramIssues(slide),
+    ...setIssues(slide),
+    ...bilingualIssues(slide),
+    ...comparisonIssues(slide),
+    ...redundantCopyIssues(slide),
+  ];
 
   for (const diag of quality.diagnostics) {
     issues.push({
