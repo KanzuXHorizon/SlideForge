@@ -5,6 +5,43 @@ import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import { Studio } from '../../packages/service/dist/index.js';
 
+test('PPTX encodes a click-triggered native exit fade and hides its editable title at the end', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const start = studio.execute({ operation: 'createDeck', title: 'Exit fade specimen', requestId: 'exit-create' });
+    const slideId = start.slides[0].id;
+    const next = '00000000-0000-4000-8000-000000000012';
+    const deck = studio.execute({ operation: 'batch_commands', deckId: start.id, expectedRevision: 1, requestId: 'exit-seed', commands: [
+      { operation: 'updateText', slideId, title: 'Điểm cần ghi nhớ', body: 'Chi tiết vẫn hiển thị.' },
+      { operation: 'updateMotion', slideId, motion: {
+        stages: [{ id: 'exit', trigger: 'onClick' }],
+        tracks: [{ id: 'title-exit', targetId: 'title', stageId: 'exit', property: 'opacity', trigger: 'onClick',
+          durationMs: 400, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 1 }, { offset: 1, value: 0 }] }],
+      } },
+      { operation: 'addSlide', slideId: next, afterId: slideId },
+      { operation: 'updateText', slideId: next, title: 'Kết luận', body: 'Tiếp tục thảo luận.' },
+      { operation: 'setTransition', slideId: next, transition: { type: 'fade', easing: 'linear', durationMs: 500 } },
+    ] });
+    const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const zip = await JSZip.loadAsync(output.bytes);
+    const slide = await zip.file('ppt/slides/slide1.xml').async('string');
+    assert.match(slide, /presetClass="exit"[^>]*nodeType="clickEffect"/u);
+    assert.match(slide, /<p:animEffect transition="out" filter="fade">[\s\S]*?dur="400"[\s\S]*?<\/p:animEffect><p:set>[\s\S]*?delay="399"[\s\S]*?<p:strVal val="hidden"/u);
+    const target = [...slide.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/gu)]
+      .find(([xml]) => xml.includes('<a:t>Điểm cần ghi nhớ</a:t>'))?.[0].match(/<p:cNvPr id="(\d+)"/u)?.[1];
+    assert.ok(target);
+    assert.deepEqual([...new Set([...slide.matchAll(/<p:spTgt spid="(\d+)"\/>/gu)].map(([, id]) => id))], [target]);
+    assert.ok(output.fidelity.diagnostics.includes('PPTX_NATIVE_FADE'));
+    assert.ok(!output.fidelity.diagnostics.includes('PPTX_TRACKS_STATIC'));
+    const root = 'artifacts/export-slice';
+    await mkdir(root, { recursive: true });
+    await writeFile(`${root}/fade-out.pptx`, output.bytes);
+    await writeFile(`${root}/fade-out-fidelity.json`, JSON.stringify(output.fidelity, null, 2));
+  } finally {
+    studio.close();
+  }
+});
+
 test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable revision', { timeout: 45_000 }, async () => {
   const studio = new Studio(':memory:');
   try {

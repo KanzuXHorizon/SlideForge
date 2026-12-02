@@ -284,11 +284,13 @@ function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, 
   for (const track of motion.tracks) {
     if (track.property === 'opacity') opacityCounts.set(track.targetId, (opacityCounts.get(track.targetId) ?? 0) + 1);
   }
-  const fadeTracks = motion.tracks.filter((track) => track.property === 'opacity' &&
-    opacityCounts.get(track.targetId) === 1 && targets.has(track.targetId) &&
-    !track.pathPoints && (track.repeat ?? 1) === 1 && (track.fill ?? 'both') === 'both' &&
-    track.keyframes.length === 2 && track.keyframes[0]?.offset === 0 && track.keyframes[0]?.value === 0 &&
-    track.keyframes[1]?.offset === 1 && track.keyframes[1]?.value === 1);
+  const fadeTracks = motion.tracks.filter((track) => {
+    const [first, last] = track.keyframes;
+    return track.property === 'opacity' && opacityCounts.get(track.targetId) === 1 && targets.has(track.targetId) &&
+      !track.pathPoints && (track.repeat ?? 1) === 1 && (track.fill ?? 'both') === 'both' &&
+      track.keyframes.length === 2 && first?.offset === 0 && last?.offset === 1 &&
+      ((first.value === 0 && last.value === 1) || (first.value === 1 && last.value === 0));
+  });
 
   const builds = new Set<string>();
   let nextId = 3;
@@ -301,13 +303,20 @@ function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, 
       for (const track of fadeTracks.filter(({ stageId, trigger }) => stageId === stage.id && trigger === stage.trigger)) {
         native++;
         const delay = track.delayMs + (stage.timeMs ?? 0);
+        const exit = track.keyframes[0]?.value === 1;
+        const duration = Math.max(1, track.durationMs);
         for (const { id: spid, text } of targets.get(track.targetId)!) {
           const effect = nextId++;
-          const set = nextId++;
-          const anim = nextId++;
+          const firstChild = nextId++;
+          const secondChild = nextId++;
+          const set = exit ? secondChild : firstChild;
+          const anim = exit ? firstChild : secondChild;
           if (text) builds.add(spid);
           const nodeType = !automatic && effects.length === 0 ? 'clickEffect' : 'withEffect';
-          effects.push(`<p:par><p:cTn id="${effect}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="${nodeType}"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${set}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${anim}" dur="${Math.max(1, track.durationMs)}"/><p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>`);
+          const target = `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`;
+          const visibility = `<p:set><p:cBhvr><p:cTn id="${set}" dur="1" fill="hold"><p:stCondLst><p:cond delay="${exit ? duration - 1 : 0}"/></p:stCondLst></p:cTn>${target}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="${exit ? 'hidden' : 'visible'}"/></p:to></p:set>`;
+          const fade = `<p:animEffect transition="${exit ? 'out' : 'in'}" filter="fade"><p:cBhvr><p:cTn id="${anim}" dur="${duration}"/>${target}</p:cBhvr></p:animEffect>`;
+          effects.push(`<p:par><p:cTn id="${effect}" presetID="10" presetClass="${exit ? 'exit' : 'entr'}" presetSubtype="0" fill="hold" grpId="0" nodeType="${nodeType}"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>${exit ? fade + visibility : visibility + fade}</p:childTnLst></p:cTn></p:par>`);
         }
       }
     }

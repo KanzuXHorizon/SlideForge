@@ -257,6 +257,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - The Windows launch and Office rehearsal used the synthetic data. Studio E2E passed 15/15 after declaring the existing CSP script policy explicitly and generating fixtures ahead of the workers.
 - Report preview now includes existing KPIs, linked tables and supported charts driven by the same changed rows. The review records the reproduced omission, named KPI values in Studio, and preservation of the saved data after closing preview.
 - The preview service reuses one compiled scene for SVG and quality checks. The [PER-01 review](reviews/preview-single-scene.md) records the local 24-slide benchmark and the comparison with the saved deck's hashes and diagnostics.
+- Added a native PowerPoint exit fade and a Windows playback smoke. The [MOT-06 review](reviews/powerpoint-native-fade.md) records the OOXML regression, recognized Office effects and slideshow click sequence for entry and exit.
 
 ## Studio UI/UX overhaul, benchmark, and accessibility polish
 
