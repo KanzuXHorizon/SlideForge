@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { chartRowLimits, flowchartDiagram, namedChartData, resolveTableData, supportsNamedChartSeries, validWaterfallOrder, type LinkedStatistic, type NamedChartData, type TableData, type Command, type Deck, type HistoryState, type LocaleTag, type Slide, type VisualData } from '@slideforge/contracts';
-import { execute, getHistory, importLocalImage, listThemes, previewCommands, svgUrl, type ThemeListing } from './client';
+import { deckUrl, execute, getHistory, importLocalImage, listThemes, previewCommands, svgUrl, type ThemeListing } from './client';
 import { MotionPanel } from './motion-panel';
 import { TemplatePanel } from './template-panel';
 import { ThemePanel } from './theme-panel';
@@ -21,6 +21,7 @@ import { ChartImportFields } from './chart-import-fields';
 import { ChartSeriesFields, chartSeriesDraft } from './chart-series-fields';
 import { LinkedStatFields } from './linked-stat-fields';
 import { TableFields } from './table-fields';
+import { ReportSourcePanel } from './report-source-panel';
 
 type SlideContentEdit = {
   title: string;
@@ -175,6 +176,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [shapeDirty, setShapeDirty] = useState(false);
   const [previewLocale, setPreviewLocale] = useState<LocaleTag>();
   const [error, setError] = useState('');
+  const reportDialog = useRef<HTMLDialogElement>(null);
   const [history, setHistory] = useState<HistoryState>();
   const [historyError, setHistoryError] = useState('');
   const [frameTime, setFrameTime] = useState<number>();
@@ -291,6 +293,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>{t("Undo")}</button>
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>{t("Redo")}</button>
       </div>
+      <button type="button" className="secondary" disabled={busy || hasDraft} onClick={() => reportDialog.current?.showModal()}>{t('Report data')}</button>
       <a className="primary" href={`/present/${deck.id}?slide=${slideId}${localeQuery}`}>{t("Present")}</a>
       <a className="secondary" href={`/rehearse/${deck.id}?slide=${slideId}&rev=${revision}`}>{t("Presenter view")}</a>
       <button type="button" className="secondary focus-toggle" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>
@@ -374,7 +377,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <TranslationPanel key={`translation:${slideId}:${deck.revision}`} deckId={deck.id} slide={slide}
           disabled={busy || dirty || templateDirty || shapeDirty} preview={previewLocale} setPreview={setPreviewLocale} onDirty={setTranslationDirty}
           save={(locale, translation) => submit([{ operation: 'reviewTranslation', slideId, locale, translation }])} />
-        <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} />
+        <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} onReportReview={() => reportDialog.current?.showModal()} />
         <ShapePanel key={'shape:' + slideId} slide={slide} revision={revision} disabled={busy || dirty || templateDirty || translationDirty}
           editing={shapeDirty} onDirty={setShapeDirty} submit={submit}
           previewCrop={async (elementId, crop) => (await previewCommands({
@@ -395,6 +398,11 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
           })} />
       </aside>
     </main>
+    <ReportSourcePanel deck={deck} disabled={busy || hasDraft} submit={submit} trigger={reportDialog}
+      duplicate={async (title) => {
+        const newDeckId = crypto.randomUUID();
+        if (await submit([{ operation: 'duplicateDeck', newDeckId, title }])) location.assign(deckUrl(newDeckId));
+      }} />
     <CommandPalette open={paletteOpen && !busy && !hasDraft} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
   </div>;
 }

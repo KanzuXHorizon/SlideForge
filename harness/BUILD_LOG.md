@@ -249,3 +249,8 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 ## Dense flowchart feedback routes
 
 - Assigned separate horizontal lanes to intersecting connector spans and preserved dashed native line shapes in PowerPoint. The [feedback routing review](reviews/flowchart-feedback-routing.md) records the measured overlap and viewer check.
+
+## 2 December 2026 · Recurring report refresh
+
+- One deck-scoped CSV updates the demo chart, KPI and table. The Studio and MCP share the dry-run and revision transaction. A typed period comparison flags the legacy headline until the author reviews it.
+- The [recurring report review](reviews/report-period-refresh.md) records targeted browser, service and PowerPoint checks. The participant pilot is pending.

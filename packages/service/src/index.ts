@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
 import { resolveSlideTheme, slideThemeList } from '@slideforge/design-tokens';
-import { commandSchema, deckSchema, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
+import { commandSchema, deckSchema, evaluateReportClaim, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
 import type { RawImportMode } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
-import { editDeck, newDeck } from '@slideforge/model';
+import { editDeck, newDeck, prepareReportRefresh } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline, presentationStage, transitionPlayback } from '@slideforge/motion';
 import { auditDeckPreflight, critiqueSlideDesign, validateSlideQuality } from '@slideforge/quality';
 import type { CritiqueIssue } from '@slideforge/quality';
@@ -18,7 +18,7 @@ import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
 import { iconCount, searchIcons as searchLucideIcons, validateChartData } from '@slideforge/visuals';
 import { Artifacts } from './artifacts.js';
-import { compileSlide } from './compile.js';
+import { compileSlide, type CompileContext } from './compile.js';
 import { JobManager } from './jobs.js';
 import { localizationAuditIssues, localizedSlide, translationStatus, validateTranslation } from './localization.js';
 import { Presentations } from './presentation.js';
@@ -50,6 +50,12 @@ function slideAssetHashes(slide: Slide) {
     ...(slide.shapes ?? []).map(({ assetSha256 }) => assetSha256),
     ...(slide.reference?.images ?? []),
   ].filter((hash): hash is string => hash !== undefined);
+}
+
+class ReportLayoutError extends StudioError {
+  constructor(readonly slideId: string) {
+    super('invalid', 'The proposed report data exceeds the available slide layout.');
+  }
 }
 
 export class Studio {
@@ -113,7 +119,7 @@ export class Studio {
         throw new StudioError('invalid', 'duplicateDeck must run as a standalone command.');
       }
       if (this.store.get(first.newDeckId)) throw new StudioError('conflict', 'Target deck identity is already in use.');
-      const cloned: Deck = { ...structuredClone(current), id: first.newDeckId, revision: 1, title: `${current.title} (Copy)`.slice(0, 100) };
+      const cloned: Deck = { ...structuredClone(current), id: first.newDeckId, revision: 1, title: first.title ?? `${current.title} (Copy)`.slice(0, 100) };
       this.store.append(cloned, command.requestId, fingerprint, { cursor: 1, parent: null, redo: null });
       return cloned;
     } else if (command.operation === 'restoreRevision') {
@@ -127,6 +133,9 @@ export class Studio {
   }
 
   private applyBatch(current: Deck, commands: ReadonlyArray<SlideCommand>, requestId: string) {
+    if (commands.length !== 1 && commands.some(({ operation }) => operation === 'updateReportSource')) {
+      throw new StudioError('invalid', 'Update a report source as a standalone command.');
+    }
     const copies = commands.filter((command) => command.operation === 'copySlidesAcrossDecks');
     const deck = editDeck(current, commands.filter((command) => command.operation !== 'copySlidesAcrossDecks'));
     const assets = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
@@ -196,15 +205,24 @@ export class Studio {
     const motionChecks = new Set(['updateMotion', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
     const changed = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
       'slideId' in item && layoutChecks.has(item.operation)).map(({ slideId }) => slideId));
+    for (const command of batch) {
+      if (command.operation === 'updateReportSource') command.source.bindings.forEach(({ slideId }) => changed.add(slideId));
+      if (command.operation === 'reviewReportClaim' && command.decision.kind === 'correct') {
+        const claim = deck.reportSources?.find(({ id }) => id === command.sourceId)?.claim;
+        if (claim) changed.add(claim.slideId);
+      }
+    }
     const affected = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
       'slideId' in item && motionChecks.has(item.operation)).map(({ slideId }) => slideId));
     for (const slide of deck.slides) if (slide.motion && affected.has(slide.id)) this.validateMotion(slide.motion, slide);
-    if (deck.slides.some((slide) => {
+    const overflow = deck.slides.find((slide) => {
       if (!changed.has(slide.id)) return false;
       const localized = localizedSlide(deck, slide, sourceLocale);
       const plan = planSlide(localized, theme.displayFont);
       return !plan.canFit || inspectTextGeometry(compileSlide(localized, plan, sourceLocale, deck.theme, this.slideContext(deck, slide))).length > 0;
-    })) {
+    });
+    if (overflow) {
+      if (batch[0]?.operation === 'updateReportSource') throw new ReportLayoutError(overflow.id);
       throw new StudioError('invalid', 'The content exceeds the available layout. Shorten the text or remove extra line breaks.');
     }
   }
@@ -220,7 +238,18 @@ export class Studio {
       throw new StudioError('conflict', 'This presentation changed. Reopen the saved revision before previewing.');
     }
     const batch = command.commands.filter((c): c is SlideCommand => c.operation !== 'undo' && c.operation !== 'redo');
-    const previewDeck = this.applyBatch(current, batch, command.requestId);
+    const refresh = batch.length === 1 && batch[0]?.operation === 'updateReportSource' ? batch[0] : undefined;
+    const reportRefresh = refresh && prepareReportRefresh(current, refresh.source).result;
+    const summary = { deckId: current.id, expectedRevision: current.revision, reportRefresh };
+    if (reportRefresh?.issues.length) return { ...summary, slides: [] };
+    let previewDeck: Deck;
+    try {
+      previewDeck = this.applyBatch(current, batch, command.requestId);
+    } catch (error) {
+      if (!reportRefresh || !(error instanceof ReportLayoutError)) throw error;
+      reportRefresh.issues.push({ code: 'layout', slideId: error.slideId });
+      return { ...summary, slides: [] };
+    }
     const visible = previewDeck.slides.filter((slide) => !slide.trashed);
     const requested = visible.find(({ id }) => id === options.renderSlideId);
     if (options.renderSlideId && !requested) {
@@ -229,7 +258,11 @@ export class Studio {
     if (options.scope === 'slide' && !requested) throw new StudioError('invalid', 'Select a slide to preview.');
     const locale = options.locale ?? previewDeck.sourceLocale ?? 'en-US';
     let renderedPreview: { slideId: string; locale: LocaleTag; svg: string } | undefined;
-    const slides = (options.scope === 'slide' && requested ? [requested] : visible).map((source) => {
+    const reportSlideIds = reportRefresh && new Set([
+      ...reportRefresh.impacts.map(({ slideId }) => slideId), reportRefresh.claim?.slideId, options.renderSlideId,
+    ]);
+    const previews = options.scope === 'slide' && requested ? [requested] : visible.filter(({ id }) => !reportSlideIds || reportSlideIds.has(id));
+    const slides = previews.map((source) => {
       const slide = localizedSlide(previewDeck, source, locale);
       const svg = this.revisionSvg(previewDeck, slide.id, undefined, locale);
       if (slide.id === options.renderSlideId) renderedPreview = { slideId: slide.id, locale, svg };
@@ -239,7 +272,7 @@ export class Studio {
         renderSha256: createHash('sha256').update(svg).digest('hex'),
       };
     });
-    return { deckId: previewDeck.id, expectedRevision: current.revision, slides, ...(renderedPreview && { renderedPreview }) };
+    return { ...summary, slides, ...(renderedPreview && { renderedPreview }) };
   }
 
   getRevision(deckId: string, revision: number): Deck {
@@ -332,18 +365,22 @@ export class Studio {
     }
   }
 
-  private slideContext(deck: Deck, slide: Slide) {
+  private slideContext(deck: Deck, slide: Slide): CompileContext {
     const visible = deck.slides.filter((s) => !s.trashed && !s.hidden);
     const index = visible.findIndex((s) => s.id === slide.id);
+    const binding = deck.reportSources?.flatMap(({ bindings }) => bindings).find(
+      (item) => item.kind === 'kpi' && item.slideId === slide.id,
+    );
     return {
       index: index >= 0 ? index : 0,
       total: visible.length || 1,
       brand: deck.theme?.brand,
       master: deck.theme?.master,
+      reportKpi: binding?.kind === 'kpi' ? binding.statId : undefined,
     };
   }
 
-  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: { index?: number; total?: number }) {
+  inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: CompileContext) {
     const scene = compileSlide(slide, undefined, locale, deckTheme, context);
     const quality = validateSlideQuality(slide, scene);
     const chart = validateChartData(slide);
@@ -469,6 +506,11 @@ export class Studio {
       (selected.size === 0 || selected.has(slide.id)));
     if (!included.length || (selected.size > 0 && selected.size !== included.length)) {
       throw new StudioError('invalid', 'The export includes unavailable or hidden slides.');
+    }
+    for (const source of deck.reportSources ?? []) {
+      if (deck.acknowledgedReportClaims?.includes(source.id) || !included.some(({ id }) => id === source.claim?.slideId)) continue;
+      const claim = evaluateReportClaim(source);
+      if (claim && claim.status !== 'consistent') throw new StudioError('conflict', 'Review the linked report conclusion before exporting this revision.');
     }
     const descriptor = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     const resolve = (hash: string) => {

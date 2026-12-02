@@ -3,6 +3,9 @@ import { StudioError } from '@slideforge/contracts';
 import type { Deck, LocaleTag, Slide, SlideCommand } from '@slideforge/contracts';
 import { applyElementCommand } from './elements.js';
 import { addSlide, duplicateSlide, reorderSlides } from './slides.js';
+import { applyReportRefresh, guardReportProjection, reviewReportClaim } from './report-source.js';
+
+export { prepareReportRefresh } from './report-source.js';
 
 export function blankSlide(id: string): Slide {
   return { id, title: '', body: '', rows: [] };
@@ -18,6 +21,12 @@ function stableHash(slide: Slide) {
 
 function applyDeckOrSectionCommand(draft: Deck, command: SlideCommand): boolean {
   switch (command.operation) {
+    case 'updateReportSource':
+      applyReportRefresh(draft, command.source);
+      return true;
+    case 'reviewReportClaim':
+      reviewReportClaim(draft, command);
+      return true;
     case 'renameDeck':
       draft.title = command.title;
       return true;
@@ -97,6 +106,12 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
     const slide = draft.slides.find(({ id }) => id === command.slideId);
     if (!slide) throw new StudioError('missing', 'Slide not found.');
     if (slide.trashed && command.operation !== 'restoreSlide') throw new StudioError('conflict', 'Restore the slide before editing it.');
+    guardReportProjection(draft, slide, command);
+    if ((command.operation === 'updateSlide' || command.operation === 'updateText') &&
+      command.title !== undefined && command.title !== slide.title &&
+      draft.reportSources?.some(({ claim }) => claim?.slideId === slide.id)) {
+      throw new StudioError('conflict', 'Edit the linked title in the report conclusion review.');
+    }
     if (applyElementCommand(slide, command)) continue;
     switch (command.operation) {
       case 'duplicateSlide':

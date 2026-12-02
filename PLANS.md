@@ -71,6 +71,9 @@ The [native line and editorial benchmark review](harness/reviews/native-series-a
 The [feedback routing review](harness/reviews/flowchart-feedback-routing.md) measures connector separation and inspects editable dashed segments in PowerPoint. Continue the data workflow review with chart links across slides.
 
 ## Dependency sequencing and non-circular audit
+
+The recurring-report slice extends DATA-01, MOD-01/02, ACT-01/02 and EXP-02. The next-period flow proceeds through deck copy, report-source preview and CAS apply, structured conclusion review, and verified export. Pilot readiness and actual return rates are tracked separately in `docs/REPORT_PILOT.md`.
+
 G5 implements and tests core protocol and currently available real tools; remaining generation/export tools are registered only when implemented, complete registry coverage is MCP-03 at G7. G4 MOT-05 tests the native presenter; G7 EXP-03 verifies offline equivalence. `pnpm test:release-hygiene` and `pnpm test:release-audit` are independent test suites, not calls back into the verifier. `pnpm verify` executes suites in dependency order and emits their evidence; `pnpm release:verify` reruns clean-checkout suites (or verifies an immediately preceding complete run bound to same immutable commit and fixture hashes, plus explicit release audit), validates ledger/hashes and package. Neither verifier can require evidence that its own current command has already succeeded. Final external command exits are logged after return. Do not use `release:verify` recursively. Recheck integration from G1–G9 after all tools are implemented.
 
 ## V3 incremental vertical slice and expanded acceptance

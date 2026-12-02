@@ -274,6 +274,15 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .copy-dialog h2 { margin: 0; font-size: 18px; }
 .copy-dialog p { margin: 12px 0; }
 .copy-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.report-dialog { width: min(760px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; color: var(--ui-ink); background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 12px; }
+.report-dialog::backdrop { background: #0b122080; }
+.report-dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+.report-dialog h2, .report-dialog h3 { margin: 0; }
+.report-dialog h3 { scroll-margin-top: 72px; }
+.report-dialog > fieldset, .report-dialog > p { margin: 12px 20px; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); align-items: end; gap: 8px; }
+.report-impact, .report-review { padding: 10px; border: 1px solid var(--ui-border); border-radius: 8px; overflow-wrap: anywhere; }
+.report-impact td { padding: 2px 8px; border-bottom: 1px solid var(--ui-border); }
 .palette-head { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--ui-border); }
 .palette-list { list-style: none; margin: 0; padding: 6px; max-height: 360px; overflow: auto; display: grid; gap: 2px; }
 .palette-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--ui-ink); text-align: left; font-weight: 600; }

@@ -12,6 +12,7 @@ export type CompileContext = {
   total?: number;
   brand?: NonNullable<Deck['theme']>['brand'];
   master?: NonNullable<Deck['theme']>['master'];
+  reportKpi?: string;
 };
 
 const groupOrLegacyChartTemplates = new Set([
@@ -124,8 +125,9 @@ function linkedStatMarks(
   theme: SlideThemeSpec,
   occupiedTextMaxX: number,
   bodyBottomY: number,
+  heroId?: string,
 ): Mark[] {
-  const stats = slide.linkedStats?.slice(0, visibleLinkedStatisticLimit) ?? [];
+  const stats = slide.linkedStats?.filter(({ id }) => id !== heroId).slice(0, visibleLinkedStatisticLimit) ?? [];
   if (!stats.length) return [];
   const marks: Mark[] = [];
   const pillW = 240;
@@ -232,6 +234,14 @@ export function compileSlide(
   const resolvedPlan = plan ?? planSlide(slide, theme.displayFont);
   const { title, body, subtitle = [], chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = resolvedPlan;
   const templateId = slide.template?.id ?? 'standard';
+  const heroStat = templateId === 'action-number' && !slide.visualData?.metrics?.length
+    ? slide.linkedStats?.find(({ id }) => id === context.reportKpi) : undefined;
+  const heroValue = heroStat && linkedStatisticValue(heroStat, slide);
+  const heroSlide = heroStat && heroValue !== undefined ? {
+    ...slide, visualData: { ...slide.visualData, metrics: [{
+      label: heroStat.label, value: heroValue, unit: heroStat.mode === 'changePercent' ? '%' : undefined,
+    }] },
+  } : slide;
   const fullBleedPhoto = templateId === 'image' && slide.layout === 'photo-full-bleed';
   const cover = tone === 'navy' && !((templateId === 'headline2' || templateId === 'title') && (slide.layout === 'light' || slide.layout === 'manifesto'));
   const coverHeader = 'coverArtwork' in resolvedPlan || ((title[0]?.y ?? 0) > 250 && templateId !== 'headline2' && !fullBleedPhoto);
@@ -345,7 +355,7 @@ export function compileSlide(
     const occupiedMaxX = Math.max(0, ...[...title, ...body].map((m) => m.bounds.x + m.bounds.width));
     const lastText = body.at(-1) ?? title.at(-1);
     const bodyBottomY = lastText ? lastText.bounds.y + lastText.bounds.height : 160;
-    marks.push(...linkedStatMarks(slide, locale, theme, occupiedMaxX, bodyBottomY));
+    marks.push(...linkedStatMarks(slide, locale, theme, occupiedMaxX, bodyBottomY, heroSlide !== slide ? heroStat?.id : undefined));
   }
   const textInk = fullBleedPhoto ? '#FFFFFF' : (cover ? theme.coverInk : theme.ink);
   const textMuted = fullBleedPhoto ? '#E2E8F0' : (cover ? theme.coverMuted : theme.muted);
@@ -406,7 +416,7 @@ export function compileSlide(
     marks.push(...compileGroups(groups, theme, slide.layout));
     marks.push(...chart(slide, chartTop, locale, theme));
   } else {
-    marks.push(...compileVisualTemplate(slide, contentSlot, locale, theme));
+    marks.push(...compileVisualTemplate(heroSlide, contentSlot, locale, theme));
   }
 
   const mediaHandlesImages = new Set(['image', 'textgrid_photos', 'collage']).has(templateId);

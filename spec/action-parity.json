@@ -16,6 +16,20 @@
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },
     {
+      "operation": "updateReportSource",
+      "mcpTool": "batch_commands",
+      "uiSurface": "Studio report data preview and apply",
+      "scope": "deck",
+      "verification": "preview_commands impact, shared CAS transaction, persisted source projections and no writes on malformed data"
+    },
+    {
+      "operation": "reviewReportClaim",
+      "mcpTool": "batch_commands",
+      "uiSurface": "Studio conclusion review and export",
+      "scope": "deck",
+      "verification": "structured conclusion review persists and updates export eligibility for the selected revision"
+    },
+    {
       "operation": "duplicateDeck",
       "mcpTool": "batch_commands",
       "uiSurface": "editor/library/presenter as applicable",

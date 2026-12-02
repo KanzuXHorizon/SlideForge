@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { evaluateReportClaim } from '@slideforge/contracts';
 import type { Deck, ExportFidelity, ExportRequest, LocaleTag } from '@slideforge/contracts';
 import { requestExport } from './client';
 import { useLocale } from './locale';
@@ -29,8 +30,8 @@ function saveFile(bytes: Uint8Array<ArrayBuffer>, mime: string, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 250);
 }
 
-export function ExportPanel({ deck, current, language, disabled }: {
-  deck: Deck; current: string; language: LocaleTag | undefined; disabled: boolean;
+export function ExportPanel({ deck, current, language, disabled, onReportReview }: {
+  deck: Deck; current: string; language: LocaleTag | undefined; disabled: boolean; onReportReview: () => void;
 }) {
   const { t } = useLocale();
   const [format, setFormat] = useState<ExportRequest['format']>('pptx');
@@ -40,8 +41,14 @@ export function ExportPanel({ deck, current, language, disabled }: {
   const [busy, setBusy] = useState(false);
   const [fidelity, setFidelity] = useState<ExportFidelity>();
   const [error, setError] = useState('');
+  const warnings = (deck.reportSources ?? []).flatMap((source) => {
+    const result = evaluateReportClaim(source, deck.acknowledgedReportClaims?.includes(source.id));
+    const slide = deck.slides.find(({ id, trashed, hidden }) => id === result?.slideId && !trashed && (includeHidden || !hidden));
+    return result && slide && (!onlyCurrent || current === slide.id) && result.status !== 'consistent' ? [{ result, slide }] : [];
+  });
+  const unresolved = warnings.some(({ result }) => !result.acknowledged);
   async function run() {
-    if (busy || disabled) return;
+    if (busy || disabled || unresolved) return;
     setBusy(true);
     setError('');
     setFidelity(undefined);
@@ -61,6 +68,13 @@ export function ExportPanel({ deck, current, language, disabled }: {
   }
   return <details className="motion-details">
     <summary>{t('Export')}</summary>
+    {!!warnings.length && <div className="report-review">
+      <ul>{warnings.map(({ result, slide }) => <li key={result.sourceId}>
+        {slide.title} · {t(result.status === 'contradicted' ? 'Conclusion conflicts with the data' : 'Comparison data is missing')}
+        {result.acknowledged && ` · ${t('Reviewed and kept')}`}
+      </li>)}</ul>
+      <button type="button" className="secondary" disabled={disabled} onClick={onReportReview}>{t('Review conclusions')}</button>
+    </div>}
     <fieldset className="motion-fields" disabled={disabled || busy}>
       <label>{t('Export format')}<select value={format} onChange={(event) => {
         const match = formats.find((item) => item === event.target.value);
@@ -71,7 +85,7 @@ export function ExportPanel({ deck, current, language, disabled }: {
       <label className="checkbox"><input type="checkbox" checked={onlyCurrent} onChange={(event) => setOnlyCurrent(event.target.checked)} />{t('Current slide only')}</label>
       <label className="checkbox"><input type="checkbox" checked={includeHidden} onChange={(event) => setIncludeHidden(event.target.checked)} />{t('Include hidden slides')}</label>
       {format === 'pptx' && <label className="checkbox"><input type="checkbox" checked={includeNotes} onChange={(event) => setIncludeNotes(event.target.checked)} />{t('Include speaker notes')}</label>}
-      <button type="button" className="primary" onClick={() => { void run(); }}>{t(busy ? 'Exporting…' : 'Download export')}</button>
+      <button type="button" className="primary" disabled={unresolved} onClick={() => { void run(); }}>{t(busy ? 'Exporting…' : 'Download export')}</button>
     </fieldset>
     {error && <p role="alert" className="problem">{error}</p>}
     {fidelity && <>

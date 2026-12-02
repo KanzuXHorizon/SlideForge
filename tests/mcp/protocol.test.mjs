@@ -461,6 +461,24 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     assert.equal((await call('validate_deck', { deckId })).ok, true);
     const preview = await call('preview_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands: [{ operation: 'updateNotes', slideId: s1, notes: 'Preview only' }] });
     assert.equal(preview.expectedRevision, deck.revision);
+    const reportDeck = (await call('create_deck', { title: 'Monthly parity', requestId: req() })).deck;
+    const reportSlide = reportDeck.slides[0].id;
+    const updateReport = {
+      operation: 'updateReportSource',
+      source: { id: 'monthly', csv: 'Area,Current,Previous\nNorth,10,20', keyColumn: 'Area', valueColumn: 'Current',
+        bindings: [{ kind: 'chart', slideId: reportSlide }],
+        claim: { slideId: reportSlide, metric: 'Sales', unit: 'USD', previousPeriod: 'November', currentPeriod: 'December', previousColumn: 'Previous', direction: 'increase' } },
+    };
+    const reportBatch = { deckId: reportDeck.id, expectedRevision: reportDeck.revision, requestId: req(), commands: [updateReport] };
+    const reportPreview = await call('preview_commands', reportBatch);
+    assert.equal(reportPreview.reportRefresh.claim.status, 'contradicted');
+    assert.deepEqual(reportPreview.reportRefresh.impacts[0].after, [['North', 10]]);
+    const refreshed = (await call('batch_commands', reportBatch)).deck;
+    seenOps.add('updateReportSource');
+    const reviewed = (await call('batch_commands', { ...reportBatch, expectedRevision: refreshed.revision, requestId: req(),
+      commands: [{ operation: 'reviewReportClaim', sourceId: 'monthly', decision: { kind: 'correct', title: 'Sales fell' } }] })).deck;
+    seenOps.add('reviewReportClaim');
+    assert.equal(reviewed.slides[0].title, 'Sales fell');
 
     // Translation tools
     deck = (await call('request_translation', { deckId, expectedRevision: deck.revision, requestId: req(), slideId: s1, locale: 'vi-VN', draftTitle: 'Chỉ số đối chiếu', draftBody: 'Giá trị đo 42' })).deck;

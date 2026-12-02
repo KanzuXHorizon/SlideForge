@@ -39,10 +39,11 @@
     "harness/reviews/chart-flowchart-refresh.md",
     "harness/reviews/dense-chart-flowchart.md",
     "harness/reviews/native-series-and-editorial.md",
-    "harness/reviews/flowchart-feedback-routing.md"
+    "harness/reviews/flowchart-feedback-routing.md",
+    "harness/reviews/report-period-refresh.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from a clean checkout. Review chart-linked data across slides.",
+  "nextAction": "Run pnpm release:verify from clean main for the recurring-report slice. Recruit pilot participants with consent and observe the next reporting period.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

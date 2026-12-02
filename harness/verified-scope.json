@@ -82,7 +82,8 @@
     "Library workspace creates editable presentations from structured outlines with offline no-provider support and revision safety."
   ],
   "DATA-01": [
-    "Numeric chart datasets accept signed and decimal values, validate invalid rows, persist edits across reload, and recompute rendered scenes."
+    "Numeric chart datasets accept signed and decimal values, validate invalid rows, persist edits across reload, and recompute rendered scenes.",
+    "The built Studio refreshes a chart, KPI and table across three slides from a single CSV and preserves the prior reporting period."
   ],
   "PRES-01": [
     "Dual-window presenter and isolated audience views synchronize slide builds, timer, blackout/whiteout screens, and private speaker notes."
@@ -103,10 +104,10 @@
     "All 49 tools in spec/mcp-tools.json are registered with strict Zod schemas, idempotent job/artifact handling, and live scenario execution."
   ],
   "ACT-01": [
-    "All 67 operations in spec/action-parity.json use strict discriminated Zod schemas through the shared Studio command authority, enforcing element locks and CAS revisions."
+    "Operations in spec/action-parity.json use strict schemas through the shared Studio command authority, enforcing element locks and CAS revisions."
   ],
   "ACT-02": [
-    "All 67 action-parity operations execute via MCP against the shared Studio service alongside verified Studio UI workflows."
+    "The MCP suite exercises the complete action-parity registry, including report source preview, refresh and conclusion review."
   ],
   "AGT-01": [
     "Deterministic offline agent builds 6-, 12-, and 20-slide EN/VI decks through outline, template ranking, SVG review, and repair with zero placeholder slides committed."
@@ -121,7 +122,8 @@
     "Native .slideforge roundtrip, ordered 16:9 PDF, 1920x1080 PNG/SVG exports, and locale variants pass binary and visual checks."
   ],
   "EXP-02": [
-    "Editable PPTX exports native text, shapes, editable charts, embedded xlsx workbooks with negative numbers, and private speaker notes."
+    "Editable PPTX exports native text, shapes, editable charts, embedded xlsx workbooks with negative numbers, and private speaker notes.",
+    "The monthly report export preserves the updated chart values including a numeric zero in the chart cache and its embedded workbook."
   ],
   "EXP-03": [
     "Self-contained offline HTML export runs from local file:// without network requests, retains click-stage frames, and keeps speaker notes private."

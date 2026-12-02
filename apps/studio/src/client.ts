@@ -1,5 +1,5 @@
 import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
-import type { AssetDescriptor, ExportRequest, LocalExport } from '@slideforge/contracts';
+import type { AssetDescriptor, ExportRequest, LocalExport, ReportRefresh } from '@slideforge/contracts';
 
 export type IconListing = {
   id: string;
@@ -16,6 +16,7 @@ export type PreviewResult = {
     renderSha256: string;
   }>;
   renderedPreview?: { slideId: string; locale: LocaleTag; svg: string };
+  reportRefresh?: ReportRefresh;
 };
 
 export type ThemeListing = {

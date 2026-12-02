@@ -3,6 +3,7 @@ import { motionTimelineSchema, transitionSchema } from './motion.js';
 import { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
 import { chartCategoryPattern, chartRowLimits, displayTextPattern } from './chart-rows.js';
 import { linkedStatisticModes } from './linked-statistic.js';
+import { reportSourceSchema } from './report-source.js';
 
 const entityId = z.uuid();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -157,7 +158,7 @@ const singleTrack = motionTimelineSchema.shape.tracks.element;
 
 export const slideCommandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('renameDeck'), title: deckTitle }),
-  z.strictObject({ operation: z.literal('duplicateDeck'), newDeckId: entityId }),
+  z.strictObject({ operation: z.literal('duplicateDeck'), newDeckId: entityId, title: deckTitle.optional() }),
   z.strictObject({ operation: z.literal('moveDeck'), folder: displayText.max(80) }),
   z.strictObject({ operation: z.literal('trashDeck') }),
   z.strictObject({ operation: z.literal('restoreDeck') }),
@@ -185,6 +186,11 @@ export const slideCommandSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('updateText'), slideId: entityId, title: slideTitle, body: slideBody }),
   z.strictObject({ operation: z.literal('createDataset'), slideId: entityId, rows: rowsSchema }),
   z.strictObject({ operation: z.literal('updateDataset'), slideId: entityId, rows: rowsSchema }),
+  z.strictObject({ operation: z.literal('updateReportSource'), source: reportSourceSchema }),
+  z.strictObject({ operation: z.literal('reviewReportClaim'), sourceId: reportSourceSchema.shape.id, decision: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('keep') }),
+    z.strictObject({ kind: z.literal('correct'), title: slideTitle.trim().min(1) }),
+  ]) }),
   z.strictObject({ operation: z.literal('linkStatistic'), slideId: entityId, statId: z.string().max(64), label: displayText.max(80),
     rowIndex: z.number().int().min(0).max(5).default(0), mode: linkedStatisticModeSchema.default('value'), source: linkedStatisticSourceSchema.optional() }),
   z.strictObject({ operation: z.literal('unlinkStatistic'), slideId: entityId, statId: z.string().max(64) }),

@@ -16,6 +16,8 @@ Use `pnpm local-data export-native <database> <deck-id> <new-file.slideforge>` t
 
 The Studio can import a local `.pptx` file, edit supported shapes and chart data, and export editable PPTX, PDF, PNG, SVG and standalone HTML snapshots. Download the fidelity report alongside the export to see its scope. After building, run `pnpm demo` to generate synthetic local samples.
 
+On Windows, run `scripts\start-report-trial.cmd` to open the recurring-report example in a separate local database. See the [Vietnamese and English trial guide](docs/REPORT_TRIAL.md) and [pilot protocol](docs/REPORT_PILOT.md).
+
 `pnpm verify` runs the registered verification commands and writes a commit-bound report to `artifacts/verification/EVAL_REPORT.json`. `pnpm release:verify` also requires a clean checkout. Open mandatory acceptance coverage makes either command exit nonzero.
 
 ## Local MCP

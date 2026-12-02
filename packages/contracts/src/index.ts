@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reportSourceSchema } from './report-source.js';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
 import { visualDataSchema } from './visuals.js';
 import {
@@ -37,6 +38,8 @@ export { resolveTableData, tableLimits } from './table-data.js';
 export type { TableData } from './table-data.js';
 export { linkedStatisticModes, linkedStatisticValue, visibleLinkedStatisticLimit } from './linked-statistic.js';
 export type { LinkedStatistic } from './linked-statistic.js';
+export { evaluateReportClaim, parseReportRecords, reportClaimSuggestion, reportNumber } from './report-source.js';
+export type { ReportClaim, ReportClaimReview, ReportRefresh, ReportSource } from './report-source.js';
 export { validWaterfallOrder, waterfallStages, type WaterfallStages } from './waterfall.js';
 export {
   batchCommandSchema,
@@ -180,10 +183,15 @@ export const deckSchema = z.strictObject({
   theme: themeSchema.optional(),
   sections: z.array(z.strictObject({ id: entityId, title: deckTitle, slideIds: z.array(entityId).max(200) })).max(100).optional(),
   sources: z.array(sourceRecordSchema).max(100).optional(),
+  reportSources: z.array(reportSourceSchema).max(12).optional(),
+  acknowledgedReportClaims: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u)).max(12).optional(),
   referenceTheme: referenceTheme.optional(),
   assets: z.array(assetDescriptorSchema).max(300).optional(),
   sourceLocale: localeTagSchema.optional(),
-}).superRefine(({ slides, assets }, ctx) => {
+}).superRefine(({ slides, assets, reportSources }, ctx) => {
+  if (new Set(reportSources?.map(({ id }) => id)).size !== (reportSources?.length ?? 0)) {
+    ctx.addIssue({ code: 'custom', path: ['reportSources'], message: 'Report source identities must be unique.' });
+  }
   if (new Set(slides.map(({ id }) => id)).size !== slides.length) {
     ctx.addIssue({ code: 'custom', path: ['slides'], message: 'Slide identities must be unique.' });
   }
