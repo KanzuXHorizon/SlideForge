@@ -24,10 +24,28 @@ test('library and editor expose keyboard and accessibility support in both langu
     await page.getByRole('button', { name: 'Save slide' }).click();
     await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
     await inspect();
+
+    const paletteTrigger = page.getByRole('button', { name: 'Ctrl+K' });
+    await paletteTrigger.click();
+    const paletteDialog = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(paletteDialog).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(paletteDialog).toBeHidden();
+    await expect(paletteTrigger).toBeFocused();
+
+    const designPill = page.getByRole('navigation', { name: 'Inspector sections' }).getByRole('button', { name: 'Design' });
+    await designPill.click();
+    await expect(designPill).toHaveAttribute('aria-pressed', 'true');
+    const enNavFits = await page.locator('.inspector-nav').evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    expect(enNavFits).toBe(true);
+
     await mkdir('artifacts/ui', { recursive: true });
     await page.screenshot({ path: 'artifacts/ui/studio-en.png' });
     await page.getByLabel('Interface language').selectOption('vi-VN');
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi-VN');
+    const viNavFits = await page.locator('.inspector-nav').evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    expect(viNavFits).toBe(true);
     await inspect();
     await page.screenshot({ path: 'artifacts/ui/studio-vi.png' });
     const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth }));
@@ -90,7 +108,7 @@ test('Studio fits the slide and keeps editing context across focus mode in both 
 
     await page.getByRole('combobox', { name: 'Ngôn ngữ giao diện' }).selectOption('en-US');
     await page.setViewportSize({ width: 1280, height: 720 });
-    const focus = page.getByRole('button', { name: 'Focus mode' });
+    const focus = page.getByRole('button', { name: 'Focus mode', exact: true });
     const slidePreview = page.getByAltText('Slide preview');
     const originalWidth = (await slidePreview.boundingBox()).width;
     await title.fill('Unsaved Vietnamese draft — luận văn');

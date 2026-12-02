@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { AudienceSnapshot, PresentationAction, PresenterSnapshot } from '@slideforge/contracts';
 import { audienceSession, closePresenter, deckUrl, getDeck, presenterSession, sendPresenterAction, startSession } from './client';
 import { useLocale } from './locale';
@@ -66,7 +66,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
     return () => { ended = true; clearTimeout(timer); };
   }, [sessionId]);
 
-  async function send(action: Action) {
+  const send = useCallback(async (action: Action) => {
     if (!snapshot || pending) return;
     setPending(true);
     setError('');
@@ -78,7 +78,35 @@ export function PresenterView({ deckId }: { deckId: string }) {
     } finally {
       setPending(false);
     }
-  }
+  }, [pending, snapshot]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.tagName === 'BUTTON' || target.tagName === 'A')) return;
+      if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
+        if (snapshot.index + 1 < snapshot.count || snapshot.stage < snapshot.stageCount) {
+          event.preventDefault();
+          void send({ action: 'next' });
+        }
+      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        if (snapshot.index > 0 || snapshot.stage > 0) {
+          event.preventDefault();
+          void send({ action: 'previous' });
+        }
+      } else if (event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        void send({ action: 'screen', screen: snapshot.screen === 'black' ? 'slide' : 'black' });
+      } else if (event.key.toLowerCase() === 'w') {
+        event.preventDefault();
+        void send({ action: 'screen', screen: snapshot.screen === 'white' ? 'slide' : 'white' });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [send, snapshot]);
 
   async function stop() {
     if (!sessionId || pending) return;
@@ -108,7 +136,8 @@ export function PresenterView({ deckId }: { deckId: string }) {
     <main className="presenter-workspace">
       <section className="presenter-previews" aria-label={t("Slide previews")}>
         <figure className="presenter-current"><img key={snapshot.slideId} className="slide-anim-fade" src={preview(snapshot.slideId)} alt={t("Current slide preview")} /><figcaption>{t("Current slide")}</figcaption></figure>
-        {next && <figure><img src={preview(next.id)} alt={t("Next slide preview")} /><figcaption>{t("Next slide")}</figcaption></figure>}
+        {next ? <figure><img src={preview(next.id)} alt={t("Next slide preview")} /><figcaption>{t("Next slide")}</figcaption></figure>
+          : <div className="presenter-end-card muted">{t("End of presentation")}</div>}
       </section>
       <section className="presenter-controls" aria-label={t("Presentation controls")}>
         {error && <p className="problem" role="alert">{error}</p>}
@@ -136,6 +165,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
         </div>
         <h2>{t("Speaker notes")}</h2>
         <p className="speaker-notes">{snapshot.notes || t('No notes for this slide.')}</p>
+        <p className="presenter-shortcuts muted">{t('←/→ Navigate · B Black · W White')}</p>
       </section>
     </main>
   </div>;

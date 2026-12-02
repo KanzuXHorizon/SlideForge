@@ -23,6 +23,8 @@ function Library() {
   const [decks, setDecks] = useState<DeckSummary[]>();
   const [trashed, setTrashed] = useState<DeckSummary[]>([]);
   const [title, setTitle] = useState('');
+  const [search, setSearch] = useState('');
+  const [sortOrder, setSortOrder] = useState<'default' | 'alpha'>('default');
   const [sourceLocale, setSourceLocale] = useState<LocaleTag>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,20 +79,55 @@ function Library() {
       {error && <p role="alert">{error}</p>}
       {decks === undefined && !error && <p role="status">{t("Loading presentations…")}</p>}
       {decks?.length === 0 && <p className="muted">{t("Create a presentation to start editing your first slide.")}</p>}
-      {decks && decks.length > 0 && <ul className="deck-list">
-        {decks.map((deck) => <li key={deck.id}><a href={deckUrl(deck.id)}>{deck.title}</a>{' '}
-          <button className="secondary" type="button" disabled={busy}
-            aria-label={t('Move {title} to Trash', { title: deck.title })}
-            onClick={() => { void changeTrash(deck, 'trashDeck'); }}>{t('Move to Trash')}</button>
-        </li>)}
-      </ul>}
-      <details>
-        <summary>{t('Presentation Trash')}</summary>
+      {decks && decks.length > 0 && (() => {
+        const needle = search.trim().toLocaleLowerCase();
+        const filtered = (needle ? decks.filter((deck) => deck.title.toLocaleLowerCase().includes(needle)) : decks)
+          .slice()
+          .sort((a, b) => sortOrder === 'alpha' ? a.title.localeCompare(b.title) : 0);
+        return <section aria-label={t("Presentations")}>
+          <div className="library-toolbar">
+            <label className="library-search">
+              <span className="sr-only">{t("Search presentations")}</span>
+              <input type="search" placeholder={t("Search presentations")} value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+            <div className="library-sort-group">
+              <span className="badge">{filtered.length}</span>
+              <label className="library-sort">
+                <span className="sr-only">{t("Sort by")}</span>
+                <select aria-label={t("Sort by")} value={sortOrder} onChange={(event) => setSortOrder(event.target.value === 'alpha' ? 'alpha' : 'default')}>
+                  <option value="default">{t("Default order")}</option>
+                  <option value="alpha">{t("Name A–Z")}</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          {filtered.length === 0 ? <p className="muted">{t("No matching presentations.")}</p> : <ul className="deck-list">
+            {filtered.map((deck) => <li key={deck.id} className="deck-card">
+              <a className="deck-card-link" href={deckUrl(deck.id)}>{deck.title}</a>
+              <div className="deck-card-meta">
+                <span className="badge">{t('Revision {rev}', { rev: deck.revision })}</span>
+                <div className="deck-card-actions">
+                  <a className="secondary deck-present-link" href={`/present/${deck.id}`}>{t("Present")}</a>
+                  <button className="secondary" type="button" disabled={busy}
+                    aria-label={t('Move {title} to Trash', { title: deck.title })}
+                    onClick={() => { void changeTrash(deck, 'trashDeck'); }}>{t('Move to Trash')}</button>
+                </div>
+              </div>
+            </li>)}
+          </ul>}
+        </section>;
+      })()}
+      <details className="outline-create trash-panel">
+        <summary><span>{t('Presentation Trash')}</span> <span className="badge">{trashed.length}</span></summary>
         {trashed.length === 0 ? <p className="muted">{t('Trash is empty.')}</p> : <ul className="deck-list">
-          {trashed.map((deck) => <li key={deck.id}><span>{deck.title}</span>{' '}
-            <button className="secondary" type="button" disabled={busy}
-              aria-label={t('Restore {title}', { title: deck.title })}
-              onClick={() => { void changeTrash(deck, 'restoreDeck'); }}>{t('Restore presentation')}</button>
+          {trashed.map((deck) => <li key={deck.id} className="deck-card">
+            <span className="deck-card-link">{deck.title}</span>
+            <div className="deck-card-meta">
+              <span className="badge">{t('Revision {rev}', { rev: deck.revision })}</span>
+              <button className="secondary" type="button" disabled={busy}
+                aria-label={t('Restore {title}', { title: deck.title })}
+                onClick={() => { void changeTrash(deck, 'restoreDeck'); }}>{t('Restore presentation')}</button>
+            </div>
           </li>)}
         </ul>}
       </details>

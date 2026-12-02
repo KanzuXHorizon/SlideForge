@@ -255,3 +255,9 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - One deck-scoped CSV updates the demo chart, KPI and table. The Studio and MCP share the dry-run and revision transaction. A typed period comparison flags the legacy headline until the author reviews it.
 - The [recurring report review](reviews/report-period-refresh.md) records targeted browser, service and PowerPoint checks. The participant pilot is pending.
 - The Windows launch and Office rehearsal used the synthetic data. Studio E2E passed 15/15 after declaring the existing CSP script policy explicitly and generating fixtures ahead of the workers.
+
+## Studio UI/UX overhaul, benchmark, and accessibility polish
+
+- Upgraded Library (search, count badge, A–Z sort, card-styled outline/import/trash panels), Editor (single-row `360px` inspector nav with active section state and semantic `data-inspector-section` anchors, `scroll-padding-top`, framed `Chart data` card, sticky dirty save bar, canvas stage bar with `Alt+←/→`, global `Ctrl+Z`/`Ctrl+Shift+Z`/`Escape`), Command Palette (focus trap, imperative focus + restoration on close, shortcut footer), and Presenter (`←/→`, `B`/`W` screen toggles, `End of presentation` placeholder, boxed speaker notes).
+- Added Chromium unsafe-port avoidance in `tests/e2e/studio-launch.mjs` and WCAG 2.2 AA `target-size` (`>= 28px` nav pills, `>= 26px` summary targets).
+- `node scripts/preflight.mjs`, `node scripts/audit-kit.mjs`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test`, `pnpm test:e2e` (14/14), `pnpm test:a11y` (2/2), `pnpm test:presenter` (1/1), `pnpm test:i18n` (2/2 + 1/1), and `pnpm test:mcp` (5/5) all exited 0. See [the UI/UX overhaul review and benchmark](reviews/ui-ux-overhaul-benchmark.md) for measurements, rubric rating (81 -> 94/100), and screenshot hashes.

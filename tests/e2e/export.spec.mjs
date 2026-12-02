@@ -40,7 +40,7 @@ test('the Studio downloads a selected slide and its fidelity report', async ({ p
     await page.getByLabel('Slide title').fill('Editable source');
     await page.getByRole('button', { name: 'Save slide' }).click();
     await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Saved');
-    await page.getByText('Export', { exact: true }).click();
+    await page.locator('summary', { hasText: 'Export' }).click();
     await page.getByLabel('Export format').selectOption('svg');
     await page.getByLabel('Current slide only').check();
     const firstDownload = page.waitForEvent('download');

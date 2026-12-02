@@ -158,7 +158,9 @@ function SlideInspector({ slide, contentLocale, busy, save, onDirty }: {
         <summary>{t("Speaker notes")}</summary>
         <label><span className="sr-only">{t("Private speaker notes")}</span><textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
       </details>
-      <button className="primary" disabled={!dirty || !waterfallValid}>{t("Save slide")}</button>
+      <div className={dirty ? 'inspector-save-bar dirty' : 'inspector-save-bar'}>
+        <button className="primary" disabled={!dirty || !waterfallValid}>{t("Save slide")}</button>
+      </div>
     </fieldset>
   </form>;
 }
@@ -183,6 +185,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteThemes, setPaletteThemes] = useState<ThemeListing[]>([]);
   const [canvasHint, setCanvasHint] = useState<string>('');
+  const [activeSection, setActiveSection] = useState<'content' | 'design' | 'critique' | 'motion' | 'export'>('content');
   const { id, revision } = deck;
   const hasDraft = dirty || templateDirty || translationDirty || shapeDirty;
   useEffect(() => {
@@ -215,10 +218,75 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
 
   const activeSlides = deck.slides.filter(({ trashed }) => !trashed);
   const slide = activeSlides.find(({ id }) => id === selected) ?? activeSlides[0];
+  const slideIndex = slide ? activeSlides.findIndex(({ id }) => id === slide.id) : -1;
+
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if (event.isComposing || document.querySelector('dialog:modal')) return;
+      if (event.key === 'Escape' && focusMode && !paletteOpen) {
+        event.preventDefault();
+        setFocusMode(false);
+        return;
+      }
+      if (paletteOpen || busy || hasDraft) return;
+      if (event.altKey) {
+        if (event.key === 'ArrowLeft' && slideIndex > 0) {
+          event.preventDefault();
+          setSelected(activeSlides[slideIndex - 1]!.id);
+          setFrameTime(undefined);
+        } else if (event.key === 'ArrowRight' && slideIndex >= 0 && slideIndex < activeSlides.length - 1) {
+          event.preventDefault();
+          setSelected(activeSlides[slideIndex + 1]!.id);
+          setFrameTime(undefined);
+        }
+        return;
+      }
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const inTextField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (inTextField) return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const key = event.key.toLowerCase();
+        if (key === 'z' && !event.shiftKey && history?.revision === revision && history.canUndo) {
+          event.preventDefault();
+          void submit([{ operation: 'undo' }]);
+        } else if (((key === 'z' && event.shiftKey) || key === 'y') && history?.revision === revision && history.canRedo) {
+          event.preventDefault();
+          void submit([{ operation: 'redo' }]);
+        }
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [activeSlides, busy, focusMode, hasDraft, history, paletteOpen, revision, slideIndex]);
+
   if (!slide) return <p role="alert">This presentation has no slides.</p>;
   const slideId = slide.id;
   const frameQuery = frameTime === undefined ? '' : `&t=${frameTime}`;
   const localeQuery = previewLocale === undefined ? '' : `&locale=${previewLocale}`;
+
+  function stepSlide(delta: -1 | 1) {
+    if (busy || hasDraft) return;
+    const next = activeSlides[slideIndex + delta];
+    if (!next) return;
+    setSelected(next.id);
+    setFrameTime(undefined);
+  }
+
+  type InspectorSection = 'content' | 'design' | 'critique' | 'motion' | 'export';
+
+  function jumpToInspectorSection(section: InspectorSection) {
+    setActiveSection(section);
+    const panel = document.querySelector('.inspector-panel');
+    if (!panel) return;
+    if (section === 'content') {
+      panel.querySelector('.inspector')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const target = panel.querySelector<HTMLDetailsElement>(`[data-inspector-section="${section}"] > details.motion-details`);
+    if (!target) return;
+    target.open = true;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   type EditCommands = Extract<Command, { operation: 'batch_commands' }>['commands'];
   async function submit(edit: EditCommands | (() => Promise<EditCommands>)) {
@@ -242,6 +310,18 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
   const historyUnavailable = busy || hasDraft || history?.revision !== revision;
 
   const paletteActions: PaletteAction[] = [
+    ...(slideIndex > 0 ? [{
+      id: 'prev-slide',
+      label: t('Previous slide'),
+      category: t('Slides'),
+      run: () => stepSlide(-1),
+    }] : []),
+    ...(slideIndex < activeSlides.length - 1 ? [{
+      id: 'next-slide',
+      label: t('Next slide'),
+      category: t('Slides'),
+      run: () => stepSlide(1),
+    }] : []),
     {
       id: 'add-slide',
       label: t('New slide'),
@@ -254,6 +334,60 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
       category: t('Slides'),
       run: () => void submit([{ operation: 'duplicateSlide', slideId, newSlideId: crypto.randomUUID() }]),
     },
+    {
+      id: 'toggle-focus',
+      label: t(focusMode ? 'Exit focus mode' : 'Focus mode'),
+      category: t('Slide navigation'),
+      run: () => setFocusMode((prev) => !prev),
+    },
+    {
+      id: 'view-rail',
+      label: `${t('Slide navigation view')}: ${t('Rail')}`,
+      category: t('Slide navigation'),
+      run: () => { setFocusMode(false); setMode('rail'); },
+    },
+    {
+      id: 'view-outline',
+      label: `${t('Slide navigation view')}: ${t('Outline')}`,
+      category: t('Slide navigation'),
+      run: () => { setFocusMode(false); setMode('outline'); },
+    },
+    {
+      id: 'view-grid',
+      label: `${t('Slide navigation view')}: ${t('Grid')}`,
+      category: t('Slide navigation'),
+      run: () => { setFocusMode(false); setMode('grid'); },
+    },
+    {
+      id: 'jump-critique',
+      label: t('Design critique & preflight'),
+      category: t('Inspector sections'),
+      run: () => { setFocusMode(false); jumpToInspectorSection('critique'); },
+    },
+    {
+      id: 'jump-motion',
+      label: t('Motion preview'),
+      category: t('Inspector sections'),
+      run: () => { setFocusMode(false); jumpToInspectorSection('motion'); },
+    },
+    {
+      id: 'jump-export',
+      label: t('Export'),
+      category: t('Inspector sections'),
+      run: () => { setFocusMode(false); jumpToInspectorSection('export'); },
+    },
+    ...(!historyUnavailable && history?.canUndo ? [{
+      id: 'undo',
+      label: t('Undo'),
+      category: t('Edit history'),
+      run: () => void submit([{ operation: 'undo' }]),
+    }] : []),
+    ...(!historyUnavailable && history?.canRedo ? [{
+      id: 'redo',
+      label: t('Redo'),
+      category: t('Edit history'),
+      run: () => void submit([{ operation: 'redo' }]),
+    }] : []),
     {
       id: 'layout-default',
       label: `${t('Layout variant')}: ${t('Default')}`,
@@ -275,7 +409,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
     ...buildPaletteThemes(paletteThemes, (theme) => void submit([{
       operation: 'applyTheme',
       theme: { id: theme.id, name: theme.name, accent: theme.accent, background: theme.background },
-    }])),
+    }]), t),
   ];
 
   return <div className="editor-shell">
@@ -285,6 +419,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <h1 title={deck.title}>{deck.title}</h1>
       </div>
       <span className="save-state" role="status" aria-label={t("Save status")}>{t(busy ? 'Saving…' : hasDraft || error ? 'Unsaved' : 'Saved')}</span>
+      <span className="topbar-sep" aria-hidden="true" />
       <button type="button" className="secondary kbd-trigger" disabled={busy || hasDraft}
         onClick={() => setPaletteOpen(true)} title={t('Command palette')}>
         Ctrl+K
@@ -293,6 +428,7 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canUndo} onClick={() => { void submit([{ operation: 'undo' }]); }}>{t("Undo")}</button>
         <button type="button" className="secondary" disabled={historyUnavailable || !history?.canRedo} onClick={() => { void submit([{ operation: 'redo' }]); }}>{t("Redo")}</button>
       </div>
+      <span className="topbar-sep" aria-hidden="true" />
       <button type="button" className="secondary" disabled={busy || hasDraft} onClick={() => reportDialog.current?.showModal()}>{t('Report data')}</button>
       <a className="primary" href={`/present/${deck.id}?slide=${slideId}${localeQuery}`}>{t("Present")}</a>
       <a className="secondary" href={`/rehearse/${deck.id}?slide=${slideId}&rev=${revision}`}>{t("Presenter view")}</a>
@@ -325,8 +461,30 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
           }}
         />
         {canvasHint && <span className="canvas-coords" role="status">{canvasHint}</span>}
+        <div className="canvas-stage-bar" role="group" aria-label={t("Slide navigation")}>
+          <button type="button" className="secondary stage-step" disabled={busy || hasDraft || slideIndex <= 0}
+            aria-label={t("Previous slide")} title="Alt+←" onClick={() => stepSlide(-1)}>‹</button>
+          <span className="stage-counter">{t('Slide {current} of {total}', { current: slideIndex + 1, total: activeSlides.length })}</span>
+          <button type="button" className="secondary stage-step" disabled={busy || hasDraft || slideIndex >= activeSlides.length - 1}
+            aria-label={t("Next slide")} title="Alt+→" onClick={() => stepSlide(1)}>›</button>
+          {focusMode && <button type="button" className="secondary stage-exit-focus" onClick={() => setFocusMode(false)}>{t("Exit focus mode")}</button>}
+        </div>
       </section>
       <aside className="inspector-panel" hidden={focusMode}>
+        <nav className="inspector-nav" aria-label={t("Inspector sections")}>
+          {([
+            ['content', 'Content'],
+            ['design', 'Design'],
+            ['critique', 'Critique'],
+            ['motion', 'Motion'],
+            ['export', 'Export'],
+          ] as const).map(([sec, label]) => (
+            <button key={sec} type="button"
+              className={activeSection === sec ? 'inspector-nav-pill active' : 'inspector-nav-pill'}
+              aria-pressed={activeSection === sec}
+              onClick={() => jumpToInspectorSection(sec)}>{t(label)}</button>
+          ))}
+        </nav>
         <SlideInspector key={`content:${slide.id}:${deck.revision}`} slide={slide} contentLocale={deck.sourceLocale ?? 'en-US'} busy={busy || templateDirty || translationDirty || shapeDirty} onDirty={setDirty}
           save={({ title, body, rows, notes, diagram, bilingual, chartStyle, waterfall, namedSeries, linkedStats, table }) => {
             const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
@@ -359,25 +517,33 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
             }
             return submit(commands);
           }} />
-        <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />
-        <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty || translationDirty || shapeDirty} onDirty={setTemplateDirty}
-          save={(template, items, intersections) => {
-            const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
-              { operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items },
-            ];
-            if (intersections) commands.push({ operation: 'updateVisualData', slideId, visualData: {
-              ...slide.visualData, venn: { intersections },
-            } });
-            return submit(commands);
-          }} />
-        <PreflightPanel deck={deck} slide={slide} previewLocale={previewLocale} disabled={busy || hasDraft}
-          selectSlide={(id) => { setSelected(id); setFrameTime(undefined); }} submit={submit} />
-        <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
-          save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
+        <div data-inspector-section="design">
+          <ThemePanel deck={deck} slide={slide} disabled={busy || hasDraft} submit={submit} />
+          <TemplatePanel key={`template:${slideId}:${deck.revision}`} slide={slide} disabled={busy || dirty || translationDirty || shapeDirty} onDirty={setTemplateDirty}
+            save={(template, items, intersections) => {
+              const commands: Extract<Command, { operation: 'batch_commands' }>['commands'] = [
+                { operation: 'switchTemplate', slideId, template }, { operation: 'updateSmartItems', slideId, items },
+              ];
+              if (intersections) commands.push({ operation: 'updateVisualData', slideId, visualData: {
+                ...slide.visualData, venn: { intersections },
+              } });
+              return submit(commands);
+            }} />
+        </div>
+        <div data-inspector-section="critique">
+          <PreflightPanel deck={deck} slide={slide} previewLocale={previewLocale} disabled={busy || hasDraft}
+            selectSlide={(id) => { setSelected(id); setFrameTime(undefined); }} submit={submit} />
+        </div>
+        <div data-inspector-section="motion">
+          <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
+            save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
+        </div>
         <TranslationPanel key={`translation:${slideId}:${deck.revision}`} deckId={deck.id} slide={slide}
           disabled={busy || dirty || templateDirty || shapeDirty} preview={previewLocale} setPreview={setPreviewLocale} onDirty={setTranslationDirty}
           save={(locale, translation) => submit([{ operation: 'reviewTranslation', slideId, locale, translation }])} />
-        <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} onReportReview={() => reportDialog.current?.showModal()} />
+        <div data-inspector-section="export">
+          <ExportPanel deck={deck} current={slideId} language={previewLocale} disabled={busy || hasDraft} onReportReview={() => reportDialog.current?.showModal()} />
+        </div>
         <ShapePanel key={'shape:' + slideId} slide={slide} revision={revision} disabled={busy || dirty || templateDirty || translationDirty}
           editing={shapeDirty} onDirty={setShapeDirty} submit={submit}
           previewCrop={async (elementId, crop) => (await previewCommands({

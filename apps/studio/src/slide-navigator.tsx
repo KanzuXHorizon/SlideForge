@@ -168,7 +168,7 @@ export function SlideNavigator({ deck, active, selected, disabled, hidden, mode,
           });
         }}>{t("Move to trash")}</button>
         <button type="button" onClick={() => setShowTrash((value) => !value)} aria-expanded={showTrash}>{t("Slide trash")}</button>
-        {showTrash && <ul>
+        {showTrash && <ul className="slide-trash-list">
           {deck.slides.filter(({ trashed }) => trashed).map((slide) => <li key={slide.id}>
             <span>{slide.title || t('Blank slide')}</span> <button type="button" disabled={disabled}
               onClick={() => { void submit([{ operation: 'restoreSlide', slideId: slide.id }]); }}>{t("Restore slide")}</button>

@@ -47,11 +47,11 @@ export function MotionPanel({ slide, disabled, time, seek, save }: {
   return <details className="motion-details">
     <summary>{t("Motion preview")}</summary>
     {tracks.length > 0 && <>
-      <label>Preview time
+      <label>{t('Preview time')}
         <input type="range" min={0} max={end} step={1} value={time ?? end}
           onChange={(event) => seek(Number(event.target.value))} />
       </label>
-      <output>{time === undefined ? 'Static view' : `${time} ms`}</output>
+      <output>{time === undefined ? t('Static view') : `${time} ms`}</output>
       <button className="secondary" type="button" disabled={time === undefined} onClick={() => seek(undefined)}>{t("Static view")}</button>
       <ul className="motion-tracks">
         {tracks.map((track) => <li key={track.id}>
@@ -64,13 +64,13 @@ export function MotionPanel({ slide, disabled, time, seek, save }: {
     <form onSubmit={add}>
       <fieldset disabled={disabled || !selected} className="motion-fields">
         <label>{t("Animation target")}<select value={selected ?? ''} onChange={(event) => setTarget(event.target.value)}>
-          {targets.map((key) => <option key={key} value={key}>{names[key]}</option>)}
+          {targets.map((key) => <option key={key} value={key}>{t(names[key] as 'Title' | 'Body' | 'Chart' | 'Artwork')}</option>)}
         </select></label>
         <label>{t("Animation effect")}<select value={effect} onChange={(event) => {
           const next = event.target.value;
           if (next === 'fade' || next === 'move' || next === 'reveal') setEffect(next);
         }}>
-          {Object.entries(effects).map(([id, entry]) => <option key={id} value={id}>{entry.label}</option>)}
+          {Object.entries(effects).map(([id, entry]) => <option key={id} value={id}>{t(entry.label)}</option>)}
         </select></label>
         <label>{t("Duration (ms)")}<input type="number" min={0} max={10_000} required value={duration}
           onChange={(event) => setDuration(event.target.value)} /></label>

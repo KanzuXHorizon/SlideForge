@@ -93,7 +93,7 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
 
   return <details className="motion-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>{t('Template and content groups')}</summary>
-    {loadError && <p role="alert">Could not load the template catalog.</p>}
+    {loadError && <p role="alert">{t('Could not load the template catalog.')}</p>}
     {!options && open && !loadError && <p>{t('Loading templates…')}</p>}
     {options && <form onSubmit={submit}>
       <fieldset disabled={disabled} className="motion-fields">
@@ -143,17 +143,17 @@ export function TemplatePanel({ slide, disabled, onDirty, save }: {
         </>}
         {overLimit && <p className="problem">{t('This layout supports up to {count} groups.', { count: String(maxItems) })}</p>}
         {items.map((item, index) => <fieldset key={item.id} className="template-item">
-          <legend>Group {index + 1}</legend>
-          <label>Group {index + 1} heading<input required maxLength={100} value={item.title}
+          <legend>{t('Group {index}', { index: index + 1 })}</legend>
+          <label>{t('Group {index} heading', { index: index + 1 })}<input required maxLength={100} value={item.title}
             onChange={(event) => modify(item.id, 'title', event.target.value)} /></label>
-          <label>Group {index + 1} details<textarea rows={2} maxLength={240} value={item.body}
+          <label>{t('Group {index} details', { index: index + 1 })}<textarea rows={2} maxLength={240} value={item.body}
             onChange={(event) => modify(item.id, 'body', event.target.value)} /></label>
-          {config.id === 'icon-grid' ? <label>Group {index + 1} icon<select value={item.icon ?? 'circle'} onChange={(event) => {
+          {config.id === 'icon-grid' ? <label>{t('Group {index} icon', { index: index + 1 })}<select value={item.icon ?? 'circle'} onChange={(event) => {
             const icon = event.target.value;
             if (icon === 'circle' || icon === 'check' || icon === 'diamond') {
               setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, icon } : entry));
             }
-          }}><option value="circle">Circle</option><option value="check">{t('Check')}</option><option value="diamond">Diamond</option></select></label> : <>
+          }}><option value="circle">{t('Circle')}</option><option value="check">{t('Check')}</option><option value="diamond">{t('Diamond')}</option></select></label> : <>
             <label>{t('Group {index} Lucide icon', { index: index + 1 })}
               <input
                 list={`lucide-icons-${slide.id}`}

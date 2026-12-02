@@ -109,6 +109,13 @@ test('two real windows synchronize builds, screen state and revision-bound prese
     await front.reload();
     await expect(front.getByRole('img', { name: 'Black screen' })).toBeVisible();
     await page.getByRole('button', { name: 'Slide', exact: true }).click();
+    await expect(front.getByRole('img', { name: 'Slide 1' })).toBeVisible();
+    await page.locator('h1').click();
+    await page.keyboard.press('b');
+    await expect(front.getByRole('img', { name: 'Black screen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('b');
+    await expect(front.getByRole('img', { name: 'Slide 1' })).toBeVisible();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(front.getByRole('img', { name: 'Slide 2' })).toBeVisible();
     const pushed = await (await front.request.get(firstFrame + '?play=1')).text();
