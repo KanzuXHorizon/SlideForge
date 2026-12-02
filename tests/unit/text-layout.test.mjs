@@ -526,6 +526,41 @@ test('KPI cards keep authored values, format units by locale, and sit near the h
   assert.ok(rowBacked.marks.some((mark) => mark.kind === 'text' && mark.targetId === 'kpi' && mark.text === '18'));
 });
 
+test('KPI hero baseline-vs-target distinguishes targets from achieved results and composes with supporting comparison table', () => {
+  const slide = {
+    id: 'kpi-hero-1',
+    title: 'Câu khẳng định đo được & Baseline',
+    body: 'Chưa có số liệu đo sau; các chỉ số dưới đây là mục tiêu kiểm chứng.',
+    rows: [],
+    template: { id: 'big-numbers' },
+    visualData: {
+      metrics: [
+        { id: 'm1', label: 'Thời gian viết bài', baselineValue: 120, baselineLabel: 'Trước (~ước tính)', value: 45, comparator: '<=', unit: 'phút', kind: 'target', emphasis: 'hero' },
+        { id: 'm2', label: 'Chất lượng Rubric', value: 4, comparator: '>=', unit: '/5', kind: 'target', context: 'Thang 5 điểm' },
+        { id: 'm3', label: 'Lỗi sai 5W1H', value: 0, comparator: '=', unit: 'lỗi', kind: 'target', context: 'Khóa nguồn NotebookLM' },
+      ],
+      table: {
+        headers: ['Tiêu chí', 'Trước (Thủ công)', 'Mục tiêu Sau (Có AI)'],
+        rows: [
+          ['Thời gian thực hiện', '~120 phút / bài', '≤ 45 phút / bài'],
+          ['Chất lượng (Rubric)', 'Chưa ổn định (< 4/5)', 'Đạt ≥ 4 / 5 điểm'],
+          ['Độ chính xác 5W1H', 'Dễ sai hoặc thiếu ý', '0 lỗi sai 5W1H'],
+        ],
+      },
+      sourceLabel: 'Biến số cố định: Cùng 01 Event Brief · Cùng 01 cặp thành viên · Cùng Rubric 5 điểm',
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  const kpiTexts = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'kpi').map((m) => m.text);
+  assert.ok(kpiTexts.some((t) => t.includes('120')), `Expected baseline 120 in KPI marks: ${JSON.stringify(kpiTexts)}`);
+  assert.ok(kpiTexts.some((t) => t.includes('45') && t.includes('≤')), `Expected <= 45 target in KPI marks: ${JSON.stringify(kpiTexts)}`);
+  assert.ok(kpiTexts.some((t) => /MỤC TIÊU/i.test(t)), `Expected explicit target badge: ${JSON.stringify(kpiTexts)}`);
+  const heroValueMark = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'kpi' && m.text.includes('45') && m.size >= 54);
+  assert.ok(heroValueMark, 'Expected hero value size >= 54px');
+  assert.ok(scene.marks.some((m) => m.tableGrid), 'Expected supporting comparison tableGrid');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});
+
 test('bilingual slides fit their columns to full authored copy and report an incomplete pair', () => {
   const base = { title: 'Field summary', body: '', template: { id: 'bilingual' }, rows: [] };
   const pair = {

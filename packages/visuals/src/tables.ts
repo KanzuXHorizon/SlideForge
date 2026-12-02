@@ -10,7 +10,7 @@ import {
   type SlideThemeSpec,
 } from './shared.js';
 
-function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const table = resolveTableData(slide, locale);
   const cols = table.headers.length;
   const rows = table.rows.slice(0, tableLimits.displayedRows);

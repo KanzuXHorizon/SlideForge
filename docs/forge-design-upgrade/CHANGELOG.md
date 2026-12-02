@@ -1,5 +1,10 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — Slice B (BL-02): Hero KPI & Baseline-vs-Target Composition
+- Extended `metricEntrySchema` in `packages/contracts/src/visuals.ts` with `baselineValue`, `baselineLabel`, `targetLabel`, `comparator`, `kind`, and `emphasis`.
+- Upgraded `compileKpiGrid` (`packages/visuals/src/kpi.ts`) to render hero values (`>=54px`), explicit `MỤC TIÊU`/`TARGET` vs `ACTUAL`/`ESTIMATE` badges, baseline-to-target transitions, and composed supporting `visualData.table` + `sourceLabel` footer via exported `compileTable` (`packages/visuals/src/tables.ts`).
+- Fixed `/5` unit spacing in `formatMeasure` (`packages/visuals/src/shared.ts`); visually verified `artifacts/forge-upgrade/slices/slice-b-kpi/slide-001.png`.
+
 ## 2026-12-02 — Slice BL-06: Exact Slide Count & Semantic Planner Routing
 - Extended `generationRequestSchema` additively in `packages/contracts/src/index.ts` with `includeCover`, `theme`, `layout`, `visualData`, and semantic `intent` options (`timeline`, `table`, `kpi`, `flowchart`, `statement`).
 - Upgraded `generateOffline` in `packages/agent/src/index.ts` to honor `includeCover: false`, propagate `theme` through validation/save, surface Zod field paths on invalid requests, and route durations -> `timeline`, `->`/`→` pairs -> `table-v2`, KPIs -> `big-numbers`, and flows -> `flow_chart`.

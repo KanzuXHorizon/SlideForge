@@ -35,3 +35,7 @@ Follows `Z:\SlideForge\.slideforge-goal\ForgeSlide_Antigravity_Upgrade_Kit\bench
   - Slide 4 (`table-v2`): equal-width columns truncate column 3 (`Phương án`) -> **BL-07**.
   - Slide 5 (`timeline`): proportional `1p/2p/1p/1p/1p` track rendered cleanly with `0..6p` ticks.
 
+### Slice B Verification (`slice-b-kpi`)
+- Rendered `artifacts/forge-upgrade/slices/slice-b-kpi/slide-001.png` (`big-numbers` with 3 target KPI cards + supporting comparison table + `sourceLabel` fixed-variables strip).
+- Visual inspection caught `4 /5` unit spacing and fixed `formatMeasure` in `packages/visuals/src/shared.ts` for `/` unit prefixes (`≥ 4/5`).
+

@@ -53,7 +53,7 @@ export function formatMeasure(locale: LocaleTag, value: number, unit = ''): stri
     notation: value !== 0 && Math.abs(value) < 0.01 ? 'scientific' : 'standard',
   }).format(value);
   if (suffix === 'n') return `n = ${number}`;
-  if (suffix.startsWith(':')) return `${number}${suffix}`;
+  if (suffix.startsWith(':') || suffix.startsWith('/')) return `${number}${suffix}`;
   return suffix ? `${number} ${suffix}` : number;
 }
 

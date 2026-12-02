@@ -25,6 +25,12 @@ export const metricEntrySchema = z.strictObject({
   unit: safeText.max(32).optional(),
   delta: safeText.max(40).optional(),
   context: mediumText.optional(),
+  baselineValue: z.number().min(-1e12).max(1e12).optional(),
+  baselineLabel: shortLabel.optional(),
+  targetLabel: shortLabel.optional(),
+  comparator: z.enum(['<=', '>=', '=', '<', '>', '≈']).optional(),
+  kind: z.enum(['target', 'actual', 'baseline', 'estimate']).optional(),
+  emphasis: z.enum(['hero', 'standard']).optional(),
 });
 
 export const visualSeriesSchema = z.strictObject({
