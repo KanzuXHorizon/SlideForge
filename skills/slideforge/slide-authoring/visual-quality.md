@@ -6,8 +6,8 @@ Technical validity (`ok: true`) does **not** prove visual design quality. Every 
 
 1. **Structural**: Valid UUIDs, template IDs, icon IDs, asset hashes, revision guards (`validate_slide`, `validate_deck`).
 2. **Geometry**: Zero `LAYOUT_OVERFLOW`, `SAFE_AREA_VIOLATION`, `TEXT_COLLISION`, or `TRUNCATED_VISUAL_TEXT`.
-3. **Content & Grounding**: Source facts preserved, `INCOMPLETE_DECISION_BRANCHES` / `INVALID_SET_REFERENCE` / `UNTRANSLATED_VISUAL_BOILERPLATE` resolved, no fabricated numbers.
-4. **Visual Design & 100-Point Deck Rubric**: Evaluated via `validate_deck` (`preflight.rubric`, 10 dimensions × 10 = 100 points + `compositionFingerprints` + `hardFailures`) and human/vision inspection of `render_slide` SVGs or `export_deck` PNGs (`humanVisualReviewRequired: true`). Also checks anti-slop cues including `UNDERUSED_PANEL` (empty or >62% dead-space panels), `EXCESSIVE_LETTER_SPACING` (>0.25em), and `BIASED_COMPARISON_ACCENT`. Confirm brand rendering, source claims and export behavior with their own evidence.
+3. **Content & Grounding**: Source facts preserved, `INCOMPLETE_DECISION_BRANCHES` / `INVALID_SET_REFERENCE` / `TIMELINE_DURATION_MISMATCH` / `UNTRANSLATED_VISUAL_BOILERPLATE` resolved, no fabricated numbers or unmeasured targets presented as achieved.
+4. **Visual Design & 100-Point Deck Rubric**: Evaluated via `validate_deck` (`preflight.rubric`, 10 dimensions × 10 = 100 points + `compositionFingerprints` + `hardFailures`) and human/vision inspection of `render_slide` SVGs or `export_deck` PNGs (`humanVisualReviewRequired: true`). Also checks anti-slop cues including `REDUNDANT_COPY` (echoing title/subtitle/body), `UNDERUSED_PANEL` (empty or >62% dead-space panels), `EXCESSIVE_LETTER_SPACING` (>0.25em), and `BIASED_COMPARISON_ACCENT`. Confirm brand rendering, source claims and export behavior with their own evidence.
 5. **Export Fidelity & PowerPoint Verification**: Checked against `export_deck` `fidelity.diagnostics` (`export-fidelity.md`) and real PowerPoint opening when `.pptx` is targeted.
 
 ## 2. 7-Point Render Checklist & Visual Inspection Protocol

@@ -1,5 +1,9 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — Slice E (BL-05): Synchronized `slide-authoring` Skill Upgrade
+- Upgraded `SKILL.md`, `presentation-planning.md`, `layout-selection.md`, `charts.md`, `diagrams-and-flows.md`, `themes-and-colors.md`, `visual-quality.md`, and `anti-patterns.md` under `skills/slideforge/slide-authoring/` and mirrored identically to `.agents/skills/slide-authoring/`.
+- Added `SlideIntent` blueprint discipline, `includeCover: false` exact slide-count guidance, baseline-vs-target KPI schema, proportional `visualData.timeline`, `accentAccessible` brand contrast rules, and `REDUNDANT_COPY` avoidance using verified MCP tool names.
+
 ## 2026-12-02 — Slice D (BL-04): Redundant Copy Detection
 - Implemented `redundantCopyIssues()` in `packages/quality/src/audit.ts` emitting `REDUNDANT_COPY` when `body` duplicates `subtitle` or when `body`/`subtitle` substantially echoes `title`, while permitting concise signposting.
 - Verified with positive & negative tests in `tests/unit/templates.test.mjs` and zero false positives across all 73+11 catalog fixtures.

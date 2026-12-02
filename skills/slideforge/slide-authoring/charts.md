@@ -14,7 +14,7 @@ Never force a chart onto a qualitative slide, and never fabricate numbers to pop
 | Correlation / 2D quadrant | `xygraph` | `visualData.points` |
 | Distribution / statistical spread | `histogram` / `boxplot` | `visualData.bins` / `visualData.boxes` |
 | Matrix / multi-attribute density | `heatmap` / `table-v2` | `visualData.table` (`headers`, `rows`, `align`, `heatmap`) |
-| Key measured metrics | `big-numbers` / `action-number` | `visualData.metrics` (`value`, `unit`, `delta`, `context`) |
+| Key measured metrics & baseline-vs-target | `big-numbers` / `action-number` | `visualData.metrics` (`value`, `unit`, `baselineValue`, `comparator`, `kind: "target"\|"actual"\|"baseline"\|"estimate"`, `emphasis: "hero"`) + optional supporting `visualData.table` & `sourceLabel` |
 
 ## 2. Chart Integrity & Readability
 
