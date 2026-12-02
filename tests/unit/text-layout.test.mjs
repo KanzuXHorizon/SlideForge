@@ -526,6 +526,41 @@ test('KPI cards keep authored values, format units by locale, and sit near the h
   assert.ok(rowBacked.marks.some((mark) => mark.kind === 'text' && mark.targetId === 'kpi' && mark.text === '18'));
 });
 
+test('KPI hero baseline-vs-target distinguishes targets from achieved results and composes with supporting comparison table', () => {
+  const slide = {
+    id: 'kpi-hero-1',
+    title: 'Câu khẳng định đo được & Baseline',
+    body: 'Chưa có số liệu đo sau; các chỉ số dưới đây là mục tiêu kiểm chứng.',
+    rows: [],
+    template: { id: 'big-numbers' },
+    visualData: {
+      metrics: [
+        { id: 'm1', label: 'Thời gian viết bài', baselineValue: 120, baselineLabel: 'Trước (~ước tính)', value: 45, comparator: '<=', unit: 'phút', kind: 'target', emphasis: 'hero' },
+        { id: 'm2', label: 'Chất lượng Rubric', value: 4, comparator: '>=', unit: '/5', kind: 'target', context: 'Thang 5 điểm' },
+        { id: 'm3', label: 'Lỗi sai 5W1H', value: 0, comparator: '=', unit: 'lỗi', kind: 'target', context: 'Khóa nguồn NotebookLM' },
+      ],
+      table: {
+        headers: ['Tiêu chí', 'Trước (Thủ công)', 'Mục tiêu Sau (Có AI)'],
+        rows: [
+          ['Thời gian thực hiện', '~120 phút / bài', '≤ 45 phút / bài'],
+          ['Chất lượng (Rubric)', 'Chưa ổn định (< 4/5)', 'Đạt ≥ 4 / 5 điểm'],
+          ['Độ chính xác 5W1H', 'Dễ sai hoặc thiếu ý', '0 lỗi sai 5W1H'],
+        ],
+      },
+      sourceLabel: 'Biến số cố định: Cùng 01 Event Brief · Cùng 01 cặp thành viên · Cùng Rubric 5 điểm',
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  const kpiTexts = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'kpi').map((m) => m.text);
+  assert.ok(kpiTexts.some((t) => t.includes('120')), `Expected baseline 120 in KPI marks: ${JSON.stringify(kpiTexts)}`);
+  assert.ok(kpiTexts.some((t) => t.includes('45') && t.includes('≤')), `Expected <= 45 target in KPI marks: ${JSON.stringify(kpiTexts)}`);
+  assert.ok(kpiTexts.some((t) => /MỤC TIÊU/i.test(t)), `Expected explicit target badge: ${JSON.stringify(kpiTexts)}`);
+  const heroValueMark = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'kpi' && m.text.includes('45') && m.size >= 54);
+  assert.ok(heroValueMark, 'Expected hero value size >= 54px');
+  assert.ok(scene.marks.some((m) => m.tableGrid), 'Expected supporting comparison tableGrid');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});
+
 test('bilingual slides fit their columns to full authored copy and report an incomplete pair', () => {
   const base = { title: 'Field summary', body: '', template: { id: 'bilingual' }, rows: [] };
   const pair = {
@@ -1085,4 +1120,156 @@ test('auditDeckPreflight detects CARD_MONOCULTURE and MONOTONOUS_COMPOSITION_FIN
   } finally {
     studio.close();
   }
+});
+
+test('custom orange brand accent keeps WCAG contrast, eliminates mint leakage, and keeps footer anchors stable across split-right', () => {
+  const theme = {
+    id: 'scientific-research',
+    name: 'Brand Orange',
+    accent: '#F37021',
+    background: '#FFFFFF',
+    master: {
+      footer: { left: 'AIF101 — Group 15', center: 'Final Demo', showSlideNumber: true, showTotalSlides: true },
+    },
+  };
+  const slide = {
+    id: 'brand-split-1',
+    title: 'Workflow & Verification',
+    body: 'Four stages from brief to human filter.',
+    rows: [],
+    template: { id: 'flow_chart' },
+    layout: 'split-right',
+    visualData: {
+      subtitle: 'Human Gate Active',
+      diagram: {
+        nodes: [
+          { id: 'n1', label: 'Brief', variant: 'icon-above', icon: 'file-text' },
+          { id: 'n2', label: 'Draft', variant: 'icon-above', icon: 'sparkles', status: 'active', sublabel: '3 rounds' },
+        ],
+        edges: [{ from: 'n1', to: 'n2' }],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US', theme, { index: 2, total: 5, master: theme.master });
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  assert.ok(!scene.marks.some((m) => 'fill' in m && m.fill === '#CCFBF1'), 'Unexplained mint #CCFBF1 must not appear');
+  const leftFooter = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'footer' && m.text === 'AIF101 — Group 15');
+  assert.ok(leftFooter && leftFooter.kind === 'text' && leftFooter.x < 200, `Left footer drifted in split-right: ${leftFooter?.x}`);
+});
+
+test('proportional table allocates wider action columns and wraps multiline text without truncation', () => {
+  const slide = {
+    id: 'prop-table-1',
+    title: 'Kế hoạch dự phòng rủi ro',
+    body: '',
+    rows: [],
+    template: { id: 'table-v2' },
+    visualData: {
+      sourceLabel: 'Kịch bản thuyết trình nhóm 15',
+      table: {
+        headers: ['Rủi ro', 'Dấu hiệu nhận biết', 'Hành động ứng phó cụ thể'],
+        rows: [
+          [
+            'Mất mạng',
+            'Slide / demo không tải được quá 10 giây',
+            'Bật ngay bản PPTX/PDF dự phòng đã lưu cục bộ trên máy thuyết trình',
+          ],
+          [
+            'Cháy giờ 6 phút',
+            'Còn 2 phút trước khi kết thúc ở slide 4',
+            'Bỏ qua phần phụ lục, nói thẳng kết quả kiểm chứng và thông điệp kết',
+          ],
+          [
+            'Quên 5W1H / AI',
+            'Nhắc thiếu bước kiểm tra nguồn trước khi nộp',
+            'Chỉ lỗi & sửa trực tiếp theo nguyên tắc Nếu... thì... để đảm bảo không sai 5W1H',
+          ],
+        ],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const grid = scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid;
+  assert.ok(grid?.colWidths && grid.colWidths.length === 3, 'Expected proportional colWidths on TableGrid');
+  assert.ok(grid.colWidths[2] > grid.colWidths[0] * 1.4, `Expected action column >> risk column, got ${grid.colWidths}`);
+  assert.ok(grid?.rowHeights && grid.rowHeights.length === 4, 'Expected rowHeights for header + 3 rows');
+  const tableTextMarks = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'table');
+  assert.ok(!tableTextMarks.some((m) => m.truncated), 'Proportional wrapped cells should not truncate long Vietnamese actions');
+  assert.ok(tableTextMarks.some((m) => m.text.includes('5W1H')), 'Full action text including 5W1H should appear in scene marks');
+});
+
+test('flowchart renders emphasized active gate and conditional rules strip cleanly without overlap', () => {
+  const slide = {
+    id: 'flow-rules-1',
+    title: 'AI Workflow & Bộ lọc con người',
+    body: 'AI tạo bản nháp nhanh, con người kiểm chứng 5W1H trước khi duyệt.',
+    rows: [],
+    template: { id: 'flow_chart' },
+    visualData: {
+      diagram: {
+        nodes: [
+          { id: 'n1', label: 'Đặt đề bài & Ẩn danh', sublabel: 'Che tên & link nội bộ', variant: 'icon-above', icon: 'file-text' },
+          { id: 'n2', label: 'AI nháp 3 vòng', sublabel: 'Tổng hợp & đối chiếu', variant: 'icon-above', icon: 'sparkles' },
+          { id: 'n3', label: 'Human Filter Gate', sublabel: 'Kiểm chứng 5W1H', variant: 'icon-above', icon: 'shield-check', status: 'active' },
+          { id: 'n4', label: 'Xuất bản chuẩn', sublabel: 'Đủ nguồn & KPI', variant: 'icon-above', icon: 'check-circle' },
+        ],
+        edges: [
+          { from: 'n1', to: 'n2' },
+          { from: 'n2', to: 'n3' },
+          { from: 'n3', to: 'n4' },
+        ],
+        rules: [
+          { condition: 'Nếu thiếu 5W1H', action: 'Trả về AI bổ sung đúng dữ kiện còn thiếu trước khi ghép bảng.', icon: 'alert-circle' },
+          { condition: 'Nếu giọng khô / sáo', action: 'Viết lại câu khẳng định ngắn với số liệu đối chiếu cụ thể.', icon: 'sparkles' },
+          { condition: 'Nếu trích sai nguồn', action: 'Chặn phát hành ngay, đối chiếu lại tài liệu gốc rồi mới ký duyệt.', icon: 'shield-check' },
+        ],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const diagramText = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'diagram');
+  assert.ok(!diagramText.some((m) => m.truncated), 'Flowchart nodes and rule cards should not truncate');
+  assert.ok(diagramText.some((m) => m.text.includes('Nếu thiếu 5W1H')), 'Rule condition missing from scene');
+  assert.ok(diagramText.some((m) => m.text.includes('Chặn phát hành ngay')), 'Rule action missing from scene');
+  const ruleHeading = diagramText.find((m) => m.text.includes('Nếu thiếu 5W1H'));
+  const nodeTexts = diagramText.filter((m) => m.text.includes('Human Filter Gate'));
+  assert.ok(ruleHeading && nodeTexts.length > 0 && ruleHeading.y > nodeTexts[0].y + 80,
+    'Conditional rules strip should sit cleanly below the workflow node row');
+});
+
+test('true-scale Gantt renders week domain ticks W1..W8, proportional bars, and milestone diamond without overlap', () => {
+  const slide = {
+    id: 'gantt-true-scale',
+    title: 'Project Delivery Schedule (Weeks 1–8)',
+    body: 'Overlapping build and QA windows leading to week 8 launch.',
+    rows: [],
+    template: { id: 'gantt_chart' },
+    visualData: {
+      valueUnit: 'W',
+      diagram: {
+        nodes: [
+          { id: 't1', label: 'Discovery', start: 1, end: 2, status: 'done' },
+          { id: 't2', label: 'Design', start: 2, end: 4, status: 'done' },
+          { id: 't3', label: 'Development', start: 4, end: 7, status: 'active' },
+          { id: 't4', label: 'QA Verification', start: 6, end: 8, status: 'planned' },
+          { id: 't5', label: 'Launch', start: 8, end: 8, role: 'milestone', status: 'milestone' },
+        ],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const diagramTexts = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'diagram');
+  assert.ok(diagramTexts.some((m) => m.text === 'W1'), 'Expected W1 axis tick');
+  assert.ok(diagramTexts.some((m) => m.text === 'W8'), 'Expected W8 axis tick');
+  assert.ok(!diagramTexts.some((m) => m.text === 'W16'), 'Hardcoded W16 should not appear on weeks 1-8 chart');
+  const bars = scene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.height < 120 && m.width < 1200);
+  assert.ok(bars.length >= 4, `Expected >=4 task bars, got ${bars.length}`);
+  const discoveryBar = bars[0];
+  const devBar = bars[2];
+  assert.ok(devBar.width > discoveryBar.width * 2.2, `Expected 3-week dev bar (${devBar.width}) > 2.2x 1-week discovery bar (${discoveryBar.width})`);
+  const polygons = scene.marks.filter((m) => m.kind === 'polygon' && m.targetId === 'diagram');
+  assert.equal(polygons.length, 1, 'Expected 1 milestone diamond polygon for Launch');
 });

@@ -384,7 +384,7 @@ export function compileSlide(
     marks.push({
       ...line,
       kind: 'text',
-      fill: fullBleedPhoto ? '#93C5FD' : (cover ? theme.coverAccent : theme.accent),
+      fill: fullBleedPhoto ? '#93C5FD' : (cover ? theme.coverAccent : theme.accentAccessible),
       backgroundFill: textBg,
       textRole: 'chart',
       targetId: 'title',
@@ -459,7 +459,7 @@ export function compileSlide(
     if (leftText) {
       marks.push({
         kind: 'text',
-        ...positionText(leftText, Math.max(96, headerX) + leftOffset, 986, footerSize, 600),
+        ...positionText(leftText, 96 + leftOffset, 986, footerSize, 600),
         fill: footerInk,
         backgroundFill: footerBg,
         textRole: 'reference',

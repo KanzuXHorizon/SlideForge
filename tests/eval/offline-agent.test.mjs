@@ -366,3 +366,165 @@ test('offline planner produces diverse layouts without card-grid monoculture acr
     }
   }
 });
+
+test('offline planner preserves exact slide count with includeCover:false, applies theme, and routes timeline/table/kpi/flowchart semantics', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const res = generateOffline(studio, {
+      requestId: 'exact-5-semantic',
+      title: 'Workshop & Metrics',
+      subtitle: 'Exact count test',
+      locale: 'en-US',
+      includeCover: false,
+      theme: { id: 'scientific-research', name: 'Teal Custom', accent: '#1B365D', background: '#FFFFFF' },
+      slides: [
+        {
+          title: 'Key Metrics Target vs Baseline',
+          body: 'Baseline ~120 min; target <=45 min (not yet measured).',
+          intent: 'kpi',
+          rows: [],
+          visualData: {
+            metrics: [
+              { id: 'm1', label: 'Draft time', value: 45, unit: 'min', delta: 'from ~120 min' },
+              { id: 'm2', label: 'Quality target', value: 4, unit: '/5', delta: 'Rubric >=4/5' },
+            ],
+          },
+          items: [],
+        },
+        {
+          title: 'Four-stage verification pipeline',
+          body: 'Brief to human gate.',
+          intent: 'flowchart',
+          rows: [],
+          items: [
+            { title: '1. Brief', body: 'Structured input' },
+            { title: '2. Draft', body: '3 rounds' },
+            { title: '3. Verify', body: 'Source lock' },
+            { title: '4. Human gate', body: '3 rules' },
+          ],
+        },
+        {
+          title: 'Mitigation register',
+          body: 'Four operational contingencies.',
+          intent: 'table',
+          rows: [],
+          items: [
+            { title: 'Offline', body: 'No network -> Use local backup PDF' },
+            { title: 'Timeout', body: 'Runs over -> Trim live round' },
+            { title: 'Mismatch', body: 'Wrong facts -> Flag and correct live' },
+          ],
+        },
+        {
+          title: 'Workshop pacing',
+          body: '12-minute session.',
+          intent: 'timeline',
+          rows: [],
+          items: [
+            { title: 'Setup (3m)', body: 'Context' },
+            { title: 'Build (7m)', body: 'Hands-on' },
+            { title: 'Debrief (2m)', body: 'Takeaways' },
+          ],
+        },
+        {
+          title: 'Core takeaway',
+          body: 'Verify every claim before presenting.',
+          intent: 'statement',
+          rows: [],
+          items: [],
+        },
+      ],
+    });
+    assert.equal(res.status, 'created');
+    assert.equal(res.deck.slides.length, 5, 'includeCover:false must produce exact 5 slides');
+    assert.equal(res.deck.theme?.accent, '#1B365D');
+    assert.equal(res.deck.slides[0].template?.id, 'big-numbers');
+    assert.equal(res.deck.slides[1].template?.id, 'flow_chart');
+    assert.equal(res.deck.slides[2].template?.id, 'table-v2');
+    assert.equal(res.deck.slides[3].template?.id, 'timeline');
+    assert.equal(res.deck.slides[4].template?.id, 'headline2');
+
+    // KPI slide with both structured metrics and supporting table routes to big-numbers rather than swallowing Hero KPIs.
+    const kpiWithTable = generateOffline(studio, {
+      requestId: 'kpi-plus-table-routing',
+      title: 'KPI + Table Test',
+      locale: 'en-US',
+      includeCover: false,
+      slides: [{
+        title: 'Target turnaround & baseline',
+        body: 'Baseline ~120m with <=45m target (not yet measured).',
+        intent: 'kpi',
+        rows: [],
+        visualData: {
+          metrics: [
+            { label: 'Turnaround', baselineValue: 120, value: 45, unit: 'min', comparator: '<=', kind: 'target', emphasis: 'hero' },
+            { label: 'Score', value: 4, unit: '/5', comparator: '>=', kind: 'target' },
+          ],
+          table: {
+            headers: ['Criterion', 'Before', 'Target'],
+            rows: [['Time', '~120m', '<=45m'], ['Errors', 'Manual', '0']],
+          },
+        },
+      }],
+    });
+    assert.equal(kpiWithTable.status, 'created');
+    assert.equal(kpiWithTable.deck.slides[0].template?.id, 'big-numbers');
+
+    const richDomain = generateOffline(studio, {
+      requestId: 'waterfall-gantt-cycle-routing',
+      title: 'Expanded Semantic Intents',
+      locale: 'en-US',
+      includeCover: false,
+      slides: [
+        {
+          title: '2026 operating profit bridge',
+          body: 'Synthetic USD thousand variance from 230 revenue down to 35 profit.',
+          intent: 'waterfall',
+          rows: [],
+          visualData: {
+            valueUnit: 'k USD',
+            waterfall: [
+              { kind: 'opening', label: 'Revenue', value: 230 },
+              { kind: 'change', label: 'COGS', value: -145 },
+              { kind: 'change', label: 'OpEx', value: -50 },
+              { kind: 'total', label: 'Operating Profit' },
+            ],
+          },
+        },
+        {
+          title: 'Delivery timeline across weeks 1 to 8',
+          body: 'Overlapping phases leading to launch.',
+          intent: 'gantt',
+          rows: [],
+          visualData: {
+            valueUnit: 'W',
+            diagram: {
+              nodes: [
+                { id: 'd1', label: 'Discovery', start: 1, end: 2, status: 'done' },
+                { id: 'd2', label: 'Build', start: 2, end: 6, status: 'active' },
+                { id: 'd3', label: 'Launch', start: 8, end: 8, role: 'milestone', status: 'milestone' },
+              ],
+            },
+          },
+        },
+        {
+          title: 'Continuous water cycle loop',
+          body: 'Four repeating stages in order.',
+          intent: 'cycle',
+          rows: [],
+          items: [
+            { title: 'Evaporation', body: 'Surface water warms and rises.' },
+            { title: 'Condensation', body: 'Vapor cools into clouds.' },
+            { title: 'Precipitation', body: 'Rain falls back to land.' },
+            { title: 'Collection', body: 'Runoff gathers into basins.' },
+          ],
+        },
+      ],
+    });
+    assert.equal(richDomain.status, 'created');
+    assert.equal(richDomain.deck.slides[0].template?.id, 'chart_waterfall');
+    assert.equal(richDomain.deck.slides[1].template?.id, 'gantt_chart');
+    assert.equal(richDomain.deck.slides[2].template?.id, 'cycle_diagram');
+  } finally {
+    studio.close();
+  }
+});

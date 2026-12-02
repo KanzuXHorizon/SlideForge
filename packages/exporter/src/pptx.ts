@@ -39,6 +39,9 @@ export function trendChartUsesShapes(slide: Slide) {
 }
 
 function addTableGrid(page: ReturnType<Writer['addSlide']>, table: TableGrid) {
+  const rowH = table.rowHeights?.length
+    ? table.rowHeights.map(inch)
+    : inch(table.rowHeight);
   page.addTable(table.rows.map((row, index) => row.map((cell) => ({
     text: cell.text,
     options: {
@@ -46,7 +49,9 @@ function addTableGrid(page: ReturnType<Writer['addSlide']>, table: TableGrid) {
       fontSize: index === 0 ? 12 : 11,
     },
   }))), {
-    x: inch(table.x), y: inch(table.y), w: inch(table.width), rowH: inch(table.rowHeight),
+    x: inch(table.x), y: inch(table.y), w: inch(table.width),
+    ...(table.colWidths?.length ? { colW: table.colWidths.map(inch) } : {}),
+    rowH,
     autoPage: false, valign: 'middle', margin: [3, 7, 3, 7],
     border: { type: 'solid', color: hex(table.border), pt: 0.5 },
   });

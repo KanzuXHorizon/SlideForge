@@ -1,0 +1,23 @@
+# ForgeSlide System Audit (Baseline 2026-12-02)
+
+## Observed Baseline Issues (Code + AIF101 Visual Evidence)
+
+### 1. Generation & Agent Planning (`packages/agent/src/index.ts`)
+- **AGT-GAP-01 (Slide count inflation)**: `generateOffline()` unconditionally prepends a `cover` slide (`deck.slides = [cover, ...outline.slides]`). When a user requests an exact 5-slide deck (like AIF101) and passes 5 outline slides, `generateOffline` produces 6 slides.
+- **AGT-GAP-02 (No raw prompt -> structured outline / intent layer)**: `generateOffline` requires pre-structured `GenerationRequest`; there is no deterministic/pluggable brief-to-storyboard planner or exact-vs-flexible copy contract enforcement.
+- **AGT-GAP-03 (Limited semantic template routing)**: `ranked()` in `packages/agent/src/index.ts` only routes to `chart_column`, `chart_bar`, `dashboard`, `process`, `step_chevrons`, `stackDiagram` (`compare-neutral`/`compare-clean`), `textgrid_vertical_icons` (`open-metaphor`), `textBoxGrid` (`bento`), `cards`, `list`, `headline2` (`manifesto`). It never selects `timeline`, `table-v2`, `big-numbers`, `flow_chart`, or `gantt_chart`, and does not pass `visualData`.
+
+### 2. Visual Components (`packages/visuals/src/`)
+- **VIS-DEF-01 (Misleading equal-spaced timeline — `diagrams.ts:550`)**: `compileTimeline()` hardcodes `stepW = (slot.width - 128) / items.length` and truncates at `.slice(0, 5)`. For unequal durations (e.g. AIF101 Slide 5: 1m / 2m / 1m / 1m / 1m + 3m Q&A), equal spacing visually lies about duration proportions. No duration-proportional bar/axis or explicit ordered-not-to-scale indicator exists.
+- **VIS-DEF-02 (Buried KPI / Baseline-vs-Target — `kpi.ts`, `tables.ts`)**: `compileKpiGrid` renders uniform cards without a dedicated hero-delta / baseline-vs-target pattern (`120 -> <=45`, `>=4/5`, `0 errors`) or distinction between baseline, target, and unmeasured/achieved states.
+- **VIS-DEF-03 (Rigid equal-width table columns — `tables.ts:24`)**: `compileTable()` divides width equally (`(slot.width - 48) / cols`), causing narrow-key columns to waste horizontal space while long action/plan columns wrap or truncate, and applies `highlightRow` using `theme.accentSoft` or alternating `surfaceAlt` fills heavily.
+- **VIS-DEF-04 (Flowchart / Diagram semantics)**: `compileFlowchart` uses Dagre LR; dense graphs or conditional rule branches underneath a final human-gate node lack grouped/attached conditional sub-panels.
+
+### 3. Theme, Color, Master Anchors & Layout (`packages/design-tokens`, `packages/layout`, `packages/service`)
+- **TOK-DEF-01 (Custom accent contrast & orange/white pairing — `themes.ts:355-369`)**: `resolveSlideTheme()` checks `wcagContrastRatio('#FFFFFF', safeAccent) >= 4.5` for `onAccent`, which rejects bright brand accents like FPT Orange `#F37021` on white (`2.85:1` < `3.0:1`), silently falling back to `base.accent` (`#A83C08`) instead of preserving brand identity for large/graphical accents while providing an accessible ink pairing (`#0B2545` dark ink on `#F37021` is `4.95:1`+) and darkened accessible text token (`accentAccessible`). Also, unexplained mint green (`#d1fae5` / `#0F766E` tint) appeared in historical baseline renders when highlight/halo defaults were applied.
+- **LAY-DEF-01 (Inconsistent title & footer placement across split layouts — `layout/index.ts:48`, `compile.ts:436-480`)**: In `split-right` (AIF101 Slide 5 baseline), `textX` moves the slide title to `x=1260` (right side of the timeline!), breaking deck-level title anchor consistency (`x=80, y=152`). In addition, historical AIF101 Slide 5 swapped center/right footer fields.
+- **LAY-DEF-02 (Redundant title/subtitle/body copy)**: `planSlide()` renders `title`, `body`, and `visualData.subtitle` stacked in the header, and nothing in `packages/quality/src/audit.ts` warns when `body` or `subtitle` duplicates `title` or card content.
+
+### 4. Quality Gates & Skills (`packages/quality`, `skills/slideforge/slide-authoring`)
+- **QUA-GAP-01 (No redundancy detector)**: `critiqueSlideDesign` checks `DENSE_PROJECTION_COPY`, `LONG_HEADLINE`, `UNDERUSED_PANEL`, `BIASED_COMPARISON_ACCENT`, `CARD_MONOCULTURE`, etc., but does not flag redundant title/subtitle/body repetition or proportional-timeline mismatches.
+- **SKL-GAP-01 (Skill workflow gaps)**: `slide-authoring` has strong tool coverage and 14 examples, but lacks explicit storyboard + `SlideIntent` schema discipline, exact-vs-flexible copy contract distinction, candidate tradeoff selection protocol, and AIF101/multi-domain structural patterns (proportional timelines, hero baseline-vs-target KPIs, purpose-aware tables, human-gate flowcharts with conditional rules).

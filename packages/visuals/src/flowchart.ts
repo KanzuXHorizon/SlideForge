@@ -196,12 +196,13 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
       radius: sharp ? 0 : 12, stroke, strokeWidth: active ? 3 : 1.5, targetId,
     });
     if (active) {
-      shapes.push({ kind: 'rect', x: box.x, y: box.y, width: box.width, height: 6, radius: 0, fill: theme.accent, targetId });
+      const insetX = sharp ? 0 : 8;
+      shapes.push({ kind: 'rect', x: box.x + insetX, y: box.y, width: box.width - insetX * 2, height: 6, radius: 0, fill: theme.accent, targetId });
     }
     const iconId = node.icon ?? resolveRoleIcon(node.role);
     const badgeSize = 56;
     const badgeFill = active ? theme.accent : theme.accentSoft;
-    const badgeInk = active ? contrastTextFor(badgeFill) : theme.accent;
+    const badgeInk = active ? contrastTextFor(badgeFill) : theme.accentAccessible;
     shapes.push({
       kind: 'ellipse', x: x - badgeSize / 2, y: box.y + 24, width: badgeSize, height: badgeSize,
       fill: badgeFill, targetId, allowOverlapGroup: 'icon',
@@ -217,7 +218,7 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
       const lastTitle = titleLines.at(-1);
       const subY = (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : box.y + 118) + 38;
       shapes.push(...wrapTextLines(node.sublabel.trim(), x, subY, box.width - 28, 20, 26, 2, {
-        align: 'middle', weight: active ? 700 : 400, fill: active ? theme.accent : theme.muted, backgroundFill: fill, targetId,
+        align: 'middle', weight: active ? 700 : 400, fill: active ? theme.accentAccessible : theme.muted, backgroundFill: fill, targetId,
       }));
     }
     return shapes;
@@ -271,19 +272,68 @@ export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideT
     : mark)];
 }
 
+type Rule = NonNullable<Graph['rules']>[number];
+
+function ruleStripMarks(rules: readonly Rule[], slot: Rect, theme: SlideThemeSpec): Mark[] {
+  if (!rules.length) return [];
+  const gap = 18;
+  const cardW = (slot.width - gap * (rules.length - 1)) / Math.max(1, rules.length);
+  const sharp = theme.surfaceStyle === 'swiss-sharp';
+  const radius = sharp ? 0 : 12;
+  const marks: Mark[] = [];
+  rules.forEach((rule, idx) => {
+    const cx = slot.x + idx * (cardW + gap);
+    const cy = slot.y;
+    marks.push({
+      kind: 'rect', x: cx, y: cy, width: cardW, height: slot.height,
+      radius, fill: theme.surface, stroke: theme.border, strokeWidth: 1.5, targetId,
+    });
+    marks.push({
+      kind: 'rect', x: cx, y: cy + (sharp ? 0 : 10), width: 4, height: slot.height - (sharp ? 0 : 20),
+      radius: 0, fill: theme.accent, targetId,
+    });
+    let headX = cx + 20;
+    if (rule.icon) {
+      marks.push(...iconMarks(rule.icon, cx + 18, cy + 20, 20, {
+        color: theme.accentAccessible, strokeWidth: 2, targetId, allowOverlapGroup: 'icon',
+      }));
+      headX = cx + 46;
+    }
+    marks.push(makeText(rule.condition, headX, cy + 37, 20, {
+      weight: 700, fill: theme.accentAccessible,
+      maxWidth: Math.max(40, cardW - (headX - cx) - 18),
+      backgroundFill: theme.surface, targetId,
+    }));
+    marks.push(...wrapTextLines(rule.action, cx + 20, cy + 72, Math.max(40, cardW - 38), 20, 27, 3, {
+      fill: theme.ink, backgroundFill: theme.surface, targetId,
+    }));
+  });
+  return marks;
+}
+
 export function compileFlowchart(slide: Slide, slot: Rect, theme: SlideThemeSpec): Mark[] {
-  const { nodes, edges = [] } = flowchartDiagram(slide);
+  const { nodes, edges = [], rules = [] } = flowchartDiagram(slide);
   if (!nodes.length) return [];
+  const visibleRules = rules.slice(0, 4);
+  const hasRules = visibleRules.length > 0;
+  const rulesH = hasRules ? Math.min(200, Math.max(146, Math.round(slot.height * 0.32))) : 0;
+  const flowSlot: Rect = hasRules
+    ? { ...slot, height: Math.max(200, slot.height - rulesH - 20) }
+    : slot;
+  const rulesSlot: Rect = {
+    x: slot.x, y: flowSlot.y + flowSlot.height + 20, width: slot.width, height: rulesH,
+  };
   const ids = new Set(nodes.map(({ id }) => id));
   const valid = edges.filter(({ from, to }) => ids.has(from) && ids.has(to));
   const columns = groupRanks(nodes, valid);
-  const gutter = planGutter(valid, placeNodes(columns, slot), slot, theme);
-  const positions = placeNodes(columns, slot, gutter.padding);
+  const gutter = planGutter(valid, placeNodes(columns, flowSlot), flowSlot, theme);
+  const positions = placeNodes(columns, flowSlot, gutter.padding);
   const connections = valid.map((edge) =>
     connectionMarks(edge, positions.get(edge.from)!, positions.get(edge.to)!, gutter.position(edge), theme));
   return [
     ...connections.flatMap(({ marks }) => marks),
     ...connections.flatMap(({ labels }) => labels),
     ...nodes.flatMap((node) => semanticNodeMarks(node, positions.get(node.id)!, theme)),
+    ...ruleStripMarks(visibleRules, rulesSlot, theme),
   ];
 }

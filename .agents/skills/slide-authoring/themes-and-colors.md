@@ -17,7 +17,7 @@ Apply themes via `applyTheme` / `apply_theme` with `{ id: "<themeId>", name: "<T
 
 ## 2. Semantic Color & Contrast Rules
 
-- **WCAG AA Compliance**: Normal text requires **>= 4.5:1** contrast; large text (`>=36px` or `>=28px` weight `>=600`) requires **>= 3.0:1**. `resolveSlideTheme()` guards custom accents and `validate_slide` verifies every rendered mark's `fill` vs `backgroundFill`.
+- **WCAG AA Compliance & Bright Brand Accents**: Normal text requires **>= 4.5:1** contrast; large text (`>=36px` or `>=28px` weight `>=600`) requires **>= 3.0:1**. `resolveSlideTheme()` preserves bright brand accents (e.g., `#F37021` orange on `#FFFFFF`) for bars, rules, and badges while deriving dark `onAccent` (`#0B1220`), WCAG-safe `accentAccessible` for light-surface text, and fresh `accentSoft` via `softTint()` (preventing stale mint tints from leaking). Never place small white text on bright orange. `validate_slide` verifies every rendered mark's `fill` vs `backgroundFill`.
 - **Semantic Role Discipline**:
   - Neutral comparison (`layout: "compare-neutral"`): Identical border weight and muted neutral badges (`A` vs `B`) so neither choice is visually favored prematurely.
   - Transformation (`layout: "before-after"`): Muted `surface` for Before → crisp high-contrast `accent` frame + directional arrow for After.

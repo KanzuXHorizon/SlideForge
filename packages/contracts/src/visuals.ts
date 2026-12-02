@@ -25,6 +25,12 @@ export const metricEntrySchema = z.strictObject({
   unit: safeText.max(32).optional(),
   delta: safeText.max(40).optional(),
   context: mediumText.optional(),
+  baselineValue: z.number().min(-1e12).max(1e12).optional(),
+  baselineLabel: shortLabel.optional(),
+  targetLabel: shortLabel.optional(),
+  comparator: z.enum(['<=', '>=', '=', '<', '>', '≈']).optional(),
+  kind: z.enum(['target', 'actual', 'baseline', 'estimate']).optional(),
+  emphasis: z.enum(['hero', 'standard']).optional(),
 });
 
 export const visualSeriesSchema = z.strictObject({
@@ -89,9 +95,36 @@ export const tableDataSchema = z.strictObject({
   summaryRow: z.boolean().optional(),
 });
 
+export const diagramRuleSchema = z.strictObject({
+  condition: shortLabel,
+  action: mediumText,
+  icon: z.string().regex(/^[a-z0-9-]{1,64}$/).optional(),
+});
+
 export const diagramDataSchema = z.strictObject({
   nodes: z.array(diagramNodeSchema).max(32),
   edges: z.array(diagramEdgeSchema).max(64).optional(),
+  rules: z.array(diagramRuleSchema).max(6).optional(),
+});
+
+export const timelineSegmentSchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/).optional(),
+  label: shortLabel,
+  detail: mediumText.optional(),
+  duration: z.number().positive().max(1e6).optional(),
+  kind: z.enum(['main', 'qa', 'buffer', 'milestone']).optional(),
+  owner: shortLabel.optional(),
+});
+
+export const timelineDataSchema = z.strictObject({
+  mode: z.enum(['proportional', 'sequence']).default('proportional'),
+  unit: safeText.max(24).optional(),
+  totalDuration: z.number().positive().max(1e6).optional(),
+  segments: z.array(timelineSegmentSchema).min(1).max(10),
+  sidePanel: z.strictObject({
+    title: shortLabel,
+    bullets: z.array(mediumText).min(1).max(8),
+  }).optional(),
 });
 
 export const visualDataSchema = z.strictObject({
@@ -110,6 +143,7 @@ export const visualDataSchema = z.strictObject({
   boxes: z.array(boxPlotGroupSchema).max(12).optional(),
   table: tableDataSchema.optional(),
   diagram: diagramDataSchema.optional(),
+  timeline: timelineDataSchema.optional(),
   venn: z.strictObject({
     intersections: z.array(z.strictObject({
       setIds: z.array(z.uuid()).min(2).max(4)

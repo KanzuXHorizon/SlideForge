@@ -9,7 +9,7 @@ Capture these parameters before outlining slides:
 - **Audience & Expertise**: Executive, peer researchers, students, engineers, or general public. Match terminology and conceptual density.
 - **Language & Script**: `en-US` or `vi-VN` (or explicit `bilingual`). Plan slightly shorter headlines in Vietnamese to accommodate diacritics and longer multi-syllable phrases.
 - **Duration & Pacing**: ~1–2 minutes per slide for live talks (default **6–12 slides** when structure allows, one focused core idea per slide, zero filler slides); never cram 5 minutes of speech onto 1 slide.
-- **Constraints & Rubrics**: Required footer/author line, grading rubric items, or verbatim speaker notes.
+- **Constraints & Rubrics**: Required slide count (pass `includeCover: false` to `generate_deck` or build exact N slides directly without an unrequested cover), exact-title locks vs flexible takeaway copy, required footer/author line, grading rubric items, or verbatim speaker notes.
 - **Existing-Deck Adaptation**: When tailoring an archival presentation for a new audience, back up (`create_backup`) or copy it (`import_deck`) rather than overwriting the source in place; preserve existing Brand Kit, fonts, and validated facts.
 
 ## 2. Narrative Arcs by Presentation Type
@@ -25,27 +25,32 @@ Do not force personal stories, academic papers, or architecture reviews into a s
 | Product Strategy / Proposal | Status Quo & Friction → Before → After Shift → Roadmap / Milestones → Decision Request |
 | Educational Lecture | Learning Objective → Intuitive Example → Formal Concept (`math` / diagram) → Practice / Summary |
 
-## 3. Source-Grounding Discipline
+## 3. Source-Grounding & Exact-vs-Flexible Copy Discipline
 
 Classify every claim mentally before placing it on a slide:
+- **Exact-locked copy & counts**: When the user specifies an exact title, exact slide count, or exact wording/metrics, preserve them verbatim without adding an extra cover slide or inventing extra claims.
+- **Baseline vs Target vs Achieved**: Explicitly tag unmeasured targets (`kind: "target"`, `baselineValue` distinct from `value`) and never invent achieved empirical results.
 - **User-supplied facts & personal stories**: Preserve meaning, tone, and specific examples verbatim where required.
 - **Verified dataset rows**: Represent exact numbers, units, and missing gaps (`null`) faithfully.
 - **Assistant-generated framing**: Allowed only for concise structural headings, transitions, or clearly labeled illustrative examples—never disguised as empirical data, grades, citations, or quotes.
 
 If data is missing, do NOT invent `87%` or `n = 500` to make a chart slide look busy. Switch to a qualitative narrative or conceptual layout instead.
 
-## 4. Semantic Slide Blueprint
+## 4. Semantic `SlideIntent` Blueprint & Candidate Tradeoffs
 
-Before calling `create_slide` / `batch_commands`, define a compact blueprint per slide:
+Before calling `create_slide` / `batch_commands`, define a compact `SlideIntent` blueprint per slide (including at least 2 candidate archetypes when ambiguity exists, then compare via `preview_commands` before committing):
 
 ```yaml
 slide: 3
 role: Concrete application
 objective: Contrast multitasking against finishing one task before starting the next
 main_message: Pick one task, finish it, then move on
-visual_archetype: flow_chart (icon-above nodes, 1 active + 4 planned)
+exact_title_locked: false
+data_status: qualitative
+candidates: [flow_chart (icon-above, 1 active), stackDiagram (priority-focus)]
+chosen_archetype: flow_chart (icon-above nodes, 1 active + 4 planned)
 layout_mode: default
-on_slide_text: Title + subtitle framing + 5 task labels with short state cues
+on_slide_text: Title + short framing body (never echo title) + 5 task labels
 speaker_notes: Verbatim spoken script + delivery cue (kept out of slide body)
 density_target: Low-to-moderate (scannable in <4 seconds)
 ```

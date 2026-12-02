@@ -18,14 +18,14 @@ Select templates and `layout` modes from content meaning—never pick randomly, 
 | Sequential steps (linear, 3–6 stages) | `step_chevrons`, `step_boxes`, `sequence` | `default` | `textBoxGrid` (loses order) |
 | Directed workflow / branching / focus vs set-aside | `flow_chart` (`variant: "icon-above"` or `"decision"`) | `default`, `split-left`, `split-right` | Bare unstyled rectangle chains without status/icons |
 | System topology (API, service, queue, DB) | `architecture` | `default`, `split-left`, `split-right` | Generic bullet list |
-| Time-ordered milestones | `timeline` or `gantt_chart` | `default`, `split-left` | `cycle_diagram` |
+| Time-ordered milestones or timed pacing | `timeline` (`visualData.timeline` proportional durations + optional `sidePanel` / `kind: "qa"`) or `gantt_chart` | `default`, `split-left` | `cycle_diagram` or equal-spaced nodes when durations differ |
 | Cyclical feedback loop | `cycle_diagram` or `step_circular` | `default` | `step_chevrons` |
 | Set overlap / shared scope | `vennDiagram` (explicit `visualData.venn.intersections`) | `default` | Fake overlapping circles without declared intersections |
 | Quantitative comparison / ranking | `chart_column`, `chart_bar`, `arrow_bars` | `default`, `split-left`, `split-right` | `chart_pie` for >5 items |
 | Trend over time (with optional gaps) | `chart_line`, `chart_area` | `default`, `split-left`, `split-right` | `chart_column` when continuity matters |
 | Cumulative bridge (start → +/- → subtotal → total) | `chart_waterfall` (`visualData.waterfall`) | `default`, `split-left`, `split-right` | Standard bar chart |
 | Exact multi-attribute matrix | `table-v2` | `default`, `split-left`, `split-right` | Dense multi-line cards |
-| Key measured metrics | `big-numbers` (2–6) or `action-number` (1 hero) | `default`, `split-left`, `split-right` | Charts with 1 data point |
+| Key measured metrics or baseline-vs-target KPIs | `big-numbers` (supports `baselineValue`, `comparator`, `kind`, `emphasis`, + optional `visualData.table`) or `action-number` | `default`, `split-left`, `split-right` | Charts with 1 data point or buried KPI prose |
 | Strong closing statement / manifesto | `headline2` (add `items` + `visualData.subtitle`) | `default` (dark), `light` (paper), or `manifesto` (`76px`/`92px` display + hairline rule) | Empty slide with only a 54px title |
 | Quotations & attribution | `user_testimonial` | `default` | `textlist` |
 | Research protocol summary | `research-method`, `citation-list`, `math`, `code` | `default`, `split-left`, `split-right` | Generic cards |

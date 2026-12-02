@@ -16,7 +16,7 @@ import type { SvgPlayback } from '@slideforge/renderer';
 import { inspectTextGeometry } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
-import { iconCount, searchIcons as searchLucideIcons, validateChartData } from '@slideforge/visuals';
+import { iconCount, searchIcons as searchLucideIcons, validateChartData, validateTimelineData } from '@slideforge/visuals';
 import { Artifacts } from './artifacts.js';
 import { compileSlide, type CompileContext } from './compile.js';
 import { JobManager } from './jobs.js';
@@ -36,7 +36,8 @@ export { writeDatabaseSnapshot } from '@slideforge/storage';
 export { maxArchiveBytes } from '@slideforge/importer';
 
 function chartCritiqueIssues(slide: Slide): CritiqueIssue[] {
-  return validateChartData(slide).map((issue) => ({ ...issue, category: 'communication', severity: 'error' }));
+  return [...validateChartData(slide), ...validateTimelineData(slide)]
+    .map((issue) => ({ ...issue, category: 'communication', severity: 'error' }));
 }
 
 function deterministicUuid(seed: string) {
@@ -383,7 +384,7 @@ export class Studio {
   inspectQuality(slide: Slide, locale: LocaleTag = 'en-US', deckTheme?: Deck['theme'], context?: CompileContext) {
     const scene = compileSlide(slide, undefined, locale, deckTheme, context);
     const quality = validateSlideQuality(slide, scene);
-    const chart = validateChartData(slide);
+    const chart = [...validateChartData(slide), ...validateTimelineData(slide)];
     return { ok: quality.ok && chart.length === 0, diagnostics: [...quality.diagnostics, ...chart] };
   }
 
@@ -438,7 +439,7 @@ export class Studio {
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag, deckTheme?: Deck['theme']): { renderSha256?: string; issue?: string } {
-    const [chartIssue] = validateChartData(slide);
+    const [chartIssue] = [...validateChartData(slide), ...validateTimelineData(slide)];
     if (chartIssue) return { issue: chartIssue.code };
     const theme = resolveSlideTheme(deckTheme);
     const plan = planSlide(slide, theme.displayFont);

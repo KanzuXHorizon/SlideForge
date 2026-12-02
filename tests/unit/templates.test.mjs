@@ -455,3 +455,188 @@ test('negative boundaries: 0.25em tracking and compare-neutral clear anti-slop w
   assert.ok(badgePill && badgePill.width > 120, `Expected dynamically sized badge pill > 120px, got ${badgePill?.width}`);
   assert.ok(!neutralCompiled.marks.some((m) => m.kind === 'text' && m.truncated));
 });
+
+test('proportional duration timeline sizes segments by duration, separates Q&A, validates sums, and marks unscaled sequences', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const aifTimelineSlide = {
+      id: 'timeline-prop-1',
+      title: 'Phân vai 5 thành viên & Peer Feedback',
+      body: '6 phút trình bày + 3 phút Q&A',
+      rows: [],
+      template: { id: 'timeline' },
+      visualData: {
+        timeline: {
+          mode: 'proportional',
+          unit: 'phút',
+          totalDuration: 6,
+          segments: [
+            { id: 's1', label: 'Nguyễn Q. Đạt', detail: 'Mở đầu & Phạm vi', duration: 1, kind: 'main' },
+            { id: 's2', label: 'Nguyễn T. Hảo', detail: 'AI Workflow & Demo', duration: 2, kind: 'main' },
+            { id: 's3', label: 'Nguyễn B. Thiên', detail: 'Baseline & KPI', duration: 1, kind: 'main' },
+            { id: 's4', label: 'Ngân G. Hòa', detail: 'Bộ lọc & Rủi ro', duration: 1, kind: 'main' },
+            { id: 's5', label: 'Trương M. Quân', detail: 'Tổng kết', duration: 1, kind: 'main' },
+            { id: 'qa', label: 'Hỏi đáp (Q&A)', detail: 'Phản biện nhóm', duration: 3, kind: 'qa' },
+          ],
+          sidePanel: {
+            title: 'Đã chỉnh sửa sau Peer Feedback',
+            bullets: [
+              'Thêm ẩn danh dữ liệu thành placeholder',
+              'Cố định cặp người đo kiểm, Brief & Rubric',
+              'Thu gọn demo live còn 1 vòng (Vòng 2)',
+            ],
+          },
+        },
+      },
+    };
+
+    const scene = compileSlide(aifTimelineSlide, undefined, 'vi-VN');
+    const segBars = scene.marks.filter((m) => m.kind === 'rect' && m.targetId?.startsWith('timeline-seg:'));
+    assert.equal(segBars.length, 6, 'Expected 6 proportional segment bars (5 main + 1 Q&A)');
+    const s1Bar = segBars.find((m) => m.targetId === 'timeline-seg:s1');
+    const s2Bar = segBars.find((m) => m.targetId === 'timeline-seg:s2');
+    const qaBar = segBars.find((m) => m.targetId === 'timeline-seg:qa');
+    assert.ok(s1Bar && s2Bar && qaBar);
+    // 2p segment must be ~2x width of 1p segment; 3p Q&A must be ~3x width of 1p segment
+    assert.ok(Math.abs(s2Bar.width / s1Bar.width - 2) < 0.15, `Expected 2:1 ratio, got ${s2Bar.width}/${s1Bar.width}`);
+    assert.ok(Math.abs(qaBar.width / s1Bar.width - 3) < 0.2, `Expected 3:1 Q&A ratio, got ${qaBar.width}/${s1Bar.width}`);
+    const quality = studio.inspectQuality(aifTimelineSlide, 'vi-VN');
+    assert.equal(quality.ok, true, JSON.stringify(quality.diagnostics));
+    assert.ok(!scene.marks.some((m) => m.kind === 'text' && m.truncated));
+
+    // Perturbation test with unrelated durations (3 / 7 / 2)
+    const workshopSlide = {
+      id: 'timeline-prop-2',
+      title: 'Workshop Pacing',
+      body: '12-minute module breakdown',
+      rows: [],
+      template: { id: 'timeline' },
+      visualData: {
+        timeline: {
+          mode: 'proportional',
+          unit: 'min',
+          totalDuration: 12,
+          segments: [
+            { id: 'a', label: 'Setup', duration: 3 },
+            { id: 'b', label: 'Deep Dive', duration: 7 },
+            { id: 'c', label: 'Debrief', duration: 2 },
+          ],
+        },
+      },
+    };
+    const wScene = compileSlide(workshopSlide, undefined, 'en-US');
+    const wBars = wScene.marks.filter((m) => m.kind === 'rect' && m.targetId?.startsWith('timeline-seg:'));
+    assert.equal(wBars.length, 3);
+    const ratioBA = wBars[1].width / wBars[0].width;
+    assert.ok(Math.abs(ratioBA - 7 / 3) < 0.15, `Expected 7/3 ratio, got ${ratioBA}`);
+    assert.equal(studio.inspectQuality(workshopSlide, 'en-US').ok, true);
+
+    // Ordered sequence without durations explicitly discloses not-to-scale
+    const unscaledSlide = sampleSlideForTemplate('timeline', 'en-US');
+    const unscaledScene = compileSlide(unscaledSlide, undefined, 'en-US');
+    assert.ok(unscaledScene.marks.some((m) => m.kind === 'text' && /not to time scale/i.test(m.text)),
+      'Expected explicit not-to-scale disclosure on unscaled sequence timeline');
+
+    // EN proportional timeline with Q&A uses English summary ("main")
+    const enQaScene = compileSlide({
+      ...workshopSlide,
+      visualData: {
+        timeline: {
+          ...workshopSlide.visualData.timeline,
+          totalDuration: 15,
+          segments: [
+            ...workshopSlide.visualData.timeline.segments,
+            { id: 'q', label: 'Q&A', duration: 3, kind: 'qa' },
+          ],
+        },
+      },
+    }, undefined, 'en-US');
+    assert.ok(enQaScene.marks.some((m) => m.kind === 'text' && /\b12 min main \+ 3 min Q&A = 15 min\b/.test(m.text)),
+      'Expected English proportional summary with main + Q&A');
+
+    // Mismatched totalDuration is flagged
+    const badSumSlide = {
+      ...workshopSlide,
+      visualData: { timeline: { ...workshopSlide.visualData.timeline, totalDuration: 99 } },
+    };
+    const badQuality = studio.inspectQuality(badSumSlide, 'en-US');
+    assert.ok(badQuality.diagnostics.some((d) => d.code === 'TIMELINE_DURATION_MISMATCH'), JSON.stringify(badQuality));
+  } finally {
+    studio.close();
+  }
+});
+
+test('critique flags redundant title/subtitle/body copy while allowing distinct signposting', () => {
+  const echoSlide = {
+    id: 'redundant-1',
+    title: 'Sơ đồ AI Workflow và Bộ lọc con người',
+    body: 'Sơ đồ AI Workflow và Bộ lọc con người.',
+    rows: [],
+    template: { id: 'standard' },
+    visualData: { subtitle: 'Quy trình 4 bước từ Event Brief đến Bộ lọc' },
+  };
+  const echoScene = compileSlide(echoSlide, undefined, 'vi-VN');
+  const echoCritique = critiqueSlideDesign(echoSlide, echoScene, [], 'vi-VN');
+  assert.ok(echoCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
+    `Expected REDUNDANT_COPY for echoed title/body: ${JSON.stringify(echoCritique.issues)}`);
+
+  const dupSubSlide = {
+    id: 'redundant-2',
+    title: 'Key Risks & Mitigation Plan',
+    body: 'Four operational risks and offline fallbacks',
+    rows: [],
+    template: { id: 'standard' },
+    visualData: { subtitle: 'Four operational risks and offline fallbacks.' },
+  };
+  const dupScene = compileSlide(dupSubSlide, undefined, 'en-US');
+  const dupCritique = critiqueSlideDesign(dupSubSlide, dupScene, [], 'en-US');
+  assert.ok(dupCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
+    `Expected REDUNDANT_COPY for echoed body/subtitle: ${JSON.stringify(dupCritique.issues)}`);
+
+  const cleanSlide = {
+    id: 'non-redundant-1',
+    title: 'Revenue grew 33% QoQ in Q4',
+    body: 'Driven by enterprise renewals across APAC.',
+    rows: [],
+    template: { id: 'standard' },
+    visualData: { subtitle: 'Q4 OVERVIEW' },
+  };
+  const cleanScene = compileSlide(cleanSlide, undefined, 'en-US');
+  const cleanCritique = critiqueSlideDesign(cleanSlide, cleanScene, [], 'en-US');
+  assert.ok(!cleanCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
+    `Unexpected REDUNDANT_COPY on distinct copy: ${JSON.stringify(cleanCritique.issues)}`);
+});
+
+test('critique flags TIMELINE_SCALE_MISMATCH on mismatched totalDuration and clears aligned sums', () => {
+  const badTimeline = {
+    id: 'tl-mismatch-1',
+    title: 'Session Schedule',
+    body: 'Allocated block timing across three stages.',
+    rows: [],
+    template: { id: 'timeline' },
+    visualData: {
+      timeline: {
+        mode: 'proportional',
+        unit: 'min',
+        totalDuration: 30,
+        segments: [
+          { id: 's1', label: 'Intro', duration: 5, kind: 'main' },
+          { id: 's2', label: 'Build', duration: 10, kind: 'main' },
+        ],
+      },
+    },
+  };
+  const badScene = compileSlide(badTimeline, undefined, 'en-US');
+  const badCritique = critiqueSlideDesign(badTimeline, badScene, [], 'en-US');
+  assert.ok(badCritique.issues.some((i) => i.code === 'TIMELINE_SCALE_MISMATCH'),
+    `Expected TIMELINE_SCALE_MISMATCH, got ${JSON.stringify(badCritique.issues)}`);
+
+  const okTimeline = {
+    ...badTimeline,
+    visualData: { timeline: { ...badTimeline.visualData.timeline, totalDuration: 15 } },
+  };
+  const okScene = compileSlide(okTimeline, undefined, 'en-US');
+  const okCritique = critiqueSlideDesign(okTimeline, okScene, [], 'en-US');
+  assert.ok(!okCritique.issues.some((i) => i.code === 'TIMELINE_SCALE_MISMATCH'),
+    `Unexpected TIMELINE_SCALE_MISMATCH on matching sum: ${JSON.stringify(okCritique.issues)}`);
+});

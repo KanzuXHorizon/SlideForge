@@ -35,6 +35,7 @@ export type SlideThemeSpec = {
   ink: string;
   muted: string;
   accent: string;
+  accentAccessible: string;
   accentSoft: string;
   onAccent: string;
   positive: string;
@@ -98,6 +99,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     ink: '#0B2545',
     muted: '#475569',
     accent: '#A83C08',
+    accentAccessible: '#A83C08',
     accentSoft: '#F5E3D7',
     onAccent: '#FFFFFF',
     positive: '#166534',
@@ -132,6 +134,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     ink: '#1C1917',
     muted: '#57534E',
     accent: '#9A3412',
+    accentAccessible: '#9A3412',
     accentSoft: '#F5E1D4',
     onAccent: '#FFFFFF',
     positive: '#3F6212',
@@ -166,6 +169,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     ink: '#0F172A',
     muted: '#475569',
     accent: '#1D4ED8',
+    accentAccessible: '#1D4ED8',
     accentSoft: '#DBEAFE',
     onAccent: '#FFFFFF',
     positive: '#0F766E',
@@ -200,6 +204,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     ink: '#0F172A',
     muted: '#475569',
     accent: '#0F766E',
+    accentAccessible: '#0F766E',
     accentSoft: '#CCFBF1',
     onAccent: '#FFFFFF',
     positive: '#0F766E',
@@ -234,6 +239,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     ink: '#111111',
     muted: '#4A4640',
     accent: '#B91C1C',
+    accentAccessible: '#B91C1C',
     accentSoft: '#FDE8E8',
     onAccent: '#FFFFFF',
     positive: '#166534',
@@ -268,6 +274,7 @@ export const slideThemes: Record<SlideThemeId, SlideThemeSpec> = {
     ink: '#F1F5F9',
     muted: '#94A3B8',
     accent: '#F59E0B',
+    accentAccessible: '#F59E0B',
     accentSoft: '#451A03',
     onAccent: '#0B1220',
     positive: '#34D399',
@@ -352,18 +359,34 @@ export function wcagContrastRatio(foregroundHex: string, backgroundHex: string):
   return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
 }
 
+function computeAccessibleAccent(accent: string, bg: string, surface: string, ink: string): string {
+  if (wcagContrastRatio(accent, bg) >= 4.5 && wcagContrastRatio(accent, surface) >= 4.5) return accent;
+  for (let step = 1; step <= 20; step++) {
+    const candidate = mixHex(accent, ink, 1 - step * 0.05);
+    if (wcagContrastRatio(candidate, bg) >= 4.5 && wcagContrastRatio(candidate, surface) >= 4.5) return candidate;
+  }
+  return ink;
+}
+
 export function resolveSlideTheme(theme?: { id?: string; accent?: string; background?: string }): SlideThemeSpec {
   const mappedId = theme?.id ? (legacyThemeAlias[theme.id] ?? theme.id) : 'academic-professional';
   const base = (mappedId in slideThemes ? slideThemes[mappedId as SlideThemeId] : slideThemes['academic-professional']);
   if (!theme?.accent && !theme?.background) return base;
   const bg = theme.background ?? base.background;
-  const accent = theme.accent ?? base.accent;
-  const safeAccent = wcagContrastRatio(accent, bg) >= 3.0 ? accent : base.accent;
+  const rawAccent = theme.accent?.trim();
+  const validAccent = rawAccent && parseHex(rawAccent) ? rawAccent.toUpperCase() : base.accent;
+  const safeAccent = wcagContrastRatio(validAccent, bg) >= 1.5 ? validAccent : base.accent;
   const safeOnAccent = wcagContrastRatio('#FFFFFF', safeAccent) >= 4.5 ? '#FFFFFF' : '#0B1220';
+  const accentAccessible = computeAccessibleAccent(safeAccent, bg, base.surface, base.ink);
+  const accentSoft = softTint(safeAccent, bg, base.isDark);
+  const series0 = wcagContrastRatio(safeAccent, bg) >= 3.0 ? safeAccent : accentAccessible;
   return {
     ...base,
     background: bg,
     accent: safeAccent,
+    accentAccessible,
+    accentSoft,
     onAccent: safeOnAccent,
+    series: [series0, base.series[1], base.series[2], base.series[3], base.series[4], base.series[5]] as const,
   };
 }

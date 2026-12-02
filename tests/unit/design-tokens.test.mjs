@@ -107,3 +107,15 @@ test('mixHex and softTint produce deterministic bounded blends and fall back cle
   assert.equal(softTint('#0F766E', '#F7F6F3', false), mixHex('#0F766E', '#F7F6F3', 0.14));
   assert.equal(softTint('#0F766E', '#0B1220', true), mixHex('#0F766E', '#0B1220', 0.24));
 });
+
+test('custom bright brand accent preserves accent, computes WCAG onAccent & accentAccessible, and avoids stale mint accentSoft', () => {
+  const branded = resolveSlideTheme({ id: 'scientific-research', accent: '#F37021', background: '#FFFFFF' });
+  assert.equal(branded.accent, '#F37021');
+  assert.equal(branded.onAccent, '#0B1220');
+  assert.ok(wcagContrastRatio(branded.onAccent, branded.accent) >= 4.5);
+  assert.ok(branded.accentAccessible, 'Expected accentAccessible token');
+  assert.ok(wcagContrastRatio(branded.accentAccessible, branded.background) >= 4.5, `accentAccessible ${branded.accentAccessible} contrast on bg`);
+  assert.ok(wcagContrastRatio(branded.accentAccessible, branded.surface) >= 4.5, `accentAccessible ${branded.accentAccessible} contrast on surface`);
+  assert.notEqual(branded.accentSoft, '#CCFBF1', 'Stale mint accentSoft must not leak when custom accent is applied');
+  assert.equal(branded.accentSoft, softTint('#F37021', '#FFFFFF', false));
+});

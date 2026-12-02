@@ -1,4 +1,5 @@
 import { resolveTableData, tableLimits, type LocaleTag, type Slide } from '@slideforge/contracts';
+import { measureText, type FontWeight } from '@slideforge/design-tokens';
 import type { Mark, Rect, TableGrid } from '@slideforge/scene';
 import {
   contrastTextFor,
@@ -10,9 +11,103 @@ import {
   type SlideThemeSpec,
 } from './shared.js';
 
-function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
+function computeProportionalColWidths(
+  headers: string[],
+  rows: Array<Array<string | number | null>>,
+  locale: LocaleTag,
+  availW: number,
+  bodySize: number,
+): number[] {
+  const cols = Math.max(1, headers.length);
+  if (cols === 1) return [availW];
+  const pad = 36;
+  const minW = Math.min(Math.max(115, availW * 0.13), Math.floor(availW / cols));
+  const maxW = Math.max(availW / cols, availW * 0.6);
+  const desired = headers.map((header, ci) => {
+    const headerW = measureText(header.normalize('NFC'), 22, 700).width + pad;
+    let maxCellW = headerW;
+    for (const row of rows) {
+      const cell = row[ci];
+      const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell, 12) : cell;
+      const w = measureText(text.normalize('NFC'), bodySize, ci === 0 ? 600 : 400).width + pad;
+      if (w > maxCellW) maxCellW = w;
+    }
+    return Math.max(minW, Math.min(availW * 0.72, maxCellW));
+  });
+
+  // Iterative water-filling so min/max column bounds hold and widths sum strictly to availW.
+  const widths = new Array<number>(cols).fill(0);
+  const fixed = new Array<boolean>(cols).fill(false);
+  let remainingW = availW;
+  let remainingDesired = desired.reduce((sum, w) => sum + w, 0);
+
+  for (let iter = 0; iter < cols; iter += 1) {
+    let clampedAny = false;
+    for (let ci = 0; ci < cols; ci += 1) {
+      if (fixed[ci]) continue;
+      const raw = remainingDesired > 0 ? (desired[ci]! / remainingDesired) * remainingW : remainingW / Math.max(1, cols - iter);
+      if (raw < minW) {
+        widths[ci] = minW;
+        fixed[ci] = true;
+        clampedAny = true;
+      } else if (raw > maxW) {
+        widths[ci] = maxW;
+        fixed[ci] = true;
+        clampedAny = true;
+      }
+    }
+    if (!clampedAny) break;
+    remainingW = availW - widths.reduce((sum, w, ci) => sum + (fixed[ci] ? w : 0), 0);
+    remainingDesired = desired.reduce((sum, w, ci) => sum + (fixed[ci] ? 0 : w), 0);
+  }
+
+  for (let ci = 0; ci < cols; ci += 1) {
+    if (!fixed[ci]) {
+      widths[ci] = remainingDesired > 0 ? (desired[ci]! / remainingDesired) * remainingW : remainingW / Math.max(1, cols);
+    }
+  }
+  const rounded = widths.map((w) => Math.round(w));
+  const diff = availW - rounded.reduce((sum, w) => sum + w, 0);
+  if (diff !== 0) {
+    let widest = 0;
+    for (let ci = 1; ci < cols; ci += 1) if (rounded[ci]! > rounded[widest]!) widest = ci;
+    rounded[widest] = Math.max(minW, rounded[widest]! + diff);
+  }
+  return rounded;
+}
+
+function splitCellLines(
+  text: string,
+  maxWidth: number,
+  size: number,
+  weight: FontWeight,
+  maxLines: number,
+): string[] {
+  const words = text.normalize('NFC').trim().split(/\s+/u).filter(Boolean);
+  if (!words.length) return [''];
+  const lines: string[] = [];
+  let current = '';
+  for (let idx = 0; idx < words.length; idx += 1) {
+    const word = words[idx]!;
+    const candidate = current ? `${current} ${word}` : word;
+    if (!current || measureText(candidate, size, weight).width <= maxWidth) {
+      current = candidate;
+    } else if (lines.length + 1 < maxLines) {
+      lines.push(current);
+      current = word;
+    } else {
+      // Push remaining words into the final line so makeText ellipsis-truncates cleanly if still wider.
+      current = `${current} ${words.slice(idx).join(' ')}`;
+      break;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const table = resolveTableData(slide, locale);
-  const cols = table.headers.length;
+  const cols = Math.max(1, table.headers.length);
   const rows = table.rows.slice(0, tableLimits.displayedRows);
   const source = slide.visualData?.sourceLabel?.trim();
   const omittedRows = table.rows.length - rows.length;
@@ -21,57 +116,155 @@ function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
     : `Showing ${rows.length} of ${table.rows.length} rows`) : undefined;
   const footer = [source, rowLimit].filter(Boolean).join(' · ');
   const sourceReserve = footer ? 42 : 0;
-  const colW = (slot.width - 48) / Math.max(1, cols);
-  const rowH = Math.min(72, (slot.height - 48 - sourceReserve) / (rows.length + 1));
-  const tableBoxH = Math.min(slot.height, Math.round(48 + (rows.length + 1) * rowH + sourceReserve));
+  const availW = slot.width - 48;
+  const availH = Math.max(180, slot.height - 48 - sourceReserve);
   const x0 = slot.x + 24;
   const y0 = slot.y + 24;
+
+  const headerSize = 22;
+  const headerLineH = 29;
+  const bodySize = rows.length >= 6 ? 20 : 21;
+  const bodyLineH = Math.round(bodySize * 1.35);
+  const colWidths = computeProportionalColWidths(table.headers, rows, locale, availW, bodySize);
+  const colStarts: number[] = [];
+  let cursorX = x0;
+  for (const w of colWidths) {
+    colStarts.push(cursorX);
+    cursorX += w;
+  }
+
+  const headerWrapped = table.headers.map((text, ci) =>
+    splitCellLines(text, Math.max(40, colWidths[ci]! - 28), headerSize, 700, 2));
+  const rowWrapped = rows.map((row, ri) => {
+    const isHighlighted = table.highlightRow === ri;
+    const isSummary = Boolean(table.summaryRow) && ri === table.rows.length - 1;
+    return table.headers.map((_, ci) => {
+      const cell = row[ci];
+      const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell, 12) : cell;
+      const bold = ci === 0 || isHighlighted || isSummary;
+      return {
+        raw: text,
+        numeric: typeof cell === 'number',
+        bold,
+        lines: splitCellLines(text, Math.max(40, colWidths[ci]! - 28), bodySize, bold ? 700 : 400, 3),
+      };
+    });
+  });
+
+  const naturalHeaderH = Math.max(52, Math.max(...headerWrapped.map((l) => l.length)) * headerLineH + 22);
+  const naturalRowHeights = rowWrapped.map((cells) => {
+    const maxLines = Math.max(1, ...cells.map((c) => c.lines.length));
+    return Math.max(48, maxLines * bodyLineH + 22);
+  });
+  const totalNaturalH = naturalHeaderH + naturalRowHeights.reduce((sum, h) => sum + h, 0);
+
+  let headerH = naturalHeaderH;
+  let rowHeights = [...naturalRowHeights];
+  if (totalNaturalH > availH) {
+    const scale = availH / totalNaturalH;
+    headerH = Math.max(38, Math.floor(naturalHeaderH * scale));
+    const remH = Math.max(40 * rows.length, availH - headerH);
+    const bodySum = naturalRowHeights.reduce((sum, h) => sum + h, 0) || 1;
+    rowHeights = naturalRowHeights.map((h) => Math.max(38, Math.floor((h / bodySum) * remH)));
+  } else {
+    // Gently distribute modest breathing room without stretching a 3-row table over excessive whitespace.
+    const extraPerRow = Math.min(14, Math.floor((availH - totalNaturalH) / (rows.length + 1)));
+    headerH += extraPerRow;
+    rowHeights = rowHeights.map((h) => h + extraPerRow);
+  }
+
+  const allRowHeights = [headerH, ...rowHeights];
+  const gridHeight = allRowHeights.reduce((sum, h) => sum + h, 0);
+  const avgRowH = gridHeight / Math.max(1, allRowHeights.length);
+  const tableBoxH = Math.min(slot.height, Math.round(48 + gridHeight + sourceReserve));
+
   const grid: TableGrid = {
-    x: x0, y: y0, width: slot.width - 48, height: (rows.length + 1) * rowH,
-    rowHeight: rowH, omittedRows, border: theme.border, rows: [],
+    x: x0, y: y0, width: availW, height: gridHeight,
+    rowHeight: avgRowH, colWidths, rowHeights: allRowHeights,
+    omittedRows, border: theme.border, rows: [],
   };
   const marks: Mark[] = [{ ...surfaceBox({ ...slot, height: tableBoxH }, theme, 'table'), tableGrid: grid }];
   const headerFill = theme.accent;
   const headerInk = contrastTextFor(headerFill);
   marks.push({
-    kind: 'rect', x: x0, y: y0, width: slot.width - 48, height: rowH,
+    kind: 'rect', x: x0, y: y0, width: availW, height: headerH,
     radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill: headerFill, targetId: 'table',
   });
-  function addCell(row: TableGrid['rows'][number], ci: number, text: string, y: number, bg: string, color: string, bold: boolean, size: number, numeric = false) {
+
+  function addCellLines(
+    row: TableGrid['rows'][number],
+    ci: number,
+    text: string,
+    lines: string[],
+    y: number,
+    rh: number,
+    bg: string,
+    color: string,
+    bold: boolean,
+    size: number,
+    lineHeight: number,
+    numeric = false,
+  ) {
     const align = table.align?.[ci] ?? 'left';
     const al = align === 'right' ? 'end' : align === 'center' ? 'middle' : 'start';
-    const tx = al === 'end' ? x0 + (ci + 1) * colW - 18 : al === 'middle' ? x0 + ci * colW + colW / 2 : x0 + ci * colW + 18;
+    const cw = colWidths[ci]!;
+    const cx = colStarts[ci]!;
+    const tx = al === 'end' ? cx + cw - 14 : al === 'middle' ? cx + cw / 2 : cx + 14;
     row.push({ text, align, fill: bg, color, bold });
-    marks.push(makeText(text, tx, y + rowH / 2 + 8, size, { align: al, weight: bold ? 700 : 400, tabularNums: numeric || al === 'end',
-      fill: color, maxWidth: colW - 28, backgroundFill: bg, targetId: 'table' }));
+    const count = lines.length;
+    const firstBaseline = count === 1
+      ? y + rh / 2 + Math.round(size * 0.34)
+      : y + (rh - (count - 1) * lineHeight) / 2 + Math.round(size * 0.32);
+    lines.forEach((line, li) => {
+      marks.push(makeText(line, tx, firstBaseline + li * lineHeight, size, {
+        align: al,
+        weight: bold ? 700 : 400,
+        tabularNums: numeric || al === 'end',
+        fill: color,
+        maxWidth: li === count - 1 ? cw - 28 : undefined,
+        backgroundFill: bg,
+        targetId: 'table',
+      }));
+    });
   }
+
   const header: TableGrid['rows'][number] = [];
   grid.rows.push(header);
-  table.headers.forEach((text, ci) => addCell(header, ci, text, y0, headerFill, headerInk, true, 24));
+  table.headers.forEach((text, ci) =>
+    addCellLines(header, ci, text, headerWrapped[ci]!, y0, headerH, headerFill, headerInk, true, headerSize, headerLineH));
+
+  let rowY = y0 + headerH;
   rows.forEach((row, ri) => {
-    const ry = y0 + (ri + 1) * rowH;
+    const ry = rowY;
+    const rh = rowHeights[ri]!;
+    rowY += rh;
     const isHighlighted = table.highlightRow === ri;
     const isSummary = Boolean(table.summaryRow) && ri === table.rows.length - 1;
     const bg = isHighlighted ? theme.accentSoft : ri % 2 === 0 ? theme.background : theme.surfaceAlt;
     const cellInk = isHighlighted ? contrastTextFor(theme.accentSoft) : theme.ink;
-    marks.push({ kind: 'rect', x: x0, y: ry, width: slot.width - 48, height: rowH, fill: bg, targetId: 'table' });
+    marks.push({ kind: 'rect', x: x0, y: ry, width: availW, height: rh, fill: bg, targetId: 'table' });
     if (isSummary) {
-      marks.push({ kind: 'line', x1: x0, y1: ry, x2: x0 + slot.width - 48, y2: ry, stroke: theme.ink, strokeWidth: 2, targetId: 'table' });
+      marks.push({ kind: 'line', x1: x0, y1: ry, x2: x0 + availW, y2: ry, stroke: theme.ink, strokeWidth: 2, targetId: 'table' });
     } else {
-      marks.push({ kind: 'line', x1: x0, y1: ry + rowH, x2: x0 + slot.width - 48, y2: ry + rowH, stroke: theme.border, strokeWidth: 1, targetId: 'table' });
+      marks.push({ kind: 'line', x1: x0, y1: ry + rh, x2: x0 + availW, y2: ry + rh, stroke: theme.border, strokeWidth: 1, targetId: 'table' });
     }
     const gridRow: TableGrid['rows'][number] = [];
     grid.rows.push(gridRow);
-    table.headers.forEach((_, ci) => {
-      const cell = row[ci];
-      const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell, 12) : cell;
-      addCell(gridRow, ci, text, ry, bg, cellInk, ci === 0 || isHighlighted || isSummary, 22, typeof cell === 'number');
+    rowWrapped[ri]!.forEach((cell, ci) => {
+      addCellLines(gridRow, ci, cell.raw, cell.lines, ry, rh, bg, cellInk, cell.bold, bodySize, bodyLineH, cell.numeric);
     });
   });
+
+  // Subtle column hairlines for clean scannability when rows wrap across multiple lines.
+  for (let ci = 1; ci < cols; ci += 1) {
+    const vx = colStarts[ci]!;
+    marks.push({ kind: 'line', x1: vx, y1: y0 + headerH, x2: vx, y2: y0 + gridHeight, stroke: theme.border, strokeWidth: 0.75, targetId: 'table' });
+  }
+
   const gridParts = marks.length;
   if (footer) {
-    marks.push(makeText(footer, x0, y0 + (rows.length + 1) * rowH + 30, 20, {
-      fill: theme.muted, maxWidth: slot.width - 48, backgroundFill: surfaceFill(theme), targetId: 'table', textRole: 'chart',
+    marks.push(makeText(footer, x0, y0 + gridHeight + 30, 20, {
+      fill: theme.muted, maxWidth: availW, backgroundFill: surfaceFill(theme), targetId: 'table', textRole: 'chart',
     }));
   }
   return marks.map((mark, index) => index < gridParts ? { ...mark, tableGridPart: true } : mark);
@@ -79,29 +272,113 @@ function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
 
 function compileGantt(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const vi = locale === 'vi-VN';
-  const nodes = slide.visualData?.diagram?.nodes ?? [
+  const nodes = (slide.visualData?.diagram?.nodes ?? [
     { id: 'g1', label: vi ? 'Lập kế hoạch' : 'Planning', start: 0, end: 30, status: 'done' as const },
     { id: 'g2', label: vi ? 'Thực địa' : 'Fieldwork', start: 25, end: 75, status: 'active' as const },
     { id: 'g3', label: vi ? 'Rà soát' : 'Review', start: 70, end: 100, status: 'planned' as const },
-  ];
+  ]).slice(0, 8);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const leftW = 320;
   const trackX = slot.x + leftW;
-  const trackW = slot.width - leftW - 48;
-  const rowH = Math.min(88, (slot.height - 64) / Math.max(1, nodes.length));
-  for (let p = 0; p <= 4; p++) {
-    const gx = trackX + (trackW * p) / 4;
-    marks.push({ kind: 'line', x1: gx, y1: slot.y + 40, x2: gx, y2: slot.y + slot.height - 24, stroke: theme.grid, strokeWidth: 1.5, targetId: 'diagram' });
-    marks.push(makeText(`${vi ? 'T' : 'W'}${p * 4}`, gx, slot.y + 32, 20, { align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
+  const trackW = Math.max(200, slot.width - leftW - 64);
+  const yTop = slot.y + 46;
+  const rowH = Math.min(84, (slot.height - 68) / Math.max(1, nodes.length));
+
+  const coords = nodes.flatMap((n) => [n.start, n.end]).filter((v): v is number => typeof v === 'number');
+  const maxRaw = coords.length ? Math.max(...coords) : 100;
+  const minRaw = coords.length ? Math.min(...coords) : 0;
+  const isSmallDomain = coords.length > 0 && maxRaw <= 24;
+  const unit = slide.visualData?.valueUnit?.trim() || (vi ? 'T' : 'W');
+
+  let domainMin = 0;
+  let domainMax = 100;
+  const ticks: Array<{ value: number; label: string }> = [];
+
+  if (isSmallDomain) {
+    domainMin = minRaw >= 1 ? Math.floor(minRaw) : Math.floor(minRaw);
+    domainMax = Math.max(domainMin + 1, Math.ceil(maxRaw));
+    const span = domainMax - domainMin;
+    const step = span > 10 ? Math.ceil(span / 8) : 1;
+    for (let t = domainMin; t <= domainMax; t += step) {
+      ticks.push({ value: t, label: `${unit}${t}` });
+    }
+    if (ticks.at(-1)?.value !== domainMax) {
+      if (domainMax - (ticks.at(-1)?.value ?? 0) < step * 0.5 && ticks.length > 1) ticks.pop();
+      ticks.push({ value: domainMax, label: `${unit}${domainMax}` });
+    }
+  } else {
+    domainMin = 0;
+    domainMax = Math.max(100, Math.ceil(maxRaw || 100));
+    for (let p = 0; p <= 4; p++) {
+      const val = (domainMax * p) / 4;
+      const tickLabel = domainMax === 100 && !slide.visualData?.valueUnit
+        ? `${unit}${p * 4}`
+        : `${unit}${Math.round(val)}`;
+      ticks.push({ value: val, label: tickLabel });
+    }
   }
-  nodes.slice(0, 6).forEach((n, idx) => {
-    const y = slot.y + 52 + idx * rowH;
-    const s = Math.max(0, Math.min(100, n.start ?? idx * 20)) / 100;
-    const e = Math.max(s + 0.08, Math.min(1, (n.end ?? (idx * 20 + 30)) / 100));
-    const fill = n.status === 'done' ? theme.positive : n.status === 'active' ? theme.accent : (theme.series[1] ?? theme.accent);
-    marks.push(makeText(n.label, slot.x + 28, y + rowH / 2 + 6, 24, { weight: 600, maxWidth: leftW - 48, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
-    marks.push({ kind: 'rect', x: trackX + s * trackW, y: y + 12, width: (e - s) * trackW, height: rowH - 24, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill, targetId: 'diagram' });
+
+  const norm = (val: number) => Math.max(0, Math.min(1, (val - domainMin) / Math.max(1e-6, domainMax - domainMin)));
+  const chartBottom = yTop + nodes.length * rowH;
+
+  ticks.forEach(({ value, label }) => {
+    const gx = trackX + norm(value) * trackW;
+    marks.push({ kind: 'line', x1: gx, y1: yTop, x2: gx, y2: chartBottom, stroke: theme.grid, strokeWidth: 1.5, targetId: 'diagram' });
+    marks.push(makeText(label, gx, slot.y + 34, 20, { align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
+  });
+
+  nodes.forEach((n, idx) => {
+    const y = yTop + idx * rowH;
+    const rowBg = idx % 2 === 1 ? theme.surfaceAlt : bg;
+    if (idx % 2 === 1) {
+      marks.push({ kind: 'rect', x: slot.x + 16, y, width: slot.width - 32, height: rowH, radius: 6, fill: rowBg, targetId: 'diagram' });
+    }
+    marks.push(makeText(n.label, slot.x + 28, y + rowH / 2 + 7, 22, { weight: 600, maxWidth: leftW - 48, fill: theme.ink, backgroundFill: rowBg, targetId: 'diagram' }));
+
+    const rawS = n.start ?? idx * 20;
+    const rawE = n.end ?? (n.role === 'milestone' || n.status === 'milestone' ? rawS : rawS + 25);
+    const isMilestone = n.role === 'milestone' || n.status === 'milestone' || (n.start !== undefined && n.end !== undefined && n.start === n.end);
+
+    if (isMilestone) {
+      const mx = trackX + norm(rawS) * trackW;
+      const my = y + rowH / 2;
+      const r = Math.min(18, Math.max(12, Math.floor((rowH - 22) / 2)));
+      marks.push({
+        kind: 'polygon',
+        points: [[mx, my - r], [mx + r, my], [mx, my + r], [mx - r, my]],
+        fill: theme.accent,
+        targetId: 'diagram',
+      });
+      const mLabel = `${unit}${rawS}`;
+      const placeLeft = norm(rawS) > 0.65;
+      marks.push(makeText(mLabel, placeLeft ? mx - r - 12 : mx + r + 12, my + 7, 20, {
+        align: placeLeft ? 'end' : 'start',
+        weight: 700,
+        tabularNums: true,
+        fill: theme.accentAccessible,
+        backgroundFill: rowBg,
+        targetId: 'diagram',
+      }));
+    } else {
+      const bx = trackX + norm(rawS) * trackW;
+      const bw = Math.max(20, (norm(rawE) - norm(rawS)) * trackW);
+      const bh = Math.max(26, rowH - 24);
+      const by = y + (rowH - bh) / 2;
+      const fill = n.status === 'done' ? theme.positive : n.status === 'active' ? theme.accent : (theme.series[1] ?? theme.accent);
+      marks.push({
+        kind: 'rect', x: bx, y: by, width: bw, height: bh,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill, targetId: 'diagram',
+      });
+      if (isSmallDomain) {
+        const rangeLabel = `${unit}${rawS}–${rawE}`;
+        if (measureText(rangeLabel, 20, 600).width + 20 <= bw) {
+          marks.push(makeText(rangeLabel, bx + bw / 2, by + bh / 2 + 7, 20, {
+            align: 'middle', weight: 600, tabularNums: true, fill: contrastTextFor(fill), backgroundFill: fill, targetId: 'diagram',
+          }));
+        }
+      }
+    }
   });
   return marks;
 }
@@ -137,7 +414,7 @@ function compileCalendarMonth(slide: Slide, slot: Rect, locale: LocaleTag, theme
     marks.push({ kind: 'rect', x, y, width: colW - 6, height: rowH - 8, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 8, fill, stroke: theme.border, strokeWidth: 1, targetId: 'calendar' });
     marks.push(makeText(String(dayNum), x + 10, y + 28, 20, { weight: 700, tabularNums: true, fill: numInk, backgroundFill: fill, targetId: 'calendar' }));
     if (ev?.[0]) {
-      marks.push(makeText(ev[0], x + 10, y + 58, 20, { fill: theme.isDark ? numInk : theme.accent, weight: 600, maxWidth: colW - 24, backgroundFill: fill, targetId: 'calendar' }));
+      marks.push(makeText(ev[0], x + 10, y + 58, 20, { fill: theme.isDark ? numInk : theme.accentAccessible, weight: 600, maxWidth: colW - 24, backgroundFill: fill, targetId: 'calendar' }));
     }
   }
   return marks;
@@ -220,7 +497,7 @@ function compileKanbanOrTasks(slide: Slide, slot: Rect, locale: LocaleTag, horiz
       marks.push({ kind: 'rect', x: x + 20, y: cy, width: colW - 40, height: 104, radius, fill: theme.background, stroke: theme.border, strokeWidth: 1.5, targetId: 'kanban' });
       marks.push(makeText(card.title, x + 36, cy + 44, 24, { weight: 700, maxWidth: colW - 72, fill: theme.ink, backgroundFill: theme.background, targetId: 'kanban' }));
       const tag = card.done ? (vi ? 'Xong' : 'Done') : card.percent !== undefined ? `${card.percent}%` : (card.tag ?? (vi ? 'Mở' : 'Open'));
-      marks.push(makeText(tag, x + 36, cy + 80, 20, { fill: card.done ? theme.positive : theme.accent, weight: 600, tabularNums: true, backgroundFill: theme.background, targetId: 'kanban' }));
+      marks.push(makeText(tag, x + 36, cy + 80, 20, { fill: card.done ? theme.positive : theme.accentAccessible, weight: 600, tabularNums: true, backgroundFill: theme.background, targetId: 'kanban' }));
     });
   });
   return marks;

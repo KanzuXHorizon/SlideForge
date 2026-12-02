@@ -3,6 +3,8 @@ export type Point = { x: number; y: number };
 export type Matrix = readonly [number, number, number, number, number, number];
 export type TableGrid = Rect & {
   rowHeight: number;
+  colWidths?: number[];
+  rowHeights?: number[];
   omittedRows: number;
   border: string;
   rows: Array<Array<{
