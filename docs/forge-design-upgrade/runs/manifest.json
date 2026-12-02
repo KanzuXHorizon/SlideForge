@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "branch": "forge-design-upgrade",
+  "baseCommit": "b4da0a19c2c13969af2b20052c467af997af3b50",
+  "runs": [
+    {
+      "runId": "aif101-before-run-20261202",
+      "caseId": "aif101",
+      "runTag": "before-run",
+      "artifactDir": "artifacts/forge-upgrade/aif101/before-run",
+      "slideCount": 6,
+      "expectedSlideCount": 5,
+      "hardGates": {
+        "HG-1_fidelity_and_count": "FAIL (6 slides generated vs 5 requested; default theme used instead of #FFFFFF/#1B365D/#F37021)",
+        "HG-2_geometry_and_legibility": "PASS_TECHNICAL (0 overflow/contrast errors in validator; visual dead-space in bento slide 2/5 and orphan card on slide 6)",
+        "HG-3_semantic_visual_truth": "FAIL (timeline rendered as 4+1 process cards ignoring 1/2/1/1/1 durations; risks rendered as unequal bento; KPI buried)",
+        "HG-4_export_integrity": "PARTIAL (PNG/PDF/PPTX generated; Office runtime playback unverified)"
+      },
+      "heuristicRubricTotal": 80,
+      "artifacts": {
+        "pdfSha256": "fda06ff63db85223b351d754b0fcc396c88e1ea6cf20d2e9f1c01c3019652531",
+        "pptxSha256": "f5310d2e594c75e55d7e3cf1f5f6dc19fe81c60995b5c22e4bf5c24881bb253c",
+        "contactSheetSha256": "70f36940a4fa3d7ead7b38992c6e9104b67adfcd9266049b54c43d8986e3d29f"
+      }
+    }
+  ]
+}

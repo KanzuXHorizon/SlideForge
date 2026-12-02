@@ -94,6 +94,26 @@ export const diagramDataSchema = z.strictObject({
   edges: z.array(diagramEdgeSchema).max(64).optional(),
 });
 
+export const timelineSegmentSchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/).optional(),
+  label: shortLabel,
+  detail: mediumText.optional(),
+  duration: z.number().positive().max(1e6).optional(),
+  kind: z.enum(['main', 'qa', 'buffer', 'milestone']).optional(),
+  owner: shortLabel.optional(),
+});
+
+export const timelineDataSchema = z.strictObject({
+  mode: z.enum(['proportional', 'sequence']).default('proportional'),
+  unit: safeText.max(24).optional(),
+  totalDuration: z.number().positive().max(1e6).optional(),
+  segments: z.array(timelineSegmentSchema).min(1).max(10),
+  sidePanel: z.strictObject({
+    title: shortLabel,
+    bullets: z.array(mediumText).min(1).max(8),
+  }).optional(),
+});
+
 export const visualDataSchema = z.strictObject({
   subtitle: mediumText.optional(),
   footer: shortLabel.optional(),
@@ -110,6 +130,7 @@ export const visualDataSchema = z.strictObject({
   boxes: z.array(boxPlotGroupSchema).max(12).optional(),
   table: tableDataSchema.optional(),
   diagram: diagramDataSchema.optional(),
+  timeline: timelineDataSchema.optional(),
   venn: z.strictObject({
     intersections: z.array(z.strictObject({
       setIds: z.array(z.uuid()).min(2).max(4)

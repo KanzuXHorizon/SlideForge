@@ -15,6 +15,53 @@ import {
   type SlideThemeSpec,
 } from './shared.js';
 
+export type TimelineValidationIssue = {
+  code: 'TIMELINE_DURATION_MISMATCH' | 'MISSING_TIMELINE_DURATION';
+  message: string;
+};
+
+type ParsedTimelineSegment = {
+  id: string;
+  label: string;
+  detail: string;
+  duration?: number;
+  kind: 'main' | 'qa' | 'buffer' | 'milestone';
+};
+
+function parseItemDuration(title: string): { label: string; duration?: number; unit?: string; kind: 'main' | 'qa' } {
+  const isQa = /\b(?:q&a|hỏi\s*đáp)\b/iu.test(title);
+  const m = title.match(/\(\s*(\d+(?:\.\d+)?)\s*(p|phút|m|min|mins|h|giờ)\s*\)\s*$/iu);
+  if (!m) return { label: title, kind: isQa ? 'qa' : 'main' };
+  const duration = Number(m[1]);
+  const label = title.slice(0, m.index).trim() || title;
+  return { label, duration: duration > 0 ? duration : undefined, unit: m[2], kind: isQa ? 'qa' : 'main' };
+}
+
+export function validateTimelineData(slide: Slide): TimelineValidationIssue[] {
+  const tl = slide.visualData?.timeline;
+  if (!tl) return [];
+  const issues: TimelineValidationIssue[] = [];
+  if (tl.mode === 'proportional' && tl.segments.some((s) => !(typeof s.duration === 'number' && s.duration > 0))) {
+    issues.push({
+      code: 'MISSING_TIMELINE_DURATION',
+      message: 'Proportional timeline segments require positive numeric durations.',
+    });
+  }
+  if (tl.totalDuration !== undefined) {
+    const allSum = tl.segments.reduce((sum, s) => sum + (s.duration ?? 0), 0);
+    const mainSum = tl.segments
+      .filter((s) => s.kind !== 'qa' && s.kind !== 'buffer')
+      .reduce((sum, s) => sum + (s.duration ?? 0), 0);
+    if (Math.abs(tl.totalDuration - mainSum) > 0.01 && Math.abs(tl.totalDuration - allSum) > 0.01) {
+      issues.push({
+        code: 'TIMELINE_DURATION_MISMATCH',
+        message: `Timeline totalDuration (${tl.totalDuration}) does not match segment sum (${mainSum}${mainSum !== allSum ? ` / ${allSum} total` : ''}).`,
+      });
+    }
+  }
+  return issues;
+}
+
 export function validateDiagramGraph(slide: Slide): Array<{ code: 'DIAGRAM_CYCLE' | 'MISSING_NODE'; message: string }> {
   const diagram = slide.visualData?.diagram;
   if (!diagram) return [];
@@ -547,12 +594,280 @@ function compileOrgChart(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
   return marks;
 }
 
+function formatDur(value: number, unit: string): string {
+  const rounded = Number.isInteger(value) ? String(value) : value.toFixed(1);
+  if (/^phút$/iu.test(unit)) return `${rounded}p`;
+  if (/^min/iu.test(unit)) return `${rounded}m`;
+  return unit ? `${rounded}${unit}` : rounded;
+}
+
+function compileProportionalTimeline(
+  segments: readonly (ParsedTimelineSegment & { duration: number })[],
+  unit: string,
+  tSlot: Rect,
+  locale: LocaleTag,
+  theme: SlideThemeSpec,
+): Mark[] {
+  const vi = locale === 'vi-VN';
+  const bg = surfaceFill(theme);
+  const marks: Mark[] = [surfaceBox(tSlot, theme, 'diagram')];
+  const mainSegs = segments.filter((s) => s.kind !== 'qa' && s.kind !== 'buffer');
+  const extraSegs = segments.filter((s) => s.kind === 'qa' || s.kind === 'buffer');
+  const mainSum = mainSegs.reduce((s, seg) => s + seg.duration, 0);
+  const extraSum = extraSegs.reduce((s, seg) => s + seg.duration, 0);
+  const totalSum = mainSum + extraSum;
+  if (totalSum <= 0) return marks;
+
+  const summary = extraSum > 0
+    ? (vi
+        ? `${Number.isInteger(mainSum) ? mainSum : mainSum.toFixed(1)} ${unit} trình bày + ${Number.isInteger(extraSum) ? extraSum : extraSum.toFixed(1)} ${unit} Q&A = ${Number.isInteger(totalSum) ? totalSum : totalSum.toFixed(1)} ${unit}`
+        : `${Number.isInteger(mainSum) ? mainSum : mainSum.toFixed(1)} ${unit} main + ${Number.isInteger(extraSum) ? extraSum : extraSum.toFixed(1)} ${unit} Q&A = ${Number.isInteger(totalSum) ? totalSum : totalSum.toFixed(1)} ${unit}`)
+    : `${Number.isInteger(mainSum) ? mainSum : mainSum.toFixed(1)} ${unit}`;
+
+  marks.push(makeText(summary, tSlot.x + 32, tSlot.y + 48, 22, {
+    weight: 700, tabularNums: true, fill: theme.ink, maxWidth: tSlot.width - 64, backgroundFill: bg, targetId: 'diagram',
+  }));
+
+  const qaGap = extraSegs.length > 0 && mainSegs.length > 0 ? 40 : 0;
+  const barX = tSlot.x + 36;
+  const usableW = Math.max(240, tSlot.width - 72 - qaGap);
+  const scale = usableW / totalSum;
+  const barH = 52;
+  const barY = tSlot.y + Math.round(tSlot.height * 0.44);
+
+  const ordered = [...mainSegs, ...extraSegs];
+  const placed: Array<{ seg: ParsedTimelineSegment & { duration: number }; x: number; w: number; cx: number; isExtra: boolean }> = [];
+  let cursor = barX;
+  let elapsed = 0;
+  const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : 8;
+
+  // Axis start tick
+  marks.push(makeText('0', barX, barY + barH + 26, 20, {
+    align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram',
+  }));
+
+  const maxDur = Math.max(...mainSegs.map((s) => s.duration));
+  const longestIndices = mainSegs.reduce<number[]>((acc, s, i) => (s.duration === maxDur ? [...acc, i] : acc), []);
+  const highlightIdx = longestIndices.length === 1 ? longestIndices[0]! : -1;
+  const baseToneRatios = [0.95, 0.72, 0.86, 0.62, 0.78];
+
+  mainSegs.forEach((seg, idx) => {
+    const rawW = seg.duration * scale;
+    const segW = Math.max(12, rawW - (idx < mainSegs.length - 1 ? 3 : 0));
+    const toneRatio = baseToneRatios[idx % baseToneRatios.length]!;
+    const fill = idx === highlightIdx ? theme.accent : mixHex(theme.ink, theme.background, toneRatio);
+    const txtFill = contrastTextFor(fill);
+    marks.push({
+      kind: 'rect', x: cursor, y: barY, width: segW, height: barH, radius, fill,
+      targetId: `timeline-seg:${seg.id}`,
+    });
+    const durText = formatDur(seg.duration, unit);
+    if (segW >= measureText(durText, 20, 700).width + 16) {
+      marks.push(makeText(durText, cursor + segW / 2, barY + barH / 2 + 7, 20, {
+        align: 'middle', weight: 700, tabularNums: true, fill: txtFill, backgroundFill: fill, targetId: `timeline-seg:${seg.id}`,
+      }));
+    }
+    placed.push({ seg, x: cursor, w: segW, cx: cursor + segW / 2, isExtra: false });
+    cursor += rawW;
+    elapsed += seg.duration;
+    if (rawW >= 44) {
+      marks.push(makeText(formatDur(elapsed, unit), cursor, barY + barH + 26, 20, {
+        align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram',
+      }));
+    }
+  });
+
+  if (extraSegs.length > 0 && mainSegs.length > 0) {
+    marks.push(makeText('+', cursor + qaGap / 2, barY + barH / 2 + 8, 24, {
+      align: 'middle', weight: 700, fill: theme.muted, backgroundFill: bg, targetId: 'diagram',
+    }));
+    cursor += qaGap;
+  }
+
+  extraSegs.forEach((seg, idx) => {
+    const rawW = seg.duration * scale;
+    const segW = Math.max(12, rawW - (idx < extraSegs.length - 1 ? 3 : 0));
+    const fill = theme.surfaceAlt;
+    const txtFill = contrastTextFor(fill);
+    marks.push({
+      kind: 'rect', x: cursor, y: barY, width: segW, height: barH, radius, fill,
+      stroke: theme.accent, strokeWidth: 2, strokeDasharray: '6 4',
+      targetId: `timeline-seg:${seg.id}`,
+    });
+    const durText = `+${formatDur(seg.duration, unit)}`;
+    if (segW >= measureText(durText, 20, 700).width + 16) {
+      marks.push(makeText(durText, cursor + segW / 2, barY + barH / 2 + 7, 20, {
+        align: 'middle', weight: 700, tabularNums: true, fill: txtFill, backgroundFill: fill, targetId: `timeline-seg:${seg.id}`,
+      }));
+    }
+    placed.push({ seg, x: cursor, w: segW, cx: cursor + segW / 2, isExtra: true });
+    cursor += rawW;
+  });
+
+  // Check if alternating above/below callouts have enough horizontal clearance
+  const above = placed.filter((_, idx) => idx % 2 === 0);
+  const below = placed.filter((_, idx) => idx % 2 === 1);
+  const minNeighborGap = (lane: typeof placed) => {
+    let min = Infinity;
+    for (let i = 1; i < lane.length; i++) min = Math.min(min, lane[i]!.cx - lane[i - 1]!.cx);
+    return min;
+  };
+  const canAlternate = ordered.length <= 6 && minNeighborGap(above) >= 175 && minNeighborGap(below) >= 175;
+
+  if (canAlternate) {
+    const placeLane = (lane: typeof placed, isAbove: boolean) => {
+      lane.forEach((entry, laneIdx) => {
+        const leftBound = laneIdx === 0 ? tSlot.x + 24 : (lane[laneIdx - 1]!.cx + entry.cx) / 2 + 8;
+        const rightBound = laneIdx === lane.length - 1 ? tSlot.x + tSlot.width - 24 : (entry.cx + lane[laneIdx + 1]!.cx) / 2 - 8;
+        const boxW = Math.min(270, Math.max(150, rightBound - leftBound));
+        const anchorX = Math.max(tSlot.x + 24 + boxW / 2, Math.min(tSlot.x + tSlot.width - 24 - boxW / 2, entry.cx));
+        const stemColor = entry.isExtra ? theme.accent : theme.muted;
+        const stemStart = isAbove ? barY : barY + barH + 30;
+        const stemEnd = isAbove ? barY - 24 : barY + barH + 54;
+        marks.push({ kind: 'line', x1: entry.cx, y1: stemStart, x2: entry.cx, y2: stemEnd, stroke: stemColor, strokeWidth: 2, targetId: 'diagram' });
+        const titleStr = `${entry.seg.label}`;
+        const titleLines = wrapMeasuredText(titleStr, boxW, 20, 700).slice(0, 2);
+        const detailLines = entry.seg.detail ? wrapMeasuredText(entry.seg.detail, boxW, 20, 400).slice(0, 2) : [];
+        const totalLines = titleLines.length + detailLines.length;
+        const startY = isAbove
+          ? Math.max(tSlot.y + 84, stemEnd - 12 - (totalLines - 1) * 25)
+          : stemEnd + 24;
+        const tMarks = wrapTextLines(titleStr, anchorX, startY, boxW, 20, 25, 2, {
+          align: 'middle', weight: 700, fill: entry.isExtra ? theme.accent : theme.ink, backgroundFill: bg, targetId: 'diagram',
+        });
+        marks.push(...tMarks);
+        if (entry.seg.detail) {
+          const dY = startY + titleLines.length * 25 + 2;
+          marks.push(...wrapTextLines(entry.seg.detail, anchorX, dY, boxW, 20, 24, 2, {
+            align: 'middle', fill: theme.muted, backgroundFill: bg, targetId: 'diagram',
+          }));
+        }
+      });
+    };
+    placeLane(above, true);
+    placeLane(below, false);
+  } else {
+    // Fallback multi-column legend grid below the axis guarantees zero collisions for dense/skewed distributions
+    const cols = Math.min(3, ordered.length);
+    const colW = (tSlot.width - 72 - (cols - 1) * 20) / cols;
+    const legendTop = barY + barH + 56;
+    ordered.forEach((seg, idx) => {
+      const c = idx % cols;
+      const r = Math.floor(idx / cols);
+      const lx = tSlot.x + 36 + c * (colW + 20);
+      const ly = legendTop + r * 68;
+      const swatch = seg.kind === 'qa' || seg.kind === 'buffer' ? theme.surfaceAlt : (theme.series[idx % theme.series.length] ?? theme.accent);
+      marks.push({
+        kind: 'rect', x: lx, y: ly + 4, width: 14, height: 14, radius: 3, fill: swatch,
+        ...(seg.kind === 'qa' ? { stroke: theme.accent, strokeWidth: 1.5 } : {}),
+        targetId: 'diagram',
+      });
+      marks.push(makeText(`${seg.label} (${formatDur(seg.duration, unit)})`, lx + 24, ly + 18, 20, {
+        weight: 700, maxWidth: colW - 28, fill: theme.ink, backgroundFill: bg, targetId: 'diagram',
+      }));
+      if (seg.detail) {
+        marks.push(makeText(seg.detail, lx + 24, ly + 44, 20, {
+          maxWidth: colW - 28, fill: theme.muted, backgroundFill: bg, targetId: 'diagram',
+        }));
+      }
+    });
+  }
+
+  return marks;
+}
+
 function compileTimeline(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const items = itemsOf(slide, 3, locale).slice(0, 5);
+  const vi = locale === 'vi-VN';
+  const bg = surfaceFill(theme);
+  const tl = slide.visualData?.timeline;
+
+  if (tl) {
+    const hasSide = Boolean(tl.sidePanel);
+    const gap = hasSide ? 28 : 0;
+    const tSlot: Rect = hasSide
+      ? { x: slot.x, y: slot.y, width: Math.round((slot.width - gap) * 0.63), height: slot.height }
+      : slot;
+    const marks: Mark[] = [];
+
+    if (tl.mode === 'proportional' && tl.segments.every((s) => typeof s.duration === 'number' && s.duration > 0)) {
+      const segs = tl.segments.map((s, idx) => ({
+        id: s.id ?? String(idx + 1),
+        label: s.label,
+        detail: s.detail ?? '',
+        duration: s.duration!,
+        kind: s.kind ?? 'main',
+      }));
+      marks.push(...compileProportionalTimeline(segs, tl.unit ?? (vi ? 'phút' : 'min'), tSlot, locale, theme));
+    } else {
+      marks.push(...compileSequenceTimeline(
+        tl.segments.map((s, idx) => ({ id: s.id ?? String(idx + 1), title: s.label, body: s.detail ?? '' })),
+        tSlot, locale, theme, true,
+      ));
+    }
+
+    if (tl.sidePanel) {
+      const sSlot: Rect = {
+        x: tSlot.x + tSlot.width + gap,
+        y: slot.y,
+        width: slot.width - tSlot.width - gap,
+        height: slot.height,
+      };
+      marks.push(surfaceBox(sSlot, theme, 'diagram-side'));
+      const insetX = theme.surfaceStyle === 'swiss-sharp' ? 0 : Math.min(12, Math.floor(theme.radius * 0.6));
+      marks.push({
+        kind: 'rect', x: sSlot.x + insetX, y: sSlot.y, width: sSlot.width - insetX * 2, height: 5, radius: 0,
+        fill: theme.accent, targetId: 'diagram-side',
+      });
+      const titleLines = wrapTextLines(tl.sidePanel.title, sSlot.x + 28, sSlot.y + 62, sSlot.width - 56, 28, 36, 2, {
+        weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'diagram-side',
+      });
+      marks.push(...titleLines);
+      let by = sSlot.y + 62 + titleLines.length * 36 + 18;
+      for (const bullet of tl.sidePanel.bullets) {
+        if (by + 30 > sSlot.y + sSlot.height - 20) break;
+        marks.push({
+          kind: 'rect', x: sSlot.x + 28, y: by - 14, width: 8, height: 8, radius: 4,
+          fill: theme.accent, targetId: 'diagram-side',
+        });
+        const bLines = wrapTextLines(bullet, sSlot.x + 48, by, sSlot.width - 76, 24, 34, 4, {
+          fill: theme.ink, backgroundFill: bg, targetId: 'diagram-side',
+        });
+        marks.push(...bLines);
+        by += Math.max(1, bLines.length) * 34 + 16;
+      }
+    }
+    return marks;
+  }
+
+  const rawItems = itemsOf(slide, 3, locale).slice(0, 8);
+  const parsedItems = rawItems.map((it) => ({ item: it, parsed: parseItemDuration(it.title) }));
+  if (slide.layout !== 'sequence' && parsedItems.every((p) => p.parsed.duration !== undefined)) {
+    const unit = parsedItems[0]?.parsed.unit ?? (vi ? 'phút' : 'min');
+    const segs = parsedItems.map(({ item, parsed }, idx) => ({
+      id: item.id ?? String(idx + 1),
+      label: parsed.label,
+      detail: item.body,
+      duration: parsed.duration!,
+      kind: parsed.kind,
+    }));
+    return compileProportionalTimeline(segs, unit, slot, locale, theme);
+  }
+
+  return compileSequenceTimeline(rawItems, slot, locale, theme, true);
+}
+
+function compileSequenceTimeline(
+  items: ReadonlyArray<{ id: string; title: string; body: string }>,
+  slot: Rect,
+  locale: LocaleTag,
+  theme: SlideThemeSpec,
+  discloseUnscaled: boolean,
+): Mark[] {
+  const vi = locale === 'vi-VN';
   const bg = surfaceFill(theme);
   const tones = tonalPalette(theme, items.length);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
-  const cy = slot.y + slot.height * 0.50;
+  const cy = slot.y + slot.height * 0.48;
   const trackStart = slot.x + 64;
   const trackEnd = slot.x + slot.width - 64;
   marks.push({ kind: 'line', x1: trackStart, y1: cy, x2: trackEnd, y2: cy, stroke: theme.border, strokeWidth: 6, strokeLinecap: 'round', targetId: 'diagram' });
@@ -580,6 +895,12 @@ function compileTimeline(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
     marks.push(...title, ...wrapTextLines(item.body, cx, bodyY, colAvail, 20, 26, 3,
       { align: 'middle', fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
   });
+  if (discloseUnscaled) {
+    const note = vi ? 'Trình tự các mốc (không theo tỷ lệ thời gian)' : 'Ordered sequence (not to time scale)';
+    marks.push(makeText(note, slot.x + 32, slot.y + slot.height - 20, 20, {
+      fill: theme.muted, backgroundFill: bg, targetId: 'diagram',
+    }));
+  }
   return marks;
 }
 

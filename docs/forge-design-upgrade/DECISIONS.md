@@ -1,0 +1,8 @@
+# Architecture & Design Decisions
+
+| ID | Date | Decision | Rationale & Alternatives | Status |
+|---|---|---|---|---|
+| DEC-01 | 2026-12-02 | Work on dedicated branch `forge-design-upgrade` and stage only modified slice files by path | Preserves pre-existing staged Studio/i18n/E2E changes in working tree (`apps/studio/src/*`, `dictionary.ts`, `tests/e2e/*`, `BUILD_LOG.md`) without stashing or overwriting user work | Active |
+| DEC-02 | 2026-12-02 | Converge on existing `Scene` + `compileSlide` + `visualData` schema via additive backward-compatible extensions rather than greenfield rewrite | Existing monorepo already enforces single scene authority (`packages/service/src/compile.ts`), fontkit measurement (`packages/design-tokens`), and strict boundary tests (`tests/unit/architecture.test.mjs`) | Active |
+| DEC-03 | 2026-12-02 | Keep `@dagrejs/dagre` + `fontkit` + `pptxgenjs` + `playwright`; defer `elkjs` / `echarts` unless POC proves Dagre/D3 insufficient for dense orthogonal multi-port architecture graphs | Avoids redundant graph/chart dependencies while existing Dagre + D3/SVG + PptxGenJS pipeline passes all 62 unit/integration tests; evaluate ELK only if BL-08/tech-02 requires port-aware nested regions | Active |
+| DEC-04 | 2026-12-02 | Preserve bright brand accent (e.g., `#F37021`) for large fills/bars/rules with computed contrast-safe foreground (`contrastTextFor`) while deriving WCAG AA `accentAccessible` for text on light backgrounds | Rejecting `#F37021` outright silently replaced brand orange with dark brown `#A83C08` in `resolveSlideTheme()`; dual-token strategy preserves brand fidelity AND >=4.5:1 text contrast | Proposed (Slice C) |
