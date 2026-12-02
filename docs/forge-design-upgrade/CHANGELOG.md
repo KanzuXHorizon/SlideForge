@@ -1,5 +1,11 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — BL-11..BL-14: True-Scale Gantt, Extended Routing & Audit, Held-Out Benchmarks & Final Verification
+- Implemented domain-scaled week/unit axes, alternating bands, interval labels, and milestone diamond geometry in `compileGantt()` (`packages/visuals/src/tables.ts`); visually verified `slice-bl11-gantt/slide-001.png` (`f528681`).
+- Extended `generationRequestSchema` `intent` enum (`waterfall`, `gantt`, `cycle`), wired priority routing in `packages/agent/src/index.ts`, and added `timelineIssues()` (`TIMELINE_SCALE_MISMATCH`) in `packages/quality/src/audit.ts` (`23e87f7`).
+- Added 7 held-out benchmarks (`finance-01`, `tech-01`, `timeline-02`, `content-dense-01`, `stress-text-01`, `brand-01`, `education-01`) to `scripts/forge-bench.mjs` (`37bff0e`); executed `--run=heldout-v1`, inspected all 7 contact sheets, and verified `validationOk: true` / `blockingCount: 0` across all 7 cases.
+- Re-verified all 10 fresh suites on HEAD `37bff0e` (`test` 68/68, `test:visual` 46/46 + 17/17 + 3/3, `eval` 9/9 + 1/1, `test:mcp` 5/5, `test:export` 5/5 + 3/3, `test:architecture` 1/1, `test:security` 14/14, `lint`, `preflight`, `audit-kit`).
+
 ## 2026-12-02 — BL-09 & BL-10: KPI+Table Routing Fix, Multi-Case Benchmarks, Edit Perturbation & Milestone Audit
 - Fixed `ranked()` template priority in `packages/agent/src/index.ts` so `intent: 'kpi'` (or `metrics` without explicit `intent: 'table'`) routes to `big-numbers` (Hero KPI cards + supporting `table`) instead of falling back to `table-v2` alone; added regression test in `tests/eval/offline-agent.test.mjs`.
 - Upgraded `scripts/forge-bench.mjs` and verified `after-upgrade` across `aif101` (5 slides, rubric 92), `business-01` (5 slides, 96), `academic-02` (4 slides, 96), and `timeline-01` (1 slide, 98), plus `edit-01` live duration/label/theme perturbation + byte-identical undo restore.
