@@ -1,5 +1,10 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — BL-09 & BL-10: KPI+Table Routing Fix, Multi-Case Benchmarks, Edit Perturbation & Milestone Audit
+- Fixed `ranked()` template priority in `packages/agent/src/index.ts` so `intent: 'kpi'` (or `metrics` without explicit `intent: 'table'`) routes to `big-numbers` (Hero KPI cards + supporting `table`) instead of falling back to `table-v2` alone; added regression test in `tests/eval/offline-agent.test.mjs`.
+- Upgraded `scripts/forge-bench.mjs` and verified `after-upgrade` across `aif101` (5 slides, rubric 92), `business-01` (5 slides, 96), `academic-02` (4 slides, 96), and `timeline-01` (1 slide, 98), plus `edit-01` live duration/label/theme perturbation + byte-identical undo restore.
+- Completed full milestone verification across `preflight.mjs`, `audit-kit.mjs`, `lint`, `test` (67/67), `test:visual` (45/45 + 16/16 + 3/3 E2E), `eval` (9/9 + 1/1 E2E), `test:mcp` (5/5), `test:export` (5/5 + 3/3 E2E), `test:architecture` (1/1), and `test:security` (14/14).
+
 ## 2026-12-02 — Slice BL-08: Flowchart Conditional Rules Strip & Step Numbering Hygiene
 - Added `diagramRuleSchema` and optional `rules` array to `diagramDataSchema` (`packages/contracts/src/visuals.ts`).
 - Implemented `ruleStripMarks()` in `packages/visuals/src/flowchart.ts` splitting vertical space cleanly between the horizontal workflow nodes and an aligned conditional-rules strip (`Nếu... thì...` / `If... then...`) with accent stripe, optional icon, >=20px accessible condition header, and multiline wrapped action copy.

@@ -42,6 +42,65 @@
         "pptxSha256": "8a2b515ca3eb6275121f89710cc029bab0b110193204fb00577d9a8a12b163f0",
         "contactSheetSha256": "2a010c468e0ffc5365c6c80a7e4144e479e5ff9f48671faa847e82e0cbc0cec7"
       }
+    },
+    {
+      "runId": "aif101-after-upgrade-20261202",
+      "caseId": "aif101",
+      "runTag": "after-upgrade",
+      "artifactDir": "artifacts/forge-upgrade/aif101/after-upgrade",
+      "slideCount": 5,
+      "expectedSlideCount": 5,
+      "hardGates": {
+        "HG-1_fidelity_and_count": "PASS (exact 5 slides, #F37021/#FFFFFF accent+bg preserved, baseline vs target distinguished)",
+        "HG-2_geometry_and_legibility": "PASS (0 blocking errors, WCAG >=4.5:1 accentAccessible, proportional table & wrapped rules, 1x DENSE_PROJECTION_COPY warning on slide 1)",
+        "HG-3_semantic_visual_truth": "PASS (cards + big-numbers Hero KPI + flow_chart w/ active gate & rules + proportional table-v2 + proportional 6p+3p Q&A timeline)",
+        "HG-4_export_integrity": "PARTIAL (PNG/PDF/PPTX verified; Office desktop runtime playback UNVERIFIED)"
+      },
+      "heuristicRubricTotal": 92,
+      "artifacts": {
+        "pdfSha256": "e64e8745f5e604b14263d4540211a5117f0082f3fe74a27f1932d52d5a55dc70",
+        "pptxSha256": "875ba2304720fecf41b9bfbc998ba5a13e9aa4dd55c9cc899759f7615e15d20e",
+        "contactSheetSha256": "67f16bba9937b55a5493ef701d85fcd5acec478c89736d431f1109b366a639b9"
+      }
+    },
+    {
+      "runId": "business-01-after-upgrade-20261202",
+      "caseId": "business-01",
+      "runTag": "after-upgrade",
+      "artifactDir": "artifacts/forge-upgrade/business-01/after-upgrade",
+      "slideCount": 5,
+      "heuristicRubricTotal": 96,
+      "artifacts": {
+        "pdfSha256": "62874edb3426324cc7111c63db7de795f161733effa56e88b32386730f147f19",
+        "pptxSha256": "40e811c4e20de123a37daec8ce86ed2aa12b9765caaebfe52ee2bbb22bf8129c",
+        "contactSheetSha256": "b9f2ef2a3fed8e405ccaa697f6532fc371cbe187f06d5c4bde9ff7ed0b4da1d6"
+      }
+    },
+    {
+      "runId": "academic-02-after-upgrade-20261202",
+      "caseId": "academic-02",
+      "runTag": "after-upgrade",
+      "artifactDir": "artifacts/forge-upgrade/academic-02/after-upgrade",
+      "slideCount": 4,
+      "heuristicRubricTotal": 96,
+      "artifacts": {
+        "pdfSha256": "69394d5637fe2ef3229c3d66d6cb18ca5e488d58015aa662ebeb4af50cde2adc",
+        "pptxSha256": "69d0c2de8c11c81e0ae0f6a4297bd094c9874d01196f19bdb9bfb65cc5b33c94",
+        "contactSheetSha256": "4b277ce538d4fc1cf411f6002f821bbf62e30894a453228df1d3edb5c48ba1b8"
+      }
+    },
+    {
+      "runId": "timeline-01-after-upgrade-20261202",
+      "caseId": "timeline-01",
+      "runTag": "after-upgrade",
+      "artifactDir": "artifacts/forge-upgrade/timeline-01/after-upgrade",
+      "slideCount": 1,
+      "heuristicRubricTotal": 98,
+      "artifacts": {
+        "pdfSha256": "a7df0b403e3eb87cf27382b1686ddc948cdb3922643c3dce8b04dfd19aaecd06",
+        "pptxSha256": "bbdb225946e50679e0a36e1ec85f950707e2d21a53b5d813a398246e96dbc86e",
+        "contactSheetSha256": "dcfd88cba60f3df8197c921dd5ebe73fe767c471be8d04b7d5e963350effe633"
+      }
     }
   ]
 }
