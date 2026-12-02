@@ -468,6 +468,62 @@ test('offline planner preserves exact slide count with includeCover:false, appli
     });
     assert.equal(kpiWithTable.status, 'created');
     assert.equal(kpiWithTable.deck.slides[0].template?.id, 'big-numbers');
+
+    const richDomain = generateOffline(studio, {
+      requestId: 'waterfall-gantt-cycle-routing',
+      title: 'Expanded Semantic Intents',
+      locale: 'en-US',
+      includeCover: false,
+      slides: [
+        {
+          title: '2026 operating profit bridge',
+          body: 'Synthetic USD thousand variance from 230 revenue down to 35 profit.',
+          intent: 'waterfall',
+          rows: [],
+          visualData: {
+            valueUnit: 'k USD',
+            waterfall: [
+              { kind: 'opening', label: 'Revenue', value: 230 },
+              { kind: 'change', label: 'COGS', value: -145 },
+              { kind: 'change', label: 'OpEx', value: -50 },
+              { kind: 'total', label: 'Operating Profit' },
+            ],
+          },
+        },
+        {
+          title: 'Delivery timeline across weeks 1 to 8',
+          body: 'Overlapping phases leading to launch.',
+          intent: 'gantt',
+          rows: [],
+          visualData: {
+            valueUnit: 'W',
+            diagram: {
+              nodes: [
+                { id: 'd1', label: 'Discovery', start: 1, end: 2, status: 'done' },
+                { id: 'd2', label: 'Build', start: 2, end: 6, status: 'active' },
+                { id: 'd3', label: 'Launch', start: 8, end: 8, role: 'milestone', status: 'milestone' },
+              ],
+            },
+          },
+        },
+        {
+          title: 'Continuous water cycle loop',
+          body: 'Four repeating stages in order.',
+          intent: 'cycle',
+          rows: [],
+          items: [
+            { title: 'Evaporation', body: 'Surface water warms and rises.' },
+            { title: 'Condensation', body: 'Vapor cools into clouds.' },
+            { title: 'Precipitation', body: 'Rain falls back to land.' },
+            { title: 'Collection', body: 'Runoff gathers into basins.' },
+          ],
+        },
+      ],
+    });
+    assert.equal(richDomain.status, 'created');
+    assert.equal(richDomain.deck.slides[0].template?.id, 'chart_waterfall');
+    assert.equal(richDomain.deck.slides[1].template?.id, 'gantt_chart');
+    assert.equal(richDomain.deck.slides[2].template?.id, 'cycle_diagram');
   } finally {
     studio.close();
   }

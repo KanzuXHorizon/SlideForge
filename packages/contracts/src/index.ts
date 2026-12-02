@@ -138,7 +138,7 @@ export const generationRequestSchema = z.strictObject({
   slides: z.array(z.strictObject({
     title: deckTitle,
     body: slideBody.default(''),
-    intent: z.enum(['auto', 'process', 'comparison', 'timeline', 'table', 'kpi', 'flowchart', 'statement']).default('auto'),
+    intent: z.enum(['auto', 'process', 'comparison', 'timeline', 'table', 'kpi', 'flowchart', 'statement', 'gantt', 'waterfall', 'cycle']).default('auto'),
     layout: z.string().max(64).optional(),
     rows: rowsSchema.default([]),
     notes: notesSchema.optional(),

@@ -213,6 +213,35 @@ function comparisonIssues(slide: Slide): CritiqueIssue[] {
   }];
 }
 
+function timelineIssues(slide: Slide): CritiqueIssue[] {
+  const timeline = slide.visualData?.timeline;
+  if (!timeline || timeline.mode !== 'proportional') return [];
+  const mainSegments = timeline.segments.filter((s) => s.kind !== 'qa' && s.kind !== 'buffer');
+  if (mainSegments.some((s) => typeof s.duration !== 'number' || s.duration <= 0)) {
+    return [{
+      category: 'communication',
+      severity: 'warning',
+      code: 'TIMELINE_SCALE_MISMATCH',
+      message: 'Proportional timeline contains segments without positive numeric durations.',
+      suggestion: 'Provide positive durations for every segment or switch mode to "sequence".',
+    }];
+  }
+  if (timeline.totalDuration !== undefined) {
+    const mainSum = mainSegments.reduce((sum, s) => sum + (s.duration ?? 0), 0);
+    const allSum = timeline.segments.reduce((sum, s) => sum + (s.duration ?? 0), 0);
+    if (Math.abs(mainSum - timeline.totalDuration) > 0.01 && Math.abs(allSum - timeline.totalDuration) > 0.01) {
+      return [{
+        category: 'communication',
+        severity: 'warning',
+        code: 'TIMELINE_SCALE_MISMATCH',
+        message: `Declared timeline total (${timeline.totalDuration}) does not match segment durations (${mainSum} main / ${allSum} all).`,
+        suggestion: 'Align segment durations with totalDuration or remove totalDuration override.',
+      }];
+    }
+  }
+  return [];
+}
+
 const UNTRANSLATED_VI_BOILERPLATE = [
   'Device Viewport',
   'Session Timer',
@@ -244,6 +273,7 @@ export function critiqueSlideDesign(
     ...bilingualIssues(slide),
     ...comparisonIssues(slide),
     ...redundantCopyIssues(slide),
+    ...timelineIssues(slide),
   ];
 
   for (const diag of quality.diagnostics) {

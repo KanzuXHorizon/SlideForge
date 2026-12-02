@@ -119,6 +119,27 @@ function ranked(input: Outline, index: number, total: number, recent: readonly s
       { template: { id: 'standard' } },
     ];
   }
+  if (visualData?.waterfall?.length || input.intent === 'waterfall') {
+    return avoidRecent([
+      { template: { id: 'chart_waterfall' } },
+      { template: { id: 'chart_column' } },
+      { template: { id: 'standard' } },
+    ], recent);
+  }
+  if (input.intent === 'gantt' || Boolean(visualData?.diagram?.nodes?.some((n) => n.start !== undefined || n.end !== undefined))) {
+    return avoidRecent([
+      { template: { id: 'gantt_chart' } },
+      { template: { id: 'timeline' } },
+      { template: { id: 'process' } },
+    ], recent);
+  }
+  if (input.intent === 'cycle') {
+    return avoidRecent([
+      { template: { id: 'cycle_diagram' } },
+      { template: { id: 'process' } },
+      { template: list(2) },
+    ], recent);
+  }
   if (visualData?.timeline || input.intent === 'timeline') {
     return avoidRecent([
       { template: { id: 'timeline' }, ...(input.layout ? { layout: input.layout } : {}) },

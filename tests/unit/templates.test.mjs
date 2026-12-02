@@ -606,3 +606,37 @@ test('critique flags redundant title/subtitle/body copy while allowing distinct 
   assert.ok(!cleanCritique.issues.some((i) => i.code === 'REDUNDANT_COPY'),
     `Unexpected REDUNDANT_COPY on distinct copy: ${JSON.stringify(cleanCritique.issues)}`);
 });
+
+test('critique flags TIMELINE_SCALE_MISMATCH on mismatched totalDuration and clears aligned sums', () => {
+  const badTimeline = {
+    id: 'tl-mismatch-1',
+    title: 'Session Schedule',
+    body: 'Allocated block timing across three stages.',
+    rows: [],
+    template: { id: 'timeline' },
+    visualData: {
+      timeline: {
+        mode: 'proportional',
+        unit: 'min',
+        totalDuration: 30,
+        segments: [
+          { id: 's1', label: 'Intro', duration: 5, kind: 'main' },
+          { id: 's2', label: 'Build', duration: 10, kind: 'main' },
+        ],
+      },
+    },
+  };
+  const badScene = compileSlide(badTimeline, undefined, 'en-US');
+  const badCritique = critiqueSlideDesign(badTimeline, badScene, [], 'en-US');
+  assert.ok(badCritique.issues.some((i) => i.code === 'TIMELINE_SCALE_MISMATCH'),
+    `Expected TIMELINE_SCALE_MISMATCH, got ${JSON.stringify(badCritique.issues)}`);
+
+  const okTimeline = {
+    ...badTimeline,
+    visualData: { timeline: { ...badTimeline.visualData.timeline, totalDuration: 15 } },
+  };
+  const okScene = compileSlide(okTimeline, undefined, 'en-US');
+  const okCritique = critiqueSlideDesign(okTimeline, okScene, [], 'en-US');
+  assert.ok(!okCritique.issues.some((i) => i.code === 'TIMELINE_SCALE_MISMATCH'),
+    `Unexpected TIMELINE_SCALE_MISMATCH on matching sum: ${JSON.stringify(okCritique.issues)}`);
+});
