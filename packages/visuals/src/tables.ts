@@ -272,29 +272,113 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
 
 function compileGantt(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const vi = locale === 'vi-VN';
-  const nodes = slide.visualData?.diagram?.nodes ?? [
+  const nodes = (slide.visualData?.diagram?.nodes ?? [
     { id: 'g1', label: vi ? 'Lập kế hoạch' : 'Planning', start: 0, end: 30, status: 'done' as const },
     { id: 'g2', label: vi ? 'Thực địa' : 'Fieldwork', start: 25, end: 75, status: 'active' as const },
     { id: 'g3', label: vi ? 'Rà soát' : 'Review', start: 70, end: 100, status: 'planned' as const },
-  ];
+  ]).slice(0, 8);
   const bg = surfaceFill(theme);
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
   const leftW = 320;
   const trackX = slot.x + leftW;
-  const trackW = slot.width - leftW - 48;
-  const rowH = Math.min(88, (slot.height - 64) / Math.max(1, nodes.length));
-  for (let p = 0; p <= 4; p++) {
-    const gx = trackX + (trackW * p) / 4;
-    marks.push({ kind: 'line', x1: gx, y1: slot.y + 40, x2: gx, y2: slot.y + slot.height - 24, stroke: theme.grid, strokeWidth: 1.5, targetId: 'diagram' });
-    marks.push(makeText(`${vi ? 'T' : 'W'}${p * 4}`, gx, slot.y + 32, 20, { align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
+  const trackW = Math.max(200, slot.width - leftW - 64);
+  const yTop = slot.y + 46;
+  const rowH = Math.min(84, (slot.height - 68) / Math.max(1, nodes.length));
+
+  const coords = nodes.flatMap((n) => [n.start, n.end]).filter((v): v is number => typeof v === 'number');
+  const maxRaw = coords.length ? Math.max(...coords) : 100;
+  const minRaw = coords.length ? Math.min(...coords) : 0;
+  const isSmallDomain = coords.length > 0 && maxRaw <= 24;
+  const unit = slide.visualData?.valueUnit?.trim() || (vi ? 'T' : 'W');
+
+  let domainMin = 0;
+  let domainMax = 100;
+  const ticks: Array<{ value: number; label: string }> = [];
+
+  if (isSmallDomain) {
+    domainMin = minRaw >= 1 ? Math.floor(minRaw) : Math.floor(minRaw);
+    domainMax = Math.max(domainMin + 1, Math.ceil(maxRaw));
+    const span = domainMax - domainMin;
+    const step = span > 10 ? Math.ceil(span / 8) : 1;
+    for (let t = domainMin; t <= domainMax; t += step) {
+      ticks.push({ value: t, label: `${unit}${t}` });
+    }
+    if (ticks.at(-1)?.value !== domainMax) {
+      if (domainMax - (ticks.at(-1)?.value ?? 0) < step * 0.5 && ticks.length > 1) ticks.pop();
+      ticks.push({ value: domainMax, label: `${unit}${domainMax}` });
+    }
+  } else {
+    domainMin = 0;
+    domainMax = Math.max(100, Math.ceil(maxRaw || 100));
+    for (let p = 0; p <= 4; p++) {
+      const val = (domainMax * p) / 4;
+      const tickLabel = domainMax === 100 && !slide.visualData?.valueUnit
+        ? `${unit}${p * 4}`
+        : `${unit}${Math.round(val)}`;
+      ticks.push({ value: val, label: tickLabel });
+    }
   }
-  nodes.slice(0, 6).forEach((n, idx) => {
-    const y = slot.y + 52 + idx * rowH;
-    const s = Math.max(0, Math.min(100, n.start ?? idx * 20)) / 100;
-    const e = Math.max(s + 0.08, Math.min(1, (n.end ?? (idx * 20 + 30)) / 100));
-    const fill = n.status === 'done' ? theme.positive : n.status === 'active' ? theme.accent : (theme.series[1] ?? theme.accent);
-    marks.push(makeText(n.label, slot.x + 28, y + rowH / 2 + 6, 24, { weight: 600, maxWidth: leftW - 48, fill: theme.ink, backgroundFill: bg, targetId: 'diagram' }));
-    marks.push({ kind: 'rect', x: trackX + s * trackW, y: y + 12, width: (e - s) * trackW, height: rowH - 24, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill, targetId: 'diagram' });
+
+  const norm = (val: number) => Math.max(0, Math.min(1, (val - domainMin) / Math.max(1e-6, domainMax - domainMin)));
+  const chartBottom = yTop + nodes.length * rowH;
+
+  ticks.forEach(({ value, label }) => {
+    const gx = trackX + norm(value) * trackW;
+    marks.push({ kind: 'line', x1: gx, y1: yTop, x2: gx, y2: chartBottom, stroke: theme.grid, strokeWidth: 1.5, targetId: 'diagram' });
+    marks.push(makeText(label, gx, slot.y + 34, 20, { align: 'middle', tabularNums: true, fill: theme.muted, backgroundFill: bg, targetId: 'diagram' }));
+  });
+
+  nodes.forEach((n, idx) => {
+    const y = yTop + idx * rowH;
+    const rowBg = idx % 2 === 1 ? theme.surfaceAlt : bg;
+    if (idx % 2 === 1) {
+      marks.push({ kind: 'rect', x: slot.x + 16, y, width: slot.width - 32, height: rowH, radius: 6, fill: rowBg, targetId: 'diagram' });
+    }
+    marks.push(makeText(n.label, slot.x + 28, y + rowH / 2 + 7, 22, { weight: 600, maxWidth: leftW - 48, fill: theme.ink, backgroundFill: rowBg, targetId: 'diagram' }));
+
+    const rawS = n.start ?? idx * 20;
+    const rawE = n.end ?? (n.role === 'milestone' || n.status === 'milestone' ? rawS : rawS + 25);
+    const isMilestone = n.role === 'milestone' || n.status === 'milestone' || (n.start !== undefined && n.end !== undefined && n.start === n.end);
+
+    if (isMilestone) {
+      const mx = trackX + norm(rawS) * trackW;
+      const my = y + rowH / 2;
+      const r = Math.min(18, Math.max(12, Math.floor((rowH - 22) / 2)));
+      marks.push({
+        kind: 'polygon',
+        points: [[mx, my - r], [mx + r, my], [mx, my + r], [mx - r, my]],
+        fill: theme.accent,
+        targetId: 'diagram',
+      });
+      const mLabel = `${unit}${rawS}`;
+      const placeLeft = norm(rawS) > 0.65;
+      marks.push(makeText(mLabel, placeLeft ? mx - r - 12 : mx + r + 12, my + 7, 20, {
+        align: placeLeft ? 'end' : 'start',
+        weight: 700,
+        tabularNums: true,
+        fill: theme.accentAccessible,
+        backgroundFill: rowBg,
+        targetId: 'diagram',
+      }));
+    } else {
+      const bx = trackX + norm(rawS) * trackW;
+      const bw = Math.max(20, (norm(rawE) - norm(rawS)) * trackW);
+      const bh = Math.max(26, rowH - 24);
+      const by = y + (rowH - bh) / 2;
+      const fill = n.status === 'done' ? theme.positive : n.status === 'active' ? theme.accent : (theme.series[1] ?? theme.accent);
+      marks.push({
+        kind: 'rect', x: bx, y: by, width: bw, height: bh,
+        radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 10, fill, targetId: 'diagram',
+      });
+      if (isSmallDomain) {
+        const rangeLabel = `${unit}${rawS}–${rawE}`;
+        if (measureText(rangeLabel, 20, 600).width + 20 <= bw) {
+          marks.push(makeText(rangeLabel, bx + bw / 2, by + bh / 2 + 7, 20, {
+            align: 'middle', weight: 600, tabularNums: true, fill: contrastTextFor(fill), backgroundFill: fill, targetId: 'diagram',
+          }));
+        }
+      }
+    }
   });
   return marks;
 }

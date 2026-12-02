@@ -1238,3 +1238,38 @@ test('flowchart renders emphasized active gate and conditional rules strip clean
   assert.ok(ruleHeading && nodeTexts.length > 0 && ruleHeading.y > nodeTexts[0].y + 80,
     'Conditional rules strip should sit cleanly below the workflow node row');
 });
+
+test('true-scale Gantt renders week domain ticks W1..W8, proportional bars, and milestone diamond without overlap', () => {
+  const slide = {
+    id: 'gantt-true-scale',
+    title: 'Project Delivery Schedule (Weeks 1–8)',
+    body: 'Overlapping build and QA windows leading to week 8 launch.',
+    rows: [],
+    template: { id: 'gantt_chart' },
+    visualData: {
+      valueUnit: 'W',
+      diagram: {
+        nodes: [
+          { id: 't1', label: 'Discovery', start: 1, end: 2, status: 'done' },
+          { id: 't2', label: 'Design', start: 2, end: 4, status: 'done' },
+          { id: 't3', label: 'Development', start: 4, end: 7, status: 'active' },
+          { id: 't4', label: 'QA Verification', start: 6, end: 8, status: 'planned' },
+          { id: 't5', label: 'Launch', start: 8, end: 8, role: 'milestone', status: 'milestone' },
+        ],
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const diagramTexts = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'diagram');
+  assert.ok(diagramTexts.some((m) => m.text === 'W1'), 'Expected W1 axis tick');
+  assert.ok(diagramTexts.some((m) => m.text === 'W8'), 'Expected W8 axis tick');
+  assert.ok(!diagramTexts.some((m) => m.text === 'W16'), 'Hardcoded W16 should not appear on weeks 1-8 chart');
+  const bars = scene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.height < 120 && m.width < 1200);
+  assert.ok(bars.length >= 4, `Expected >=4 task bars, got ${bars.length}`);
+  const discoveryBar = bars[0];
+  const devBar = bars[2];
+  assert.ok(devBar.width > discoveryBar.width * 2.2, `Expected 3-week dev bar (${devBar.width}) > 2.2x 1-week discovery bar (${discoveryBar.width})`);
+  const polygons = scene.marks.filter((m) => m.kind === 'polygon' && m.targetId === 'diagram');
+  assert.equal(polygons.length, 1, 'Expected 1 milestone diamond polygon for Launch');
+});
