@@ -29,6 +29,7 @@ pnpm build
 pnpm demo:report
 pnpm exec playwright test tests/e2e/report-source.spec.mjs
 powershell.exe -NoProfile -File scripts/report-office-edit.ps1
+powershell.exe -NoProfile -File scripts/report-pilot-rehearsal.ps1
 ```
 
-The tests write the November native deck, December PPTX, fidelity JSON, and Studio screenshots under `artifacts/report-demo`. The optional Windows Office check uses the installed Microsoft PowerPoint and Excel apps to edit a disposable copy, then validates the saved chart and workbook.
+The tests write the November native deck and PPTX, December PPTX, fidelity JSON, and Studio screenshots under `artifacts/report-demo`. The optional Windows Office check uses the installed Microsoft PowerPoint and Excel apps to edit a disposable copy, then validates the saved chart and workbook. The Office rehearsal applies the same December CSV to a November PPTX using four separate Office edits.

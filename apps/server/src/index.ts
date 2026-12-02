@@ -71,7 +71,7 @@ const audiencePath = /^\/api\/audience\/([a-f0-9]{48})\/(state|svg)$/u;
 const browserPath = new RegExp(`^/(?:deck|present|rehearse)/${uuid}$`, 'i');
 
 function svg(response: ServerResponse, document: string) {
-  response.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'");
+  response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-ancestors 'none'");
   return respond(response, 200, 'image/svg+xml; charset=utf-8', document);
 }
 
@@ -80,7 +80,7 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   response.setHeader('Referrer-Policy', 'no-referrer');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; font-src data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; img-src 'self' data:; font-src data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
   if (request.headers.host !== host || (request.headers.origin && request.headers.origin !== origin)) {
     return json(response, 403, { error: 'Origin denied.' });
   }

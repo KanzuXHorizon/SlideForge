@@ -16,6 +16,8 @@ The Studio E2E inspected native chart caches and the embedded worksheet for 40, 
 
 ## Trial and evidence
 
-The Windows trial opens a separate database. `docs/REPORT_TRIAL.md` describes both languages and failure recovery. The synthetic browser exercise records elapsed time to checked PPTX and the authored actions. It does not supply a human baseline or retention result. `docs/REPORT_PILOT.md` defines the matched-pair baseline, output checks, abandonment and the 3/5 return and 30% median improvement thresholds. A real result requires five eligible people who consent and the next reporting period.
+The Windows launcher opened a fresh trial database and displayed the sample and copy controls with browser traffic restricted to loopback. `docs/REPORT_TRIAL.md` describes both languages and failure recovery. The synthetic browser exercise records elapsed time to checked PPTX and the authored actions. The Office rehearsal exited 0 and saved a separate PPTX after changing the chart workbook, title, KPI, and table. Its automated time and edit counts are stored in `artifacts/report-demo/pilot-rehearsal/office-baseline.json`. `docs/REPORT_PILOT.md` defines the human matched-pair baseline, output checks, abandonment and the 3/5 return and 30% median improvement thresholds. A real result requires five eligible people who consent and the next reporting period.
+
+The first release run exposed Chromium's implicit script policy diagnostic in the original manual E2E and a fixture setup timeout under parallel workers. The server now declares the same effective script policy explicitly. Demo generation runs once before the workers start. The complete E2E group then passed 15/15 with CI mode enabled.
 
 The clean release verifier writes the commit-bound ledger at `artifacts/verification/EVAL_REPORT.json`. Demo files and reviewed screenshots live in `artifacts/report-demo`.

@@ -48,6 +48,10 @@ export async function buildReportDemo() {
   try {
     const deck = await seedReport(studio);
     await writeFile(`${reportArtifacts}/november.slideforge`, await studio.encodeNative(deck.id));
+    const output = await studio.exportDeck({
+      deckId: deck.id, expectedRevision: deck.revision, format: 'pptx', includeNotes: true,
+    });
+    await writeFile(`${reportArtifacts}/november.pptx`, output.bytes);
   } finally {
     studio.close();
   }

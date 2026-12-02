@@ -19,3 +19,5 @@ Danh sách kiểm đầu ra gồm số slide dự kiến, tổng và từng đi�
 | P05 | | | | | | | | | | |
 
 Mức giảm theo người = `100 × (phút baseline − phút SlideForge) / phút baseline`. Lấy trung vị trên các cặp đủ phút, baseline dương và cả hai đầu ra đạt. Luôn báo `n/5` cặp hợp lệ, số ca bỏ dở và lý do. Tiêu chí đề xuất đạt khi có ít nhất 3/5 người tự quay lại và trung vị giảm từ 30% trở lên, kèm kết quả chất lượng. Báo riêng diễn tập bằng dữ liệu mẫu. Diễn tập có thể kiểm quy trình đo, và cần ghi rõ thời gian riêng của lượt thử cũng như baseline còn thiếu nếu chưa thực hiện.
+
+Diễn tập Windows đã dùng cùng hai kỳ của demo. Bài kiểm tra trình duyệt ghi số thao tác và thời gian đến khi kiểm xong PPTX. Lệnh `scripts/report-pilot-rehearsal.ps1` cập nhật thủ công từng đối tượng qua API Office theo kịch bản, mở lại file và ghi thời gian đến lúc lưu. Các số này đo hai luồng tự động hóa trên máy thử, với hai mốc dừng được ghi riêng. Baseline do người tham gia thực hiện và tỷ lệ quay lại vẫn chờ pilot.

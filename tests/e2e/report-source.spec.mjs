@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { test, expect } from '@playwright/test';
@@ -10,7 +9,6 @@ const reportFixtures = 'fixtures/public/report-demo';
 test('from a November report to a reviewed and editable December PowerPoint', async ({ page }) => {
   test.setTimeout(60000);
   page.setDefaultTimeout(9000);
-  execFileSync(process.execPath, ['scripts/report-demo.mjs'], { timeout: 10000 });
   const studio = await launchStudio('monthly-report');
   try {
     await page.goto(studio.origin);
