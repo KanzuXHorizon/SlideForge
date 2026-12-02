@@ -1,8 +1,9 @@
-import { chartRowLimits, evaluateReportClaim, isChartCategory, linkedStatisticValue, namedChartData, parseReportRecords, reportNumber, StudioError, tableLimits } from '@slideforge/contracts';
-import type { Deck, ReportRefresh, ReportSource, Slide, SlideCommand } from '@slideforge/contracts';
+import { chartRowLimits, evaluateReportClaim, isChartCategory, linkedStatisticValue, namedChartData, parseReportRecords, reportNumber, resolveTableData, StudioError, tableLimits, usesLegacyRowsChart } from '@slideforge/contracts';
+import type { Deck, LocaleTag, ReportRefresh, ReportSource, Slide, SlideCommand } from '@slideforge/contracts';
 
 type Binding = ReportSource['bindings'][number];
 type Issue = ReportRefresh['issues'][number];
+const reportChartTemplates = ['chart_column', 'chart_bar', 'chart_line', 'chart_area'];
 
 function readReport(source: ReportSource, result: ReportRefresh) {
   const parsed = parseReportRecords(source.csv);
@@ -47,14 +48,40 @@ function projectionKey(binding: Binding) {
   return `${binding.slideId}:${binding.kind === 'table' ? 'table' : 'rows'}`;
 }
 
-function snapshot(slide: Slide, binding: Binding) {
+function snapshot(slide: Slide, binding: Binding, locale: LocaleTag) {
   if (binding.kind === 'kpi') {
     const stat = slide.linkedStats?.find(({ id }) => id === binding.statId);
     return stat ? linkedStatisticValue(stat, slide) ?? null : null;
   }
-  const table = slide.visualData?.table;
-  if (binding.kind === 'table' && table && !table.source) return [table.headers, ...table.rows];
+  if (binding.kind === 'table') {
+    const { headers, rows } = resolveTableData(slide, locale);
+    return [headers, ...rows];
+  }
   return slide.rows.map(({ label, value }) => [label, value]);
+}
+
+function impact(binding: Binding, original: Slide, candidate: Slide, locale: LocaleTag): ReportRefresh['impacts'][number] {
+  const label = binding.kind === 'kpi' ? original.linkedStats?.find(({ id }) => id === binding.statId)?.label : undefined;
+  return {
+    ...binding, slideTitle: original.title, ...(label === undefined ? {} : { label }),
+    before: snapshot(original, binding, locale), after: snapshot(candidate, binding, locale),
+  };
+}
+
+function dependentImpacts(binding: Binding, original: Slide, candidate: Slide, locale: LocaleTag) {
+  const { slideId } = binding;
+  const others: Binding[] = (original.linkedStats ?? [])
+    .filter(({ id }) => binding.kind !== 'kpi' || id !== binding.statId)
+    .map(({ id }) => ({ kind: 'kpi', slideId, statId: id }));
+  const templateId = candidate.template?.id ?? 'standard';
+  if (binding.kind === 'kpi' && (usesLegacyRowsChart(templateId) || reportChartTemplates.includes(templateId))) {
+    others.push({ kind: 'chart', slideId });
+  }
+  if (candidate.template?.id === 'table-v2' && candidate.visualData?.table?.source === 'chart') {
+    others.push({ kind: 'table', slideId });
+  }
+  return others.map((item) => ({ ...impact(item, original, candidate, locale), dependent: true as const }))
+    .filter(({ before, after }) => JSON.stringify(before) !== JSON.stringify(after));
 }
 
 function project(slide: Slide, binding: Binding, source: ReportSource, observations: NonNullable<ReturnType<typeof readReport>>): Issue['code'] | undefined {
@@ -68,7 +95,7 @@ function project(slide: Slide, binding: Binding, source: ReportSource, observati
     } };
     return;
   }
-  if (binding.kind === 'chart' && slide.template && !['standard', 'chart_column', 'chart_bar', 'chart_line', 'chart_area'].includes(slide.template.id)) {
+  if (binding.kind === 'chart' && slide.template && slide.template.id !== 'standard' && !reportChartTemplates.includes(slide.template.id)) {
     return 'incompatible-target';
   }
   if (observations.length > chartRowLimits.count || namedChartData(slide)) return 'incompatible-target';
@@ -115,6 +142,8 @@ export function prepareReportRefresh(deck: Deck, source: ReportSource) {
     }
   }
   const changed = new Map<string, Slide>();
+  const projected: Binding[] = [];
+  const locale = deck.sourceLocale ?? 'en-US';
   if (observations) {
     for (const binding of source.bindings) {
       const { slideId, kind } = binding;
@@ -129,9 +158,15 @@ export function prepareReportRefresh(deck: Deck, source: ReportSource) {
         result.issues.push({ code: code ?? 'missing-target', slideId, kind });
         continue;
       }
-      result.impacts.push({ ...binding, slideTitle: original.title, before: snapshot(original, binding), after: snapshot(candidate, binding) });
+      projected.push(binding);
       changed.set(slideId, candidate);
     }
+  }
+  for (const binding of projected) {
+    const original = deck.slides.find(({ id }) => id === binding.slideId)!;
+    const candidate = changed.get(binding.slideId)!;
+    result.impacts.push(impact(binding, original, candidate, locale));
+    if (binding.kind !== 'table') result.impacts.push(...dependentImpacts(binding, original, candidate, locale));
   }
   return { result, changed };
 }

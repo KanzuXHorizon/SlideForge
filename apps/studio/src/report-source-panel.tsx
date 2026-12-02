@@ -241,8 +241,8 @@ export function ReportSourcePanel({ deck, disabled, submit, trigger, duplicate }
               issue.row && t('Row {row}', { row: issue.row }), t(issues[issue.code])].filter(Boolean).join(' · ')}
           </li>)}
         </ul>}
-        {preview.result.impacts.map((item) => <div key={`${item.slideId}-${item.kind}`} className="report-impact">
-          <strong>{slideName(item.slideId)} · {t(kinds[item.kind])}</strong>
+        {preview.result.impacts.map((item) => <div key={`${item.slideId}-${item.kind}-${item.kind === 'kpi' ? item.statId : ''}`} className="report-impact">
+          <strong>{[slideName(item.slideId), t(kinds[item.kind]), item.label, item.dependent && t('Uses the same rows')].filter(Boolean).join(' · ')}</strong>
           <div className="report-grid">{([['Before', item.before], ['After', item.after]] as const).map(([label, value]) =>
             <div key={label}><span>{t(label)}</span>{Array.isArray(value) ?
               <table aria-label={t(label)}><tbody>{value.map((row, rowIndex) => <tr key={rowIndex}>

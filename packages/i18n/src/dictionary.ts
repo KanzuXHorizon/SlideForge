@@ -32,6 +32,7 @@ const vietnamese = {
   'Lock conclusion title': 'Khóa tiêu đề kết luận',
   'Preview report changes': 'Xem trước thay đổi báo cáo',
   'Affected slides and objects': 'Trang chiếu và đối tượng bị ảnh hưởng',
+  'Uses the same rows': 'Dùng chung các dòng dữ liệu',
   'Before': 'Trước',
   'After': 'Sau',
   'Apply and save report data': 'Áp dụng và lưu dữ liệu báo cáo',

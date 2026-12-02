@@ -15,6 +15,45 @@ test('report source preview and apply share a single revision across linked slid
   }
 });
 
+test('report preview identifies existing KPIs and tables that share the replaced rows', () => {
+  const studio = new Studio(':memory:');
+  try {
+    let deck = studio.execute({ operation: 'createDeck', title: 'Doanh thu', locale: 'vi-VN', requestId: randomUUID() });
+    const chartId = deck.slides[0].id;
+    const tableId = randomUUID();
+    const batch = (...commands) => ({
+      operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: randomUUID(), commands,
+    });
+    const rows = [{ label: 'Huế', value: 6 }, { label: 'Đà Nẵng', value: 12 }];
+    deck = studio.execute(batch(
+      { operation: 'switchTemplate', slideId: chartId, template: { id: 'chart_column' } },
+      { operation: 'addSlide', slideId: tableId, template: { id: 'table-v2' } },
+      { operation: 'updateDataset', slideId: chartId, rows },
+      { operation: 'updateDataset', slideId: tableId, rows },
+      { operation: 'linkStatistic', slideId: chartId, statId: 'total', label: 'Doanh thu', mode: 'sum' },
+      { operation: 'linkStatistic', slideId: chartId, statId: 'average', label: 'Trung bình', mode: 'avg' },
+      { operation: 'linkStatistic', slideId: tableId, statId: 'table-total', label: 'Tổng bảng', mode: 'sum' },
+      { operation: 'updateTable', slideId: tableId, table: { headers: ['Cũ'], rows: [], source: 'chart' } },
+    ));
+    const request = batch({ operation: 'updateReportSource', source: {
+      id: 'sales', csv: 'Khu vực,Doanh thu\nHuế,0\nĐà Nẵng,4', keyColumn: 'Khu vực', valueColumn: 'Doanh thu',
+      bindings: [{ kind: 'chart', slideId: chartId }, { kind: 'kpi', slideId: tableId, statId: 'table-total' }],
+    } });
+    const { issues, impacts } = studio.previewCommands(request).reportRefresh;
+    assert.deepEqual(issues, []);
+    assert.deepEqual(impacts.filter((item) => item.dependent && item.kind === 'kpi').map((item) =>
+      [item.statId, item.label, item.before, item.after]), [['total', 'Doanh thu', 18, 4], ['average', 'Trung bình', 9, 2]]);
+    const table = impacts.find((item) => item.dependent && item.kind === 'table');
+    assert.deepEqual(table?.before, [['Danh mục', 'Giá trị'], ['Huế', 6], ['Đà Nẵng', 12]]);
+    assert.deepEqual(table?.after, [['Danh mục', 'Giá trị'], ['Huế', 0], ['Đà Nẵng', 4]]);
+    const saved = studio.execute(request);
+    assert.equal(saved.slides.find(({ id }) => id === tableId).visualData.table.source, 'chart');
+    assert.equal(saved.revision, deck.revision + 1);
+  } finally {
+    studio.close();
+  }
+});
+
 function exerciseRefresh(studio) {
   let deck = studio.execute({ operation: 'createDeck', title: 'Báo cáo tháng 11', requestId: randomUUID() });
   const chartId = deck.slides[0].id;
@@ -37,8 +76,11 @@ function exerciseRefresh(studio) {
   };
   const refresh = (data = source) => batch({ operation: 'updateReportSource', source: data });
   const preview = studio.previewCommands(refresh());
-  assert.equal(preview.reportRefresh.impacts.length, 3);
+  assert.equal(preview.reportRefresh.impacts.length, 4);
   assert.equal(preview.reportRefresh.impacts[1].after, 20);
+  assert.equal(preview.reportRefresh.impacts[2].kind, 'chart');
+  assert.equal(preview.reportRefresh.impacts[2].dependent, true);
+  assert.equal(preview.reportRefresh.impacts[2].slideId, kpiId);
   assert.equal(studio.get(deck.id).revision, deck.revision);
 
   const invalid = refresh({ ...source, csv: 'Khu vực,Doanh thu\nHuế,1\nHuế,2' });

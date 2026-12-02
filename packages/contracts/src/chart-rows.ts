@@ -2,6 +2,14 @@ import type { Slide } from './index.js';
 
 export const chartRowLimits = { count: 6, labelLength: 24, absoluteValue: 1e9 } as const;
 export const chartSeriesLimits = { categories: 64, count: 12, labelLength: 120, absoluteValue: 1e12 } as const;
+const legacyRowsChartTemplates = new Set([
+  'standard', 'list', 'textlist', 'agenda', 'cards', 'textBoxGrid',
+  'icon-grid', 'textgrid_vertical_icons', 'process', 'step_boxes', 'dashboard',
+]);
+
+export function usesLegacyRowsChart(templateId: string) {
+  return legacyRowsChartTemplates.has(templateId);
+}
 
 // eslint-disable-next-line no-control-regex -- XML 1.0 permits tab, LF and CR in text.
 export const displayTextPattern = /^[\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]*$/u;

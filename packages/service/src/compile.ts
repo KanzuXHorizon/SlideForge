@@ -1,5 +1,5 @@
 import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
-import { linkedStatisticValue, visibleLinkedStatisticLimit } from '@slideforge/contracts';
+import { linkedStatisticValue, usesLegacyRowsChart, visibleLinkedStatisticLimit } from '@slideforge/contracts';
 import { measureText, resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
 import { formatStatisticValue, formatValue } from '@slideforge/i18n';
 import { planSlide, positionText } from '@slideforge/layout';
@@ -14,11 +14,6 @@ export type CompileContext = {
   master?: NonNullable<Deck['theme']>['master'];
   reportKpi?: string;
 };
-
-const groupOrLegacyChartTemplates = new Set([
-  'standard', 'list', 'textlist', 'agenda', 'cards', 'textBoxGrid',
-  'icon-grid', 'textgrid_vertical_icons', 'process', 'step_boxes', 'dashboard',
-]);
 
 function headerChrome(
   coverHeader: boolean,
@@ -412,7 +407,7 @@ export function compileSlide(
     marks.push(...resolvedPlan.coverArtwork.map((image): Mark => ({ ...image, kind: 'image', targetId: 'artwork' })));
   } else if (fullBleedPhoto) {
     // Full-bleed image and overlay scrim already emitted above.
-  } else if (groupOrLegacyChartTemplates.has(templateId)) {
+  } else if (usesLegacyRowsChart(templateId)) {
     marks.push(...compileGroups(groups, theme, slide.layout));
     marks.push(...chart(slide, chartTop, locale, theme));
   } else {
@@ -421,7 +416,7 @@ export function compileSlide(
 
   const mediaHandlesImages = new Set(['image', 'textgrid_photos', 'collage']).has(templateId);
   const images = ('coverArtwork' in resolvedPlan || mediaHandlesImages) ? [] : slide.reference?.images?.slice(0, 4) ?? [];
-  const artworkTop = slide.rows.length && groupOrLegacyChartTemplates.has(templateId)
+  const artworkTop = slide.rows.length && usesLegacyRowsChart(templateId)
     ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)
     : Math.max(320, chartTop);
   const artworkHeight = Math.min(320, 976 - artworkTop);

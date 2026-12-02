@@ -1,10 +1,57 @@
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import JSZip from 'jszip';
 import { test, expect } from '@playwright/test';
 import { launchStudio } from './studio-launch.mjs';
 
 const reportArtifacts = 'artifacts/report-demo';
 const reportFixtures = 'fixtures/public/report-demo';
+
+test('report preview lists dependent KPI names and values before saving', async ({ page }) => {
+  const studio = await launchStudio('report-dependent-kpis');
+  try {
+    await page.goto(studio.origin);
+    const execute = async (data) => {
+      const result = await page.request.post(studio.origin + '/api/commands', { data, headers: { Origin: studio.origin } });
+      expect(result.ok(), await result.text()).toBe(true);
+      return result.json();
+    };
+    let deck = await execute({ operation: 'createDeck', title: 'Monthly data', requestId: randomUUID() });
+    const slideId = deck.slides[0].id;
+    const batch = (...commands) => execute({
+      operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: randomUUID(), commands,
+    });
+    deck = await batch(
+      { operation: 'switchTemplate', slideId, template: { id: 'chart_column' } },
+      { operation: 'updateText', slideId, title: 'Regional revenue', body: '' },
+      { operation: 'linkStatistic', slideId, statId: 'total', label: 'Revenue total', mode: 'sum' },
+      { operation: 'linkStatistic', slideId, statId: 'average', label: 'Average revenue', mode: 'avg' },
+    );
+    deck = await batch({ operation: 'updateReportSource', source: {
+      id: 'sales', csv: 'Region,Revenue\nHue,6\nHanoi,12', keyColumn: 'Region', valueColumn: 'Revenue',
+      bindings: [{ kind: 'chart', slideId }],
+    } });
+    await page.goto(studio.origin + '/deck/' + deck.id);
+    await page.getByRole('button', { name: 'Report data', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Report data' });
+    await dialog.getByLabel('UTF-8 data file').setInputFiles({
+      name: 'following-month.csv', mimeType: 'text/csv', buffer: Buffer.from('Region,Revenue\nHue,0\nHanoi,4'),
+    });
+    await dialog.getByRole('button', { name: 'Preview report changes' }).click();
+    const impacts = dialog.locator('.report-impact');
+    await expect(impacts).toHaveCount(3);
+    const total = impacts.filter({ hasText: 'Revenue total · Uses the same rows' });
+    await expect(total.locator('p')).toHaveText(['18', '4']);
+    const average = impacts.filter({ hasText: 'Average revenue · Uses the same rows' });
+    await expect(average.locator('p')).toHaveText(['9', '2']);
+    await dialog.screenshot({ path: `${reportArtifacts}/dependent-preview.png` });
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.reload();
+    await expect(page.getByLabel('Value 1')).toHaveValue('6');
+  } finally {
+    await studio.close();
+  }
+});
 
 test('from a November report to a reviewed and editable December PowerPoint', async ({ page }) => {
   test.setTimeout(60000);

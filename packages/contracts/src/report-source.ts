@@ -57,6 +57,8 @@ export type ReportRefresh = {
   }>;
   impacts: Array<ReportSource['bindings'][number] & {
     slideTitle: string;
+    label?: string;
+    dependent?: true;
     before: ReportCell | ReportCell[][];
     after: ReportCell | ReportCell[][];
   }>;

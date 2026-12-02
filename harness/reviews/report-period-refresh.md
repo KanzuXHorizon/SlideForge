@@ -20,4 +20,10 @@ The Windows launcher opened a fresh trial database and displayed the sample and 
 
 The first release run exposed Chromium's implicit script policy diagnostic in the original manual E2E and a fixture setup timeout under parallel workers. The server now declares the same effective script policy explicitly. Demo generation runs once before the workers start. The complete E2E group then passed 15/15 with CI mode enabled.
 
+### DATA-01 linked objects that share rows
+
+A service regression reproduced a preview that omitted two existing KPIs fed by the report chart's rows. The refreshed preview now lists the named KPIs, linked tables and supported charts affected by the same projection. The service assembles their before/after values after preparing all direct bindings. A chart-linked table retains its legacy binding. The renderer and preview use the same classification for templates with legacy row charts.
+
+`node --test tests/integration/report-source.test.mjs` passed 3/3. The report-specific Playwright suite passed 2/2 in the built Studio. Its added case confirmed KPI values 18 → 4 and 9 → 2 plus the unchanged stored value after closing preview. The reviewed capture is `artifacts/report-demo/dependent-preview.png`. Lint and the architecture test passed.
+
 The clean release verifier writes the commit-bound ledger at `artifacts/verification/EVAL_REPORT.json`. Demo files and reviewed screenshots live in `artifacts/report-demo`.

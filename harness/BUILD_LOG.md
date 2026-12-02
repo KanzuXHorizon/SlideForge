@@ -255,6 +255,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - One deck-scoped CSV updates the demo chart, KPI and table. The Studio and MCP share the dry-run and revision transaction. A typed period comparison flags the legacy headline until the author reviews it.
 - The [recurring report review](reviews/report-period-refresh.md) records targeted browser, service and PowerPoint checks. The participant pilot is pending.
 - The Windows launch and Office rehearsal used the synthetic data. Studio E2E passed 15/15 after declaring the existing CSP script policy explicitly and generating fixtures ahead of the workers.
+- Report preview now includes existing KPIs, linked tables and supported charts driven by the same changed rows. The review records the reproduced omission, named KPI values in Studio, and preservation of the saved data after closing preview.
 
 ## Studio UI/UX overhaul, benchmark, and accessibility polish
 
