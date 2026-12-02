@@ -44,6 +44,7 @@ function buildGenerationRequest(caseId, runTag) {
         title: 'ĐỀ CƯƠNG FINAL DEMO — NHÓM 15',
         subtitle: 'Bài đăng truyền thông CLB FPTU TP.HCM (AIF101)',
         locale: 'vi-VN',
+        includeCover: false,
         slides: [
           {
             title: 'ĐỀ CƯƠNG FINAL DEMO — NHÓM 15: Bài đăng truyền thông CLB FPTU TP.HCM',
@@ -97,7 +98,7 @@ function buildGenerationRequest(caseId, runTag) {
           {
             title: 'Phân vai 5 thành viên & Peer Feedback',
             body: 'Timeline 6 phút trình bày + 3 phút Q&A. Đã chỉnh sửa sau Peer Feedback: thêm ẩn danh dữ liệu, cố định cặp người đo, thu gọn demo live còn 1 vòng.',
-            intent: 'process',
+            intent: 'timeline',
             rows: [],
             items: [
               { title: 'Nguyễn Q. Đạt (1p)', body: 'Mở đầu, 3 nỗi đau & Phạm vi 1 tuần' },
@@ -209,6 +210,7 @@ function buildGenerationRequest(caseId, runTag) {
         title: 'Workshop Schedule (30 Minutes)',
         subtitle: 'Five timed segments totaling 30 minutes',
         locale: 'en-US',
+        includeCover: false,
         slides: [
           {
             title: '30-minute workshop pacing across 5 segments',

@@ -25,3 +25,13 @@ Follows `Z:\SlideForge\.slideforge-goal\ForgeSlide_Antigravity_Upgrade_Kit\bench
 - Rendered `artifacts/forge-upgrade/slices/slice-a-timeline/slide-001..003.png` (note: check deck was exported with `locale: 'vi-VN'`, so the English workshop test slide showed Vietnamese summary/disclosure strings — EN summary & disclosure strings are separately asserted in `tests/unit/templates.test.mjs`).
 - Visual inspection of `slide-001.png` caught identical fills on adjacent `1p` and `2p` bars; fixed with brand-aligned tonal alternation + unique-longest accent highlighting and `24px` side-panel bullets.
 
+### Run `aif101-after-bl06-20261202` (After Slice BL-06)
+- **Artifacts**: `artifacts/forge-upgrade/aif101/after-bl06/` (`contact-sheet.png` `2a010c468e0ffc5365c6c80a7e4144e479e5ff9f48671faa847e82e0cbc0cec7`, `deck.pdf` `d3488e4e...`, `deck.pptx` `8a2b515c...`)
+- **Automated Preflight**: `slideCount: 5` (matches requested 5), `templateDiversity: 1.0`, `CARD_MONOCULTURE` cleared, heuristic rubric `84` (up from `80`).
+- **Visual Inspection Findings (Next Slices)**:
+  - Slide 1 (`cards`): balanced 2x2 grid (eliminated bento dead-space).
+  - Slide 2 (`dashboard`): KPIs still buried in prose -> **Slice B (BL-02)**.
+  - Slide 3 (`process`): still shows duplicate step prefixes + trailing `>` chevron -> **BL-08**.
+  - Slide 4 (`table-v2`): equal-width columns truncate column 3 (`Phương án`) -> **BL-07**.
+  - Slide 5 (`timeline`): proportional `1p/2p/1p/1p/1p` track rendered cleanly with `0..6p` ticks.
+

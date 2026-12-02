@@ -129,12 +129,22 @@ export function stackItemRange(layout?: string): { min: number; max: number } {
 export type EditableShape = z.infer<typeof objectShapeSchema>;
 
 export const generationRequestSchema = z.strictObject({
-  requestId, title: deckTitle, subtitle: slideBody.default(''), locale: localeTagSchema.default('en-US'),
+  requestId,
+  title: deckTitle,
+  subtitle: slideBody.default(''),
+  locale: localeTagSchema.default('en-US'),
+  includeCover: z.boolean().optional(),
+  theme: themeSchema.optional(),
   slides: z.array(z.strictObject({
-    title: deckTitle, body: slideBody.default(''), intent: z.enum(['auto', 'process', 'comparison']).default('auto'),
-    rows: rowsSchema.default([]), notes: notesSchema.optional(),
+    title: deckTitle,
+    body: slideBody.default(''),
+    intent: z.enum(['auto', 'process', 'comparison', 'timeline', 'table', 'kpi', 'flowchart', 'statement']).default('auto'),
+    layout: z.string().max(64).optional(),
+    rows: rowsSchema.default([]),
+    notes: notesSchema.optional(),
     items: z.array(z.strictObject({ title: deckTitle, body: displayText.max(240).default('') })).max(8).default([]),
-  })).min(1).max(19),
+    visualData: visualDataSchema.optional(),
+  })).min(1).max(20),
 });
 export type GenerationRequest = z.infer<typeof generationRequestSchema>;
 export type GenerationTrace = Array<{ slide: number; attempts: string[]; renderSha256?: string }>;

@@ -22,6 +22,26 @@
         "pptxSha256": "f5310d2e594c75e55d7e3cf1f5f6dc19fe81c60995b5c22e4bf5c24881bb253c",
         "contactSheetSha256": "70f36940a4fa3d7ead7b38992c6e9104b67adfcd9266049b54c43d8986e3d29f"
       }
+    },
+    {
+      "runId": "aif101-after-bl06-20261202",
+      "caseId": "aif101",
+      "runTag": "after-bl06",
+      "artifactDir": "artifacts/forge-upgrade/aif101/after-bl06",
+      "slideCount": 5,
+      "expectedSlideCount": 5,
+      "hardGates": {
+        "HG-1_fidelity_and_count": "PARTIAL (exact 5 slides achieved; brand palette #FFFFFF/#1B365D/#F37021 deferred to Slice C)",
+        "HG-2_geometry_and_legibility": "PARTIAL (table col 3 truncates in equal-width table-v2 -> tracked in BL-07; dead-space bento eliminated)",
+        "HG-3_semantic_visual_truth": "PARTIAL (Slide 4 routed to table-v2 and Slide 5 to proportional 1/2/1/1/1 timeline; Slide 2 KPIs and Slide 3 human-gate flow tracked in BL-02/BL-08)",
+        "HG-4_export_integrity": "PARTIAL (PNG/PDF/PPTX exported; Office runtime playback UNVERIFIED)"
+      },
+      "heuristicRubricTotal": 84,
+      "artifacts": {
+        "pdfSha256": "d3488e4e67007cc1e1c81b861c10997bb551d776717bc5e99687ceb80d7f2023",
+        "pptxSha256": "8a2b515ca3eb6275121f89710cc029bab0b110193204fb00577d9a8a12b163f0",
+        "contactSheetSha256": "2a010c468e0ffc5365c6c80a7e4144e479e5ff9f48671faa847e82e0cbc0cec7"
+      }
     }
   ]
 }

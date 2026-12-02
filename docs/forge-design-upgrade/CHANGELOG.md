@@ -1,5 +1,10 @@
 # Changelog — ForgeSlide Design Intelligence Upgrade
 
+## 2026-12-02 — Slice BL-06: Exact Slide Count & Semantic Planner Routing
+- Extended `generationRequestSchema` additively in `packages/contracts/src/index.ts` with `includeCover`, `theme`, `layout`, `visualData`, and semantic `intent` options (`timeline`, `table`, `kpi`, `flowchart`, `statement`).
+- Upgraded `generateOffline` in `packages/agent/src/index.ts` to honor `includeCover: false`, propagate `theme` through validation/save, surface Zod field paths on invalid requests, and route durations -> `timeline`, `->`/`→` pairs -> `table-v2`, KPIs -> `big-numbers`, and flows -> `flow_chart`.
+- Re-ran `aif101 --run=after-bl06`: exact 5 slides (`cards`, `dashboard`, `process`, `table-v2`, `timeline`), `CARD_MONOCULTURE` cleared (`templateDiversity: 1.0`, heuristic rubric 80 -> 84).
+
 ## 2026-12-02 — Slice A (BL-01): Proportional Duration Timeline & AIF101 Baseline
 - Added `scripts/forge-bench.mjs` and captured AIF101 `before-run` baseline (`artifacts/forge-upgrade/aif101/before-run/`).
 - Added `timelineDataSchema` (`visualData.timeline`) in `packages/contracts/src/visuals.ts`.
