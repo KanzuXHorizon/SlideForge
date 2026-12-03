@@ -411,7 +411,7 @@ export function compileSlide(
   } else if (usesLegacyRowsChart(templateId)) {
     marks.push(...compileGroups(groups, theme, slide.layout));
     marks.push(...chart(slide, chartTop, locale, theme));
-  } else {
+  } else if (!('titleOnlyStatement' in resolvedPlan && resolvedPlan.titleOnlyStatement)) {
     marks.push(...compileVisualTemplate(heroSlide, contentSlot, locale, theme));
   }
 

@@ -344,3 +344,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - Rendered and inspected selected original Apple and Microsoft slides. Compared palette, hierarchy, spacing, information order, and data encoding against SlideForge outputs. See [published deck comparison](reviews/published-deck-comparison.md).
 - Offline comparisons preserve the alternatives without placeholder benefits. Without a named pair, the planner uses a statement. Build, lint, and `pnpm eval` (17 Node evaluations and 1 browser test) passed.
+
+## 3 December 2026 · Title-only manifesto
+
+- DES-01 and EXP-02 use measured headline bounds to balance unsupported-by-body statements vertically in manifesto layout. The shared scene omits the accent rule for title-only slides. Reviewed the diff separately and inspected the Vietnamese canonical PNG and PowerPoint 16.0 render at 1920 × 1080.
+- Build, lint, architecture, 308 layout variants, and `pnpm test:visual` (61 layout/token, 17 template, 3 browser) passed.

@@ -87,3 +87,5 @@ The initial PowerPoint baseline and controlled geometry repair are recorded in h
 The DES-01 geometry follow-up clips mark bounds to the slide before scoring coverage and bottom void. Layout tests, the EN/VI browser catalog render and the 308-case variant audit pass. Full release verification is tracked in the build log.
 
 The design refinement pass covers legend hierarchy, plot spacing, measured statement eyebrows, numeric table alignment, reference slide balance, and grounded chart selection and headlines for offline briefs. Continue copy review for qualitative beats and inspect typography on dense tables and diagrams at presentation size.
+
+The published-deck comparison now includes a rendered follow-up for title-only manifesto slides. Continue with the KPI reading order, metric definitions, and dense evidence layouts identified in the comparison.

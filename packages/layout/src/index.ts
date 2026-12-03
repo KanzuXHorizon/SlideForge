@@ -42,6 +42,9 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
     ? titleSize + 16
     : cover || isStatement || isFullBleedPhoto ? 88 : (splitMode === 'default' && !isPhotoSplit ? 66 : 56);
   const rawSubtitle = slide.visualData?.subtitle?.trim() ?? '';
+  const titleOnlyStatement = isManifesto && Boolean(slide.title.trim()) && !slide.body.trim() && !rawSubtitle
+    && !slide.visualData?.sourceLabel?.trim() && !slide.visualData?.mediaMeta?.assetSha256
+    && !slide.items?.length && !slide.shapes?.length && !slide.reference?.images?.length && !slide.rows.length;
   const defaultTitleY = isManifesto
     ? 390
     : isFullBleedPhoto
@@ -79,7 +82,14 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
     : [];
   const eyebrowBaseline = eyebrow.at(-1)?.y;
   const titleY = eyebrowBaseline === undefined ? defaultTitleY : eyebrowBaseline + (isManifesto ? 116 : 96);
-  const title = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
+  const titleLines = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
+  const titleShift = titleOnlyStatement && titleLines.length
+    ? 540 - (Math.min(...titleLines.map(({ bounds }) => bounds.y))
+      + Math.max(...titleLines.map(({ bounds }) => bounds.y + bounds.height))) / 2
+    : 0;
+  const title = titleShift ? titleLines.map((line) => ({
+    ...line, y: line.y + titleShift, bounds: { ...line.bounds, y: line.bounds.y + titleShift },
+  })) : titleLines;
   const bodyTop = (title.at(-1)?.y ?? titleY - titleLineHeight) + (isManifesto ? 74 : splitMode === 'default' ? 64 : 56);
   const rendersBodyInWidget = template.id === 'user_testimonial';
   const body = slide.body && !rendersBodyInWidget
@@ -129,6 +139,7 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
 
   return {
     title,
+    titleOnlyStatement,
     body,
     subtitle,
     chartTop,

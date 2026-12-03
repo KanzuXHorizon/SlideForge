@@ -13,3 +13,7 @@ Sources and reproducibility
 - Apple WWDC18, *Presenting Design Work*, session 811. PDF SHA-256 `8209ED59CEA8E804B91766CB440428339A4AAED7E5A1BD3F2F03C91C58A8062D`. [Session and original slides](https://developer.apple.com/videos/play/wwdc2018/811/)
 - Microsoft, EMEA ABS Partner Community Call, January 2026. PDF SHA-256 `18F2E481E92E82F25895C2A9CCDB860106336060A6F4DE5875F2593EC4B6D728`. [Original slide deck](https://info.microsoft.com/rs/157-GQE-382/images/EN-WBNR-SlideDeck-SREVM85353-EMEA%20ABS%20Partner%20Community%20Call%2027.01.26.pdf)
 - SlideForge [six-deck render report](../../artifacts/intent-design-corpus/reference-balance/summary.json) and [Vietnamese survey chart](../../artifacts/row-evidence-copy-vi.png). Colors listed above were sampled from the rendered PNGs.
+
+## Title-only manifesto follow-up
+
+The existing manifesto now vertically centers the measured headline when it is the only content and omits the accent rule. It keeps SlideForge's left alignment, theme and typeface. A visual check with a Vietnamese sentence at 1920 × 1080 produced a headline midpoint of y=540 in the canonical PNG and y=541.5 in PowerPoint 16.0. These values come from the bounds of the pixels above 150 on an 8-bit grayscale image. The multiline regression checks the measured scene bounds. [Canonical PNG](../../artifacts/manifesto-one-idea-vi.png) · [PowerPoint render](../../artifacts/manifesto-one-idea-vi-powerpoint.png)

@@ -844,6 +844,19 @@ test('Studio.searchIcons exposes Lucide icons across EN and VI concept queries',
   }
 });
 
+test('title-only manifesto centers measured headline ink without an accent rule', () => {
+  for (const title of ['Thiết kế để hiểu nhanh.', 'Tập trung vào thông điệp chính.\nĐể phần giải thích cho người trình bày.']) {
+    const scene = compileSlide({ title, body: '', rows: [], template: { id: 'headline2' }, layout: 'manifesto' },
+      undefined, 'vi-VN', { id: 'dark-professional' });
+    const lines = scene.marks.filter((mark) => mark.kind === 'text' && mark.targetId === 'title');
+    const top = Math.min(...lines.map(({ bounds }) => bounds.y));
+    const bottom = Math.max(...lines.map(({ bounds }) => bounds.y + bounds.height));
+    assert.ok(Math.abs((top + bottom) / 2 - scene.height / 2) <= 1);
+    assert.ok(!scene.marks.some((mark) => mark.kind === 'rect' && mark.targetId === 'title'));
+    assert.deepEqual(inspectSceneQuality(scene), []);
+  }
+});
+
 test('statement eyebrows preserve Vietnamese accents and reserve room for wrapped labels', () => {
   const label = 'Đánh giá kết quả triển khai tại các điểm nghiên cứu và đối chiếu với số liệu tổng hợp từ kỳ đo trước';
   for (const layout of ['light', 'manifesto', undefined]) {
