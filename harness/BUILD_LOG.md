@@ -374,3 +374,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 and EXP-02 resolve color roles for custom background polarity while retaining the requested theme's type, layout and cover choices. A dark PowerPoint render revealed black editable data labels. The exporter now styles value labels with the same ink role as the theme.
 - Build, lint, visual (65 layout/token, 17 template, 3 browser), export (13 Node, 5 browser), 308 variants and 160 theme/locale checks passed. Reviewed the diff separately and inspected the same Vietnamese data in light and dark PowerPoint 16.0 exports.
+
+## 3 December 2026 · Clean design release checkpoint
+
+- `pnpm release:verify` exited 0 on `892f3ad606b9ca3c63b3c777efb559c846f86758`, clean at start and finish. All 49 mandatory requirements passed and the verifier's evidence checker exited 0. The final report is `artifacts/verification/EVAL_REPORT.json`.
+- Inspected the presenter host/audience screenshots and a fresh Vietnamese export. Added a same-content, directly authored PowerPoint shape control to the design review, checking all six values in the exported OOXML. Native chart insertion through COM was unavailable. The documentation checkpoint records the verified product commit separately.
