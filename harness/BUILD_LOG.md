@@ -329,3 +329,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 and EXP-02 now share the inferred alignment for typed numeric columns through TableGrid. Explicit alignment takes precedence, mixed columns default to left, and zero counts as a value while missing cells do not determine the column type.
 - Build, lint, targeted checks (56/56), PPTX property recheck (4/4), `pnpm test:visual` (59 layout/token, 17 template, 3 browser), and the 308-case variant audit passed. Reviewed the diff separately and inspected the full-size Vietnamese table in the PowerPoint render of `scientific-research-vi`, slide 4.
+
+## 3 December 2026 · Reference slide balance
+
+- DES-01 benchmark summaries now report warning/error codes with slide numbers and titles. The baseline surfaced one `BOTTOM_VOID_IMBALANCE` on the scientific reference slide (46% bottom void, 17% coverage). Reference lists now center their content panel in the available slot. The sparse negative test still exercises the unchanged warning rule.
+- Build, lint, 308 variants, and the six-deck `reference-balance` PowerPoint 16.0 render passed. All six decks reported zero warnings. Inspected the Vietnamese PowerPoint reference slide at full resolution and reviewed the diff separately.

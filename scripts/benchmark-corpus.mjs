@@ -620,6 +620,13 @@ async function main() {
         preflightReady: preflight.ready,
         blockingCount: preflight.blockingCount,
         warningCount: preflight.warningCount,
+        designFindings: {
+          deck: preflight.deckFindings.filter(({ severity }) => severity !== 'info'),
+          slides: preflight.slideCritiques.flatMap(({ title, templateId, critique }, index) => {
+            const issues = critique.issues.filter(({ severity }) => severity !== 'info');
+            return issues.length ? [{ slideNumber: index + 1, title, templateId, issues }] : [];
+          }),
+        },
         rubricTotal: preflight.rubric.total,
         pptxSha256: sha256(pptxOut.bytes),
         contactSheetPath: contactPath,

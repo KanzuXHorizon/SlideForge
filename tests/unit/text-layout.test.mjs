@@ -1507,7 +1507,7 @@ test('scene geometry ignores off-canvas marks and counts narrow visible intersec
   assert.equal(metrics.bottomVoidRatio, 0.852);
 });
 
-test('measureSceneGeometry, BOTTOM_VOID_IMBALANCE, and IMAGE_ASPECT_MISMATCH calibrate density and framing', () => {
+test('short reference lists center their panel within the available content area', () => {
   const sparseBody = {
     id: 'sparse-citations',
     title: 'References',
@@ -1521,6 +1521,17 @@ test('measureSceneGeometry, BOTTOM_VOID_IMBALANCE, and IMAGE_ASPECT_MISMATCH cal
       ],
     },
   };
+  const slot = planSlide(sparseBody).contentSlot;
+  const boxedScene = compileSlide(sparseBody, undefined, 'en-US', { id: 'academic-professional' });
+  const panel = boxedScene.marks.find((mark) => mark.kind === 'rect' && mark.targetId === 'citations');
+  assert.ok(panel);
+  assert.ok(Math.abs(panel.y + panel.height / 2 - (slot.y + slot.height / 2)) <= 1);
+  const sparseScene = compileSlide(sparseBody, undefined, 'en-US', { id: 'scientific-research' });
+  assert.ok(!critiqueSlideDesign(sparseBody, sparseScene, [], 'en-US').issues.some(({ code }) => code === 'BOTTOM_VOID_IMBALANCE'));
+});
+
+test('measureSceneGeometry, BOTTOM_VOID_IMBALANCE, and IMAGE_ASPECT_MISMATCH calibrate density and framing', () => {
+  const sparseBody = { title: 'Sparse draft', body: 'An isolated statement.', rows: [], template: { id: 'standard' } };
   const sparseScene = compileSlide(sparseBody, undefined, 'en-US', { id: 'scientific-research' });
   const sparseMetrics = measureSceneGeometry(sparseScene);
   assert.ok(sparseMetrics.bottomVoidRatio > 0.45, `Expected sparse body bottomVoidRatio > 0.45, got ${sparseMetrics.bottomVoidRatio}`);

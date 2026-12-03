@@ -223,7 +223,7 @@ function compileAcademicExtension(slide: Slide, slot: Rect, locale: LocaleTag, t
     });
     const totalH = entries.reduce((sum, e) => sum + e.height, 0);
     const boxH = Math.min(slot.height, Math.max(180, totalH + 64));
-    const boxY = slot.y + Math.max(12, Math.round((slot.height - boxH) * 0.34));
+    const boxY = slot.y + Math.round((slot.height - boxH) / 2);
     const marks: Mark[] = [surfaceBox({ ...slot, y: boxY, height: boxH }, theme, 'citations')];
     let cy = boxY + 56;
     entries.forEach((entry, idx) => {
