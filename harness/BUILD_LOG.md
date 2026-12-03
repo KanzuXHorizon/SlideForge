@@ -308,3 +308,9 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - Updated `skills/slideforge/{slide-authoring,slide-copywriting,deck-planning,slide-design,visual-review,repair-slide,deck-audit,motion-design}` and `.agents/skills/{slide-authoring,slide-copywriting,smart-layout,export-fidelity,data-visualization,motion-engineering}` with `artDirection` workflows, tonal color intelligence (`deriveTonalRamp`, `seriesRoleColor`, semantic waterfall roles), content-hugged/asymmetric composition primitives, render-based candidate evaluation (`evaluateDraftSlide`), genre-paced choreography transitions, `BOTTOM_VOID_IMBALANCE`/`IMAGE_ASPECT_MISMATCH` diagnostics, and full-res Canonical-vs-PowerPoint inspection rules.
 - Verified `node --test tests/unit/skill-contracts.test.mjs` (4/4 pass), `node scripts/audit-kit.mjs` (PASS), and all 23 verification checks inside `pnpm verify` (`preflight`, `audit-kit`, `build`, `lint`, `typecheck`, `test`, `test:architecture`, `test:storage`, `test:import`, `test:visual`, `test:motion`, `test:e2e`, `test:presenter`, `test:a11y`, `test:i18n`, `test:mcp`, `eval`, `test:export`, `test:raw-visual`, `test:security`, `bench`, `test:release-hygiene`, `test:release-audit`) exited 0 before clean-commit `pnpm release:verify`.
+
+## 3 December 2026 · DES-01 visible scene geometry
+
+- Reproduced a false density score for off-slide and narrow edge marks. The shared quality evaluator now intersects bounds with the slide and uses half-open grid ranges.
+- Verified build, text/layout tests (56/56), visual suite (17 template tests and 3 browser tests, alongside text/layout tests), and 308 layout variants. Inspected the Vietnamese catalog. Reviewed the diff in a separate implementation and review pass.
+- Restart release validation with `pnpm release:verify` from the clean checkpoint.

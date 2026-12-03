@@ -1454,6 +1454,16 @@ test('user_testimonial and compare-clean hug compact content height cleanly', ()
   assert.ok(cards[0].height <= 340, `Expected hugged compare-clean card <= 340px, got ${cards[0].height}`);
 });
 
+test('scene geometry ignores off-canvas marks and counts narrow visible intersections', () => {
+  const scene = { width: 480, height: 270, background: '#fff', title: 'Visible bounds', marks: [
+    { kind: 'rect', targetId: 'visible', x: -10, y: 30, width: 10.005, height: 10, fill: '#000' },
+    { kind: 'rect', targetId: 'outside', x: 480, y: 240, width: 40, height: 60, fill: '#000' },
+  ] };
+  const metrics = measureSceneGeometry(scene);
+  assert.equal(metrics.contentCoverage, 0.001);
+  assert.equal(metrics.bottomVoidRatio, 0.852);
+});
+
 test('measureSceneGeometry, BOTTOM_VOID_IMBALANCE, and IMAGE_ASPECT_MISMATCH calibrate density and framing', () => {
   const sparseBody = {
     id: 'sparse-citations',

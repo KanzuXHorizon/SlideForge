@@ -284,6 +284,12 @@ export function measureSceneGeometry(scene: Scene): SceneGeometryMetrics {
     if (mark.kind === 'rect' && mark.targetId !== 'header' && bounds.height <= 8 && bounds.y < 180) {
       continue;
     }
+    const left = Math.max(0, bounds.x);
+    const top = Math.max(0, bounds.y);
+    const right = Math.min(scene.width, bounds.x + bounds.width);
+    const bottom = Math.min(scene.height, bounds.y + bounds.height);
+    if (right <= left || bottom <= top) continue;
+
     if (mark.kind === 'image' && mark.targetId !== 'brand-logo' && mark.fit !== 'cover' && mark.intrinsicWidth && mark.intrinsicHeight) {
       const intrinsicRatio = mark.intrinsicWidth / mark.intrinsicHeight;
       const boxRatio = bounds.width / bounds.height;
@@ -293,18 +299,18 @@ export function measureSceneGeometry(scene: Scene): SceneGeometryMetrics {
       }
     }
 
-    const x0 = Math.max(0, Math.floor(bounds.x / cellW));
-    const y0 = Math.max(0, Math.floor(bounds.y / cellH));
-    const x1 = Math.min(cols - 1, Math.floor((bounds.x + bounds.width - 0.01) / cellW));
-    const y1 = Math.min(rows - 1, Math.floor((bounds.y + bounds.height - 0.01) / cellH));
-    for (let ry = y0; ry <= y1; ry++) {
-      for (let rx = x0; rx <= x1; rx++) {
+    const x0 = Math.floor(left / cellW);
+    const y0 = Math.floor(top / cellH);
+    const xEnd = Math.min(cols, Math.ceil(right / cellW));
+    const yEnd = Math.min(rows, Math.ceil(bottom / cellH));
+    for (let ry = y0; ry < yEnd; ry++) {
+      for (let rx = x0; rx < xEnd; rx++) {
         occupied[ry * cols + rx] = 1;
       }
     }
 
     if (mark.targetId !== 'footer' && mark.targetId !== 'master:footer') {
-      lowestContentY = Math.max(lowestContentY, bounds.y + bounds.height);
+      lowestContentY = Math.max(lowestContentY, bottom);
     }
   }
 
