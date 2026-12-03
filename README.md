@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/logo.png" alt="SlideForge Logo" width="96" height="96" />
+
 # SlideForge
 
 **A local-first, deterministic smart presentation studio, design engine, and MCP server.**
@@ -12,7 +14,7 @@
 [![MCP](https://img.shields.io/badge/MCP-49%20Tools%20%7C%2071%20Ops-7C3AED)](docs/MCP.md)
 [![Bilingual](https://img.shields.io/badge/i18n-EN%20%2F%20VI-0EA5E9)](docs/LOCALIZATION.md)
 
-[Quick Start](#quick-start) · [Core Capabilities](#core-capabilities) · [MCP Integration](#mcp-server--agent-integration) · [Architecture](#architecture) · [Documentation](docs/README.md)
+[Quick Start](#quick-start) · [Visual Showcase](#visual-showcase) · [Core Capabilities](#core-capabilities) · [MCP Integration](#mcp-server--agent-integration) · [Architecture](#architecture) · [Documentation](docs/README.md)
 
 </div>
 
@@ -26,6 +28,47 @@ Most slide tools force a trade-off between **rigid manual layout** and **opaque 
 - **One Semantic Scene Engine** — Templates, measured text wrapping, charts, diagrams, motion evaluation, hit testing, and exporters all consume the exact same deterministic scene graph.
 - **Built for Humans *and* AI Agents** — Edit directly on the canvas with `Ctrl+K` command palette, or let an external MCP client (Codex, Claude, or custom host) author, render, visually inspect, and repair slides via 49 typed MCP tools with full UI action parity.
 - **Bilingual EN / VI Native** — Engineered from the ground up for Vietnamese diacritics, academic typography, locale duplication, glossary management, and overflow-safe bilingual presentations.
+
+---
+
+## Visual Showcase
+
+Every slide below is rendered deterministically by SlideForge's shared scene & layout engine (`1920×1080`, WCAG AA contrast-checked):
+
+### 6 Curated Design Themes
+
+![6 Curated Design Themes](docs/assets/showcase/themes-comparison.png)
+
+### Sample Rendered Slides
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/title-cover.png" alt="Title Cover Slide" /><br />
+      <sub><strong>Editorial Cover &amp; Pillars</strong> — Academic navy &amp; amber hierarchy</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/chart-waterfall.png" alt="Cumulative Waterfall Chart" /><br />
+      <sub><strong>Waterfall Variance Bridge</strong> — Measured headroom &amp; positive/negative deltas</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/flow-chart.png" alt="Flowchart Diagram" /><br />
+      <sub><strong>Process Flowchart</strong> — Automated node routing &amp; emphasis</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/kpi-cards.png" alt="KPI Cards" /><br />
+      <sub><strong>Linked KPI Cards</strong> — Dataset-bound metrics &amp; proportional spacing</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/showcase/bilingual-vi.png" alt="Bilingual EN/VI Slide" width="72%" /><br />
+      <sub><strong>Bilingual EN / VI Side-by-Side</strong> — Invariant metrics across English and Vietnamese views</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

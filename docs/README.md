@@ -57,5 +57,3 @@ Welcome to the SlideForge documentation index. All architectural contracts, desi
 | [FINAL_AUDIT_V3.md](./FINAL_AUDIT_V3.md) | V3 audit additions, measured limits, and evidence summary |
 | [PRODUCT_POLISH_PLAN.md](./PRODUCT_POLISH_PLAN.md) | Product polish & design engineering roadmap and phase checkpoints |
 | [RESEARCH.md](./RESEARCH.md) | Technical research notes |
-| [forge-design-upgrade/](./forge-design-upgrade/) | Design engine overhaul logs, test matrix, and status |
-| [archive/](./archive/) | Archived bootstrap prompts and historical planning files |
