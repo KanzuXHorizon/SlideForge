@@ -488,18 +488,19 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
       evidenceType = 'comparison';
       focalPoint = 'comparison';
       layout = 'compare-neutral';
-      takeaway = lockedTitle ?? (vi ? 'Đối chiếu hai cách tiếp cận cốt lõi' : 'Contrasting the two core approaches');
+      takeaway = lockedTitle ?? (vi ? 'Hai phương án cần đối chiếu' : 'Two options to compare');
       const pairMatch = sentence.match(/(?:between|giữa)\s+([^,.;]+?)\s+(?:and|và)\s+([^,.;]+)/iu);
       if (pairMatch && pairMatch[1] && pairMatch[2]) {
         items = [
-          { title: capitalizeFirst(truncateWords(pairMatch[1], 5, 40)), body: vi ? 'Cách tiếp cận hiện tại / giới hạn chính' : 'Current pattern and key constraint' },
-          { title: capitalizeFirst(truncateWords(pairMatch[2], 5, 40)), body: vi ? 'Hướng tiếp cận đề xuất / lợi ích chính' : 'Target pattern and core advantage' },
+          { title: capitalizeFirst(truncateWords(pairMatch[1], 6, 48)), body: '' },
+          { title: capitalizeFirst(truncateWords(pairMatch[2], 6, 48)), body: '' },
         ];
       } else {
-        items = [
-          { title: vi ? 'Hiện trạng / Rủi ro' : 'Current Friction', body: capitalizeFirst(truncateWords(sentence, 12, 90)) },
-          { title: vi ? 'Hướng đề xuất' : 'Proposed Shift', body: vi ? 'Tối ưu luồng xử lý và giảm điểm nghẽn' : 'Streamlined flow with clearer boundaries' },
-        ];
+        intent = 'statement';
+        evidenceType = 'qualitative';
+        focalPoint = 'headline';
+        layout = 'light';
+        takeaway = lockedTitle ?? capitalizeFirst(truncateWords(sentence, 11, 86));
       }
     } else if (purpose === 'architecture') {
       sentence = pickSentence(/\b(?:gateway|broker|worker|queue|database|migration|dual-write|backfill|swap|rollback|flow|luồng|bước)\b/iu, i);

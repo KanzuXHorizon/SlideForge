@@ -37,6 +37,16 @@ test('analyzeBrief distinguishes live_talk vs self_reading, considers multiple a
   assert.ok(report.unknowns.length >= 1, 'Expected missing reconciliation data to be flagged in unknowns');
 });
 
+test('qualitative comparison keeps named alternatives without assigning unsupported benefits', () => {
+  const brief = devSet.briefs.find(({ id }) => id === 'dev-talk-en');
+  const plan = analyzeBrief({ requestId: 'neutral-comparison', brief: brief.brief, locale: brief.locale, slideCount: brief.slideCount });
+  const comparison = plan.slides.find(({ purpose }) => purpose === 'comparison');
+  assert.deepEqual(comparison?.items, [
+    { title: 'Single-cause blame', body: '' }, { title: 'Systems mapping', body: '' },
+  ]);
+  assert.match(comparison?.notes ?? '', /single-cause blame and systems mapping/u);
+});
+
 test('row evidence states only what the endpoints show and formats numbers for the locale', () => {
   const cases = [
     ['vi-VN', [1.5, 7, 1.5], 'Mục đầu và cuối đều ở mức 1,5'],
