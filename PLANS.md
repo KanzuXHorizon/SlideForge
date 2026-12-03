@@ -91,3 +91,5 @@ The design refinement pass covers legend hierarchy, plot spacing, measured state
 The published-deck comparison now includes rendered follow-ups for title-only manifesto slides, KPI status and context, reconciled synthetic finance metrics, safe row density in tables, and multi-level organization charts. Continue checking the limits of dense diagram labels and broader theme consistency.
 
 The custom-background palette and native PowerPoint data labels have cross-theme evidence in the layout audit and the paired Vietnamese chart renders. Release verification passed 49/49 on the clean `892f3ad` product checkpoint. The published-deck review also compares a same-content chart authored directly from shapes in PowerPoint.
+
+The [full catalog review](harness/reviews/template-catalog-coverage.md) records coverage for all 90 default templates in EN and VI, the Gantt and standard fixes, remaining spacing advisories, related template pairs, and media samples requiring attached assets.

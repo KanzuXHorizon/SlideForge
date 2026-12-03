@@ -570,6 +570,8 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
   };
 
   switch (id) {
+    case 'standard':
+      return { ...common, rows: [{ label: 'Hà Nội', value: 24 }, { label: 'Huế', value: 38 }] };
     case 'vennDiagram': {
       const sets = [
         item(1, label('Editorial design and information hierarchy', 'Thiết kế biên tập và phân cấp thông tin'),
@@ -792,9 +794,9 @@ export function sampleSlideForTemplate(id: TemplateChoice['id'], locale: LocaleT
         visualData: {
           diagram: {
             nodes: [
-              { id: 't1', label: 'Protocol Design', lane: 'Phase 1', start: 0, end: 30, status: 'done' },
-              { id: 't2', label: 'Field Sampling', lane: 'Phase 2', start: 25, end: 70, status: 'active' },
-              { id: 't3', label: 'Final Audit', lane: 'Phase 3', start: 70, end: 100, status: 'planned' },
+              { id: 't1', label: label('Protocol Design', 'Thiết kế quy trình'), lane: label('Phase 1', 'Giai đoạn 1'), start: 0, end: 4.8, status: 'done' },
+              { id: 't2', label: label('Field Sampling', 'Thu thập mẫu'), lane: label('Phase 2', 'Giai đoạn 2'), start: 4, end: 11.2, status: 'active' },
+              { id: 't3', label: label('Final Audit', 'Kiểm toán cuối kỳ'), lane: label('Phase 3', 'Giai đoạn 3'), start: 11.2, end: 16, status: 'planned' },
             ],
           },
         },

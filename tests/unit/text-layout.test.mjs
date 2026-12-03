@@ -1332,6 +1332,15 @@ test('flowchart renders emphasized active gate and conditional rules strip clean
     'Conditional rules strip should sit cleanly below the workflow node row');
 });
 
+test('Gantt axes do not reinterpret 100 input weeks as 16 weeks', () => {
+  for (const [locale, tick] of [['en-US', 'W100'], ['vi-VN', 'T100']]) {
+    const scene = compileSlide({ title: 'Delivery schedule', body: '', rows: [], template: { id: 'gantt_chart' },
+      visualData: { diagram: { nodes: [{ id: 'audit', label: 'Audit', start: 0, end: 100 }] } },
+    }, undefined, locale);
+    assert.ok(scene.marks.some((mark) => mark.kind === 'text' && mark.text === tick), tick);
+  }
+});
+
 test('true-scale Gantt renders week domain ticks W1..W8, proportional bars, and milestone diamond without overlap', () => {
   const slide = {
     id: 'gantt-true-scale',

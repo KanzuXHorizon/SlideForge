@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { Studio } from '../../packages/service/dist/index.js';
-import { sampleSlideForTemplate } from '../../packages/templates/dist/index.js';
+import { sampleSlideForTemplate, templateRegistry } from '../../packages/templates/dist/index.js';
 import { buildPresetTracks } from '../../packages/motion/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
@@ -156,3 +156,32 @@ test('render EN/VI catalog contact sheets and motion preset frames', async ({ pa
     studio.close();
   }
 });
+
+for (const locale of ['en-US', 'vi-VN']) {
+  test(`render every registered catalog template in ${locale}`, async ({ page }) => {
+    const studio = new Studio(':memory:');
+    try {
+      await mkdir('artifacts/visual/full-catalog', { recursive: true });
+      const perSheet = 18;
+      for (let start = 0; start < templateRegistry.length; start += perSheet) {
+        const renders = templateRegistry.slice(start, start + perSheet).map(({ id }) => {
+          const slide = sampleSlideForTemplate(id, locale);
+          const deck = {
+            version: 1,
+            id: '00000000-0000-4000-8000-000000000009',
+            revision: 1,
+            title: 'Full catalog review',
+            sourceLocale: locale,
+            slides: [slide],
+          };
+          const svg = studio.revisionSvg(deck, slide.id, undefined, locale);
+          return { id, source: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64') };
+        });
+        const sheet = String(start / perSheet + 1).padStart(2, '0');
+        await renderGrid(page, renders, `artifacts/visual/full-catalog/${locale}-${sheet}.png`);
+      }
+    } finally {
+      studio.close();
+    }
+  });
+}

@@ -379,3 +379,9 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - `pnpm release:verify` exited 0 on `892f3ad606b9ca3c63b3c777efb559c846f86758`, clean at start and finish. All 49 mandatory requirements passed and the verifier's evidence checker exited 0. The final report is `artifacts/verification/EVAL_REPORT.json`.
 - Inspected the presenter host/audience screenshots and a fresh Vietnamese export. Added a same-content, directly authored PowerPoint shape control to the design review, checking all six values in the exported OOXML. Native chart insertion through COM was unavailable. The documentation checkpoint records the verified product commit separately.
+
+## 3 December 2026 · Full template catalog review
+
+- DES-01 quality coverage now includes all 90 templates in both locales and all six themes. Chromium generated and decoded 180 default slide renders in ten review sheets. Reviewed the EN and VI sheets and documented remaining spacing, overlap in template purpose, and empty-media coverage in [the catalog review](reviews/template-catalog-coverage.md).
+- Reproduced the implicit Gantt 100-to-16 tick conversion and removed it. The 16-week sample now uses week values with equivalent proportions and localized labels. Added data to the standard preview, matching its stated chart purpose.
+- Build, lint, 308 variants, 160 theme audit cases and visual suite (66 layout/token tests, 17 template tests, five browser tests) passed. Reviewed the diff separately.

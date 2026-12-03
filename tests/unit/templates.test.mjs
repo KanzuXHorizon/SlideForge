@@ -193,11 +193,11 @@ test('dashboard fits its visible chart after metrics and rejects content above t
   assert.equal(planSlide({ ...dashboard, items: [item(1), item(2), item(3), item(4)] }).canFit, false);
 });
 
-test('all 73 reference templates and 11 extensions render valid quality-checked scenes in EN and VI without duplicate outputs', () => {
+test('all registered templates render quality-checked scenes in EN and VI without duplicate outputs', () => {
   const studio = new Studio(':memory:');
   try {
     const hashes = new Map();
-    const targetIds = [...referenceTemplates, ...extensionTemplates].map((t) => t.id);
+    const targetIds = templateRegistry.map((t) => t.id);
     for (const id of targetIds) {
       for (const locale of ['en-US', 'vi-VN']) {
         const slide = sampleSlideForTemplate(id, locale);
@@ -284,12 +284,13 @@ test('all curated catalog fixtures use authentic copy and pass quality checks ac
         assert.equal(/^(Sample:|Mẫu:)/u.test(slide.title), false, `Generic sample title remains on ${def.id} (${locale})`);
       }
     }
-    const targetIds = [...referenceTemplates, ...extensionTemplates].map((t) => t.id);
-    for (const theme of themes) {
-      for (const id of targetIds) {
-        const slide = sampleSlideForTemplate(id, 'en-US');
-        const quality = studio.inspectQuality(slide, 'en-US', { id: theme.id, name: theme.name, accent: theme.accent, background: theme.background });
-        assert.equal(quality.ok, true, `${id} on theme ${theme.id} failed quality: ${JSON.stringify(quality.diagnostics)}`);
+    for (const { id, name } of themes) {
+      for (const { id: templateId } of templateRegistry) {
+        for (const locale of ['en-US', 'vi-VN']) {
+          const slide = sampleSlideForTemplate(templateId, locale);
+          const quality = studio.inspectQuality(slide, locale, { id, name });
+          assert.equal(quality.ok, true, `${templateId} (${locale}) on ${id}: ${JSON.stringify(quality.diagnostics)}`);
+        }
       }
     }
   } finally {

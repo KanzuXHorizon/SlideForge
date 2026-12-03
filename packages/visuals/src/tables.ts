@@ -335,10 +335,7 @@ function compileGantt(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideT
     domainMax = Math.max(100, Math.ceil(maxRaw || 100));
     for (let p = 0; p <= 4; p++) {
       const val = (domainMax * p) / 4;
-      const tickLabel = domainMax === 100 && !slide.visualData?.valueUnit
-        ? `${unit}${p * 4}`
-        : `${unit}${Math.round(val)}`;
-      ticks.push({ value: val, label: tickLabel });
+      ticks.push({ value: val, label: `${unit}${Math.round(val)}` });
     }
   }
 
