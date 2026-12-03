@@ -373,20 +373,43 @@ export function resolveSlideTheme(theme?: { id?: string; accent?: string; backgr
   const base = (mappedId in slideThemes ? slideThemes[mappedId as SlideThemeId] : slideThemes['academic-professional']);
   if (!theme?.accent && !theme?.background) return base;
   const bg = theme.background ?? base.background;
+  const dark = theme.background
+    ? wcagContrastRatio('#FFFFFF', bg) > wcagContrastRatio('#000000', bg)
+    : base.isDark;
+  const palette = dark === base.isDark ? base : slideThemes[dark ? 'dark-professional' : 'academic-professional'];
+  const contrastInk = dark ? '#FFFFFF' : '#000000';
+  const ink = computeAccessibleAccent(palette.ink, bg, palette.surface, contrastInk);
+  const muted = computeAccessibleAccent(palette.muted, bg, palette.surface, contrastInk);
   const rawAccent = theme.accent?.trim();
-  const validAccent = rawAccent && parseHex(rawAccent) ? rawAccent.toUpperCase() : base.accent;
-  const safeAccent = wcagContrastRatio(validAccent, bg) >= 1.5 ? validAccent : base.accent;
+  const validAccent = rawAccent && parseHex(rawAccent) ? rawAccent.toUpperCase() : undefined;
+  const safeAccent = validAccent && wcagContrastRatio(validAccent, bg) >= 1.5 ? validAccent : palette.accent;
   const safeOnAccent = wcagContrastRatio('#FFFFFF', safeAccent) >= 4.5 ? '#FFFFFF' : '#0B1220';
-  const accentAccessible = computeAccessibleAccent(safeAccent, bg, base.surface, base.ink);
-  const accentSoft = softTint(safeAccent, bg, base.isDark);
-  const series0 = wcagContrastRatio(safeAccent, bg) >= 3.0 ? safeAccent : accentAccessible;
+  const accentAccessible = computeAccessibleAccent(safeAccent, bg, palette.surface, contrastInk);
+  const accentSoft = softTint(safeAccent, bg, dark);
+  const series0 = wcagContrastRatio(safeAccent, bg) >= 3.0 && wcagContrastRatio(safeAccent, palette.surface) >= 3.0 ? safeAccent : accentAccessible;
   return {
-    ...base,
+    ...palette,
+    id: base.id,
+    name: base.name,
+    description: base.description,
+    displayFont: base.displayFont,
+    bodyFont: base.bodyFont,
+    monoFont: base.monoFont,
+    headerStyle: base.headerStyle,
+    surfaceStyle: base.surfaceStyle,
+    plotStyle: base.plotStyle,
+    radius: base.radius,
+    coverBg: base.coverBg,
+    coverInk: base.coverInk,
+    coverMuted: base.coverMuted,
+    coverAccent: base.coverAccent,
     background: bg,
+    ink,
+    muted,
     accent: safeAccent,
     accentAccessible,
     accentSoft,
     onAccent: safeOnAccent,
-    series: [series0, base.series[1], base.series[2], base.series[3], base.series[4], base.series[5]] as const,
+    series: validAccent ? [series0, palette.series[1], palette.series[2], palette.series[3], palette.series[4], palette.series[5]] : palette.series,
   };
 }

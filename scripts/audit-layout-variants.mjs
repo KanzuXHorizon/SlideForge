@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { sampleSlideForTemplate, describeTemplate, templateRegistry } from '../packages/templates/dist/index.js';
 import { stackItemRange } from '../packages/contracts/dist/index.js';
+import { slideThemeList } from '../packages/design-tokens/dist/index.js';
+import { inspectSceneQuality } from '../packages/quality/dist/index.js';
 import { compileSlide } from '../packages/service/dist/compile.js';
 import { Studio } from '../packages/service/dist/index.js';
 
@@ -79,7 +81,24 @@ try {
 }
 
 report.failed = findings.filter(({ codes }) => codes.length).length;
+report.themeChecks = { cases: 0, findings: [] };
+const themeCases = [
+  ...slideThemeList.map(({ id }) => ({ id })),
+  { id: 'editorial-premium', background: '#101722' },
+  { id: 'dark-professional', background: '#FFFFFF' },
+];
+for (const theme of themeCases) {
+  for (const id of ['orgchart', 'flow_chart', 'architecture', 'hub_and_spoke', 'chart_column', 'chart_line', 'chart_waterfall', 'chart_pie', 'big-numbers', 'table-v2']) {
+    for (const locale of ['en-US', 'vi-VN']) {
+      const scene = compileSlide(sampleSlideForTemplate(id, locale), undefined, locale, theme);
+      const codes = [...new Set(inspectSceneQuality(scene).map(({ code }) => code))];
+      report.themeChecks.cases += 1;
+      if (codes.length) report.themeChecks.findings.push({ id, locale, theme, codes });
+    }
+  }
+}
 await mkdir('artifacts', { recursive: true });
 await writeFile('artifacts/layout-variant-audit.json', JSON.stringify(report, null, 2));
-console.log(JSON.stringify({ cases, unchanged: report.unchanged, failed: report.failed, boundaries: report.boundaryChecks.length }));
-if (findings.length) process.exitCode = 1;
+console.log(JSON.stringify({ cases, unchanged: report.unchanged, failed: report.failed, boundaries: report.boundaryChecks.length,
+  themeCases: report.themeChecks.cases, themeFailures: report.themeChecks.findings.length }));
+if (findings.length || report.themeChecks.findings.length) process.exitCode = 1;

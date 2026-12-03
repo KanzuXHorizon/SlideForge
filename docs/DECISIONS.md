@@ -1,5 +1,7 @@
 # Delegated decision matrix
 
+Custom slide backgrounds choose compatible light or dark color roles. The selected theme still defines type, layout style and the separate cover palette. Editable PowerPoint value labels use the resolved ink role. These decisions implement the contrast policy of [ADR-015](adr/ADR-015-accessibility-and-professional-design.md).
+
 For column and trend charts, show a legend by default when multiple series need identification. An explicit visibility setting takes precedence. Share the default across scene and editable PPTX, and reclaim column plot space when the legend is absent. This applies Carbon's [legend guidance](https://www.carbondesignsystem.com/building-blocks/data-visualization/legends) to DES-01 and EXP-02. Authors can show a single-series legend when its name supplies necessary context.
 
 Recurring reports use an optional deck-scoped source in native v1, with localized data projections materialized into the existing chart, KPI and table inputs. The revision transaction covers projections and source together. Review of explicit quantitative comparisons controls presentation export for the affected slides. See [ADR-022](adr/ADR-022-periodic-report-sources.md).

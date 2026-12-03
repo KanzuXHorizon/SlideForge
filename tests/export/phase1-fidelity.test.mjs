@@ -157,6 +157,17 @@ test('PPTX column chart uses top legend, preserves container and source note, an
     const slide2Xml = await zip.file('ppt/slides/slide2.xml').async('string');
     assert.match(slide2Xml, /val="166534"/u, 'Expected positive change bar in green positive role');
     assert.match(slide2Xml, /val="A83C08"/u, 'Expected negative change bar in negative role');
+    const darkDeck = studio.execute({ operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision,
+      requestId: 'chart-dark-review', commands: [{ operation: 'applyTheme', theme: {
+        id: 'academic-professional', name: 'Academic Professional', background: '#101722',
+      } }] });
+    const darkPptx = await studio.exportDeck({ deckId: darkDeck.id, expectedRevision: darkDeck.revision, format: 'pptx' });
+    const darkZip = await JSZip.loadAsync(darkPptx.bytes);
+    const [darkChartPart] = darkZip.file(/^ppt\/charts\/chart\d+\.xml$/u);
+    assert.ok(darkChartPart, 'Expected an editable chart in the dark deck');
+    const darkChart = await darkChartPart.async('string');
+    const labels = darkChart.match(/<c:dLbls>[\s\S]*?<\/c:dLbls>/u)?.[0];
+    assert.match(labels ?? '', /<a:srgbClr val="F1F5F9"/u, 'Expected light value labels on the dark chart');
   } finally {
     studio.close();
   }

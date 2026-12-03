@@ -123,6 +123,26 @@ test('custom bright brand accent preserves accent, computes WCAG onAccent & acce
   assert.equal(branded.accentSoft, softTint('#F37021', '#FFFFFF', false));
 });
 
+test('custom backgrounds switch palette polarity while preserving typography and layout identity', () => {
+  for (const [id, background, dark] of [
+    ['editorial-premium', '#101722', true], ['dark-professional', '#FFFFFF', false],
+  ]) {
+    const base = resolveSlideTheme({ id });
+    const theme = resolveSlideTheme({ id, background });
+    assert.equal(theme.id, id);
+    assert.equal(theme.displayFont, base.displayFont);
+    assert.equal(theme.surfaceStyle, base.surfaceStyle);
+    assert.equal(theme.isDark, dark);
+    for (const color of [theme.ink, theme.muted, theme.accentAccessible]) {
+      assert.ok(wcagContrastRatio(color, theme.background) >= 4.5, `${id}: ${color}`);
+      assert.ok(wcagContrastRatio(color, theme.surface) >= 4.5, `${id}: ${color} on surface`);
+    }
+    const series = Array.from({ length: 12 }, (_, i) => chartSeriesColor(theme, i));
+    assert.equal(new Set(series).size, 12);
+    assert.ok(series.every((color) => wcagContrastRatio(color, background) >= 3));
+  }
+});
+
 test('deriveTonalRamp, seriesRoleColor, and artDirectionForGenre uphold WCAG contrast and coherent focus hierarchy', () => {
   for (const theme of slideThemeList) {
     const ramp = deriveTonalRamp(theme, 4);

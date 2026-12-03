@@ -369,3 +369,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 organization charts now use reporting tiers, correctly connect grandchildren, and wrap measured labels across two lines. A Vietnamese regression exercises six nodes and checks the actual connector endpoints. Legacy unlabeled hierarchies retain the first node as the parent when no parent links are supplied.
 - Build, lint, 308 layout variants, and visual suite (64 layout/token, 17 template, 3 browser) passed. Inspected the exported sample in PowerPoint 16.0 and reviewed the diff separately. Native same-content SmartArt comparison was unavailable because COM returned no layouts.
+
+## 3 December 2026 · Custom background contrast
+
+- DES-01 and EXP-02 resolve color roles for custom background polarity while retaining the requested theme's type, layout and cover choices. A dark PowerPoint render revealed black editable data labels. The exporter now styles value labels with the same ink role as the theme.
+- Build, lint, visual (65 layout/token, 17 template, 3 browser), export (13 Node, 5 browser), 308 variants and 160 theme/locale checks passed. Reviewed the diff separately and inspected the same Vietnamese data in light and dark PowerPoint 16.0 exports.

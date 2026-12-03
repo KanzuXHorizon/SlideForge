@@ -599,7 +599,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         barGrouping: 'clustered', displayBlanksAs: 'gap',
         showLegend: themedChart && (slide.chartStyle?.showLegend ?? workbookSeries.length > 1),
         legendPos: 't',
-        showValue: !trend, dataLabelFormatCode: 'General',
+        showValue: !trend, dataLabelFormatCode: 'General', dataLabelColor: hex(theme.ink),
         ...(trend === 'line' ? { lineDataSymbol: 'circle' as const, lineDataSymbolSize: 5, lineSize: 2 } : {}),
         chartColors,
         ...(themedChart ? { catAxisLabelColor: hex(theme.muted), valAxisLabelColor: hex(theme.muted),
