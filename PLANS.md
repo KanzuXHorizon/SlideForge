@@ -78,3 +78,7 @@ G5 implements and tests core protocol and currently available real tools; remain
 
 ## V3 incremental vertical slice and expanded acceptance
 First usable slice spanning G0–G2/G4 (without marking later gates complete): blank deck, title/body semantic edit, editable chart data, persist/reopen, real SVG/HTML preview and basic presentation, one UI and one command integration test. Then expand catalog and full editor; do not build 73 isolated mockups first. DES-01 at G2 requires measured layout/negative collision tests; UX-05/06/07, PRES-01, DATA-01 at G4 require real user journeys; ACT-01/02 at G5/G7 verify all matrix operations as they become available; IMP-03 at G7 tests basic PPTX import (not proprietary RAW roundtrip); AUD-03 G9 checks expanded acceptance. `pnpm verify` must include all new suites named in registry; `node scripts/audit-kit.mjs` runs at G0 and after spec changes. Do not require G4 full editor to pass before G2 or G3; first thin slice is a dependency smoke, then later gates verify expanded features. UI and MCP use same command registry, no parallel implementation.
+
+## Intent-driven presentation design
+
+The initial PowerPoint baseline and controlled geometry repair are recorded in harness/reviews/intent-design-baseline.md. Next, isolate the Vietnamese title width discrepancy and serif baseline offset, then verify content-aware composition against original independently reviewed genre references.

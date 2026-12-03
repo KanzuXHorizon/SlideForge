@@ -264,3 +264,7 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Upgraded Library (search, count badge, A–Z sort, card-styled outline/import/trash panels), Editor (single-row `360px` inspector nav with active section state and semantic `data-inspector-section` anchors, `scroll-padding-top`, framed `Chart data` card, sticky dirty save bar, canvas stage bar with `Alt+←/→`, global `Ctrl+Z`/`Ctrl+Shift+Z`/`Escape`), Command Palette (focus trap, imperative focus + restoration on close, shortcut footer), and Presenter (`←/→`, `B`/`W` screen toggles, `End of presentation` placeholder, boxed speaker notes).
 - Added Chromium unsafe-port avoidance in `tests/e2e/studio-launch.mjs` and WCAG 2.2 AA `target-size` (`>= 28px` nav pills, `>= 26px` summary targets).
 - `node scripts/preflight.mjs`, `node scripts/audit-kit.mjs`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test`, `pnpm test:e2e` (14/14), `pnpm test:a11y` (2/2), `pnpm test:presenter` (1/1), `pnpm test:i18n` (2/2 + 1/1), and `pnpm test:mcp` (5/5) all exited 0. See [the UI/UX overhaul review and benchmark](reviews/ui-ux-overhaul-benchmark.md) for measurements, rubric rating (81 -> 94/100), and screenshot hashes.
+
+## 3 December 2026 · Intent-driven design baseline
+
+PowerPoint rendered 350 slides from 83 distinct local decks. Independent review covered 14 source/Office pairs and the controlled chevron repair. See harness/reviews/intent-design-baseline.md for evidence, unresolved defects and restart instructions.

@@ -243,9 +243,12 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
         } else if (mark.points.length === 4) {
           addIconCluster(page, [mark], objectName);
         } else {
-          page.addShape(pptx.ShapeType.chevron, {
+          // PptxGenJS implements this DrawingML shape but omits it from its shape-name union.
+          page.addShape('custGeom' as Parameters<typeof page.addShape>[0], {
             objectName,
-            x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+            x: inch(x), y: inch(y), w: inch(width), h: inch(height),
+            points: [...mark.points.map(([px, py]) => ({ x: inch(px - x), y: inch(py - y) })), { close: true }],
+            ...shapePaint(mark),
           });
         }
       }

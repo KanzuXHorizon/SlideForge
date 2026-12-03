@@ -10,3 +10,4 @@ Workflow: Map native nodes and object IDs; validate XML and relationships, chart
 Output: requirement IDs, actual commands/exits, findings with evidence, repair and recheck, checkpoint.
 
 Boundaries: No full-slide raster in editable mode, no unsupported playback claims. Follow root AGENTS.md. If blocked, record exact cause and safe alternative; keep independent work moving.
+For scene polygons, inspect the editable DrawingML outline against the canonical vertices. For text, compare line breaks, baseline and painted width on equal-size renders, then check the exported face and installed fonts before changing the point conversion. Record canonical composition defects separately from viewer drift.
