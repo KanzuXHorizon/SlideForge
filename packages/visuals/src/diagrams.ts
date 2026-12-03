@@ -580,32 +580,58 @@ function compileArchitecture(slide: Slide, slot: Rect, locale: LocaleTag, theme:
 
 function compileOrgChart(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const vi = locale === 'vi-VN';
-  const nodes = slide.visualData?.diagram?.nodes ?? [
+  const diagram = slide.visualData?.diagram;
+  const nodes = diagram?.nodes ?? [
     { id: 'root', label: vi ? 'Điều hành' : 'Director' },
     { id: 'c1', label: vi ? 'Phương pháp' : 'Methods', parentId: 'root' },
     { id: 'c2', label: vi ? 'Phân tích' : 'Analysis', parentId: 'root' },
     { id: 'c3', label: vi ? 'Rà soát' : 'Review', parentId: 'root' },
   ];
   const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
-  const root = nodes.find((n) => !n.parentId) ?? nodes[0]!;
-  const children = nodes.filter((n) => n.id !== root.id).slice(0, 4);
-  const rootX = slot.x + slot.width / 2;
-  const rootY = slot.y + 96;
-  const childY = slot.y + slot.height * 0.66;
-  const spanW = (slot.width - 96) / Math.max(1, children.length);
-  const childFill = theme.series[1] ?? theme.accent;
-  const childTxt = contrastTextFor(childFill);
-  const rootFill = theme.accent;
-  const rootTxt = contrastTextFor(rootFill);
+  if (!nodes.length) return marks;
+  const nodeIds = new Set(nodes.map(({ id }) => id));
+  const hasParents = nodes.some(({ parentId }) => parentId) || Boolean(diagram?.edges?.length);
+  const parents = new Map(nodes.map((node, index) => {
+    const parent = hasParents ? (node.parentId ?? diagram?.edges?.find(({ to }) => to === node.id)?.from)
+      : (index === 0 ? undefined : nodes[0]!.id);
+    return [node.id, parent && nodeIds.has(parent) ? parent : undefined] as const;
+  }));
+  const tiers = [nodes.filter(({ id }) => !parents.get(id))];
+  const placed = new Set(tiers[0]!.map(({ id }) => id));
+  for (let level = 0; level < tiers.length && placed.size < nodes.length; level += 1) {
+    const next = tiers[level]!.flatMap(({ id }) => nodes.filter((node) => !placed.has(node.id) && parents.get(node.id) === id));
+    if (!next.length) break;
+    next.forEach(({ id }) => placed.add(id));
+    tiers.push(next);
+  }
+  const unplaced = nodes.filter(({ id }) => !placed.has(id));
+  if (unplaced.length) tiers.push(unplaced);
+  const nodeHeight = 88;
+  const gap = tiers.length > 1 ? Math.min(132, Math.max(28, (slot.height - 64 - tiers.length * nodeHeight) / (tiers.length - 1))) : 0;
+  const totalHeight = tiers.length * nodeHeight + (tiers.length - 1) * gap;
+  const top = slot.y + Math.max(24, (slot.height - totalHeight) / 2);
   const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : 12;
-  children.forEach((child, idx) => {
-    const cx = slot.x + 48 + idx * spanW + spanW / 2;
-    marks.push({ kind: 'line', x1: rootX, y1: rootY + 44, x2: cx, y2: childY - 44, stroke: theme.muted, strokeWidth: 3, targetId: 'diagram' });
-    marks.push({ kind: 'rect', x: cx - 130, y: childY - 44, width: 260, height: 88, radius, fill: childFill, targetId: 'diagram' });
-    marks.push(makeText(child.label, cx, childY + 8, 22, { align: 'middle', weight: 700, fill: childTxt, maxWidth: 230, backgroundFill: childFill, targetId: 'diagram' }));
-  });
-  marks.push({ kind: 'rect', x: rootX - 150, y: rootY - 44, width: 300, height: 88, radius, fill: rootFill, targetId: 'diagram' });
-  marks.push(makeText(root.label, rootX, rootY + 8, 24, { align: 'middle', weight: 700, fill: rootTxt, maxWidth: 270, backgroundFill: rootFill, targetId: 'diagram' }));
+  const boxes = tiers.flatMap((tier, level) => tier.map((node, index) => {
+    const cell = (slot.width - 64) / tier.length;
+    return { node, level, cx: slot.x + 32 + (index + 0.5) * cell, y: top + level * (nodeHeight + gap), width: Math.min(360, cell - 20) };
+  }));
+  const byId = new Map(boxes.map((box) => [box.node.id, box]));
+  for (const box of boxes) {
+    const parent = byId.get(parents.get(box.node.id) ?? '');
+    if (!parent || parent.level >= box.level) continue;
+    marks.push({ kind: 'line', x1: parent.cx, y1: parent.y + nodeHeight, x2: box.cx, y2: box.y,
+      stroke: theme.muted, strokeWidth: 3, targetId: 'diagram' });
+  }
+  for (const { node, level, cx, y, width } of boxes) {
+    const fill = level === 0 ? theme.accent : theme.series[1] ?? theme.accent;
+    const size = level === 0 ? 24 : 22;
+    const labelWidth = width - 28;
+    const lineHeight = 28;
+    const labelRows = Math.min(2, wrapMeasuredText(node.label, labelWidth, size, 700).length);
+    marks.push({ kind: 'rect', x: cx - width / 2, y, width, height: nodeHeight, radius, fill, targetId: 'diagram' });
+    marks.push(...wrapTextLines(node.label, cx, y + nodeHeight / 2 + 8 - (labelRows - 1) * lineHeight / 2,
+      labelWidth, size, lineHeight, 2, { align: 'middle', weight: 700, fill: contrastTextFor(fill), backgroundFill: fill, targetId: 'diagram' }));
+  }
   return marks;
 }
 

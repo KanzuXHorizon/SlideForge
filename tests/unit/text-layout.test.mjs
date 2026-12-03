@@ -440,6 +440,32 @@ test('flowchart separates overlapping feedback corridors and reuses space betwee
   assert.equal(rails(sparse)[0].y1, rails(sparse)[1].y1);
 });
 
+test('org charts wrap Vietnamese labels and connect grandchildren to their actual parents', () => {
+  const nodes = [
+    { id: 'root', label: 'Ban điều phối nghiên cứu và thẩm định chuyên môn' },
+    { id: 'a', label: 'Kiểm tra chất lượng và đối chiếu nguồn', parentId: 'root' },
+    { id: 'b', label: 'Phân tích phương pháp và dữ liệu khảo sát', parentId: 'root' },
+    { id: 'c', label: 'Nhóm rà soát độc lập', parentId: 'a' },
+    { id: 'd', label: 'Nhóm thống kê', parentId: 'b' },
+    { id: 'e', label: 'Nhóm triển khai', parentId: 'b' },
+  ];
+  const scene = compileSlide({ title: 'Cơ cấu điều phối', body: '', rows: [],
+    template: { id: 'orgchart' }, visualData: { diagram: { nodes } } }, undefined, 'vi-VN');
+  const marks = scene.marks.filter(({ targetId }) => targetId === 'diagram');
+  const connectors = marks.filter(({ kind }) => kind === 'line');
+  assert.equal(connectors.length, 5);
+  assert.equal(new Set(connectors.map(({ y1 }) => y1)).size, 2);
+  const labels = marks.filter(({ kind }) => kind === 'text');
+  assert.ok(labels.length > nodes.length);
+  assert.ok(labels.every(({ truncated }) => !truncated));
+  assert.ok(labels.some(({ text }) => text === 'Nhóm triển khai'));
+  const analysis = labels.find(({ text }) => text.startsWith('Phân tích'));
+  const implementation = labels.find(({ text }) => text === 'Nhóm triển khai');
+  assert.ok(analysis && implementation);
+  assert.ok(connectors.some(({ x1, x2 }) => x1 === analysis.x && x2 === implementation.x));
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});
+
 test('a long Vietnamese flowchart label wraps inside its connector lane', () => {
   const edgeLabel = 'Duyệt hồ sơ có đủ bằng chứng';
   const nodes = [

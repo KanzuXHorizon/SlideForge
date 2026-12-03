@@ -364,3 +364,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 and EXP-02 allocate a minimum height from wrapped cell text and reduce discretionary padding before limiting visible rows. The row count stays visible in the footer, and the original table data stays in the deck. A narrow Vietnamese regression checks row borders and the visible-count disclosure.
 - Build, lint, 308 variant cases, visual suite (63 layout/token, 17 template, 3 browser), and export suite (13 Node, 5 browser) passed. Inspected the six-column Vietnamese sample in PNG and PowerPoint 16.0. Reviewed the code diff separately.
+
+## 3 December 2026 · Organization chart depth and label spacing
+
+- DES-01 organization charts now use reporting tiers, correctly connect grandchildren, and wrap measured labels across two lines. A Vietnamese regression exercises six nodes and checks the actual connector endpoints. Legacy unlabeled hierarchies retain the first node as the parent when no parent links are supplied.
+- Build, lint, 308 layout variants, and visual suite (64 layout/token, 17 template, 3 browser) passed. Inspected the exported sample in PowerPoint 16.0 and reviewed the diff separately. Native same-content SmartArt comparison was unavailable because COM returned no layouts.
