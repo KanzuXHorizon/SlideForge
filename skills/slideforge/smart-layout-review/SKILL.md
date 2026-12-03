@@ -1,6 +1,6 @@
 ---
 name: smart-layout-review
-description: Review and repair rendered slide composition, typography and overflow.
+description: Reviews and repairs rendered slide composition, hierarchy, whitespace balance, and text overflow. Use when inspecting rendered frames for layout or typography defects.
 ---
 
 # Workflow

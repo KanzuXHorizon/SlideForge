@@ -610,6 +610,10 @@ test('planArtDirection, choreography, render-based candidate selection, and mult
     assert.equal(repaired.status, 'repaired');
     assert.ok(repaired.deck.slides[0].lockedElements?.includes(lockId));
     assert.equal(repaired.deck.slides[0].items?.length, 6);
+    assert.equal(repaired.diff?.stopReason, 'converged');
+    assert.equal(typeof repaired.diff?.scoreDelta, 'number');
+    assert.ok((repaired.diff?.candidatesEvaluated ?? 0) >= 1);
+    assert.equal(new Set(repaired.attempts).size, repaired.attempts.length);
   } finally {
     studio.close();
   }

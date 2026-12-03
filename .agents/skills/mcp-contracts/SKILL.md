@@ -1,6 +1,6 @@
 ---
 name: mcp-contracts
-description: Implement and verify MCP tools, resources, prompts and client.
+description: Implements and verifies MCP tools, resources, prompts, schemas, and scoped hosts. Use when editing packages/mcp, apps/mcp-server, spec/mcp-tools.json, or protocol tests.
 ---
 # mcp-contracts
 Use when the described domain is current; read relevant contracts from repository root: docs/MCP.md; spec/mcp-tools.json.

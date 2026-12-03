@@ -32,11 +32,13 @@ test('review a local brief, surface unverified claims, and build only the edited
     );
     await page.getByRole('button', { name: 'Review brief' }).click();
     const plan = page.getByRole('region', { name: 'Presentation plan' });
+    await expect(plan.getByText('Story arc:')).toBeVisible();
     await expect(plan.getByText('Needs verification')).toBeVisible();
     await expect(plan.getByRole('listitem').filter({ hasText: /^Expected savings are 30%, but no measurements have been collected\.$/u })).toBeVisible();
     await expect(page).toHaveURL(app.origin + '/');
     await plan.getByLabel('Presentation name').fill('Reviewed research brief');
     const first = plan.getByRole('group', { name: 'Planned slide 1' });
+    await expect(first.getByLabel('Slide intent')).toBeVisible();
     await first.getByLabel('Slide title').fill('Evidence still to collect');
     await first.getByLabel('Slide body').fill('Confirm the baseline before estimating savings.');
     await mkdir('artifacts/brief-plan', { recursive: true });

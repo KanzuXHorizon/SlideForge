@@ -85,6 +85,7 @@ function countWords(text: string): number {
 }
 
 const GENERIC_COPY_RE = /(?:^|\s)(?:Sample:|Mẫu:|lorem ipsum\b|placeholder text\b)/iu;
+const GENERIC_TOPIC_TITLE_RE = /^(?:overview|introduction|agenda|summary|results|background|conclusion|financials|metrics|roadmap|next\s+steps|update|tổng\s+quan|giới\s+thiệu|kết\s+quả|tóm\s+tắt|nội\s+dung|mục\s+lục|kết\s+luận)$/iu;
 
 function normalizeCopyTokens(text: string): string[] {
   return text
@@ -499,6 +500,26 @@ export function critiqueSlideDesign(
       code: 'IMAGE_ASPECT_MISMATCH',
       message: `${geometry.imageAspectMismatches} image frame(s) distort the asset aspect ratio beyond 1.45x.`,
       suggestion: 'Set fit="cover" with balanced framing or match the image frame aspect ratio to the source asset.',
+    });
+  }
+  const exemptDenseSlide = exemptSparseSlide || tplId === 'image' || tplId === 'table-v2';
+  if (!exemptDenseSlide && geometry.contentCoverage > 0.84 && projectionWords > 45) {
+    issues.push({
+      category: 'design',
+      severity: 'warning',
+      code: 'OVERCROWDED_CANVAS',
+      message: `Content occupies ${Math.round(geometry.contentCoverage * 100)}% of the canvas, leaving insufficient projection whitespace.`,
+      suggestion: 'Trim copy or split into two slides to preserve at least 20% breathing room.',
+    });
+  }
+  const exemptTopicTitle = exemptSparseSlide || tplId === 'citation-list' || tplId === 'agenda';
+  if (!exemptTopicTitle && GENERIC_TOPIC_TITLE_RE.test(slide.title.trim())) {
+    issues.push({
+      category: 'communication',
+      severity: 'info',
+      code: 'GENERIC_TOPIC_TITLE',
+      message: `Headline "${slide.title.trim()}" is a generic topic label rather than a takeaway.`,
+      suggestion: 'Rewrite as a McKinsey-style Action Title stating the slide’s single conclusion.',
     });
   }
 

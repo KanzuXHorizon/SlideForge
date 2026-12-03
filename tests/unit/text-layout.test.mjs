@@ -1653,3 +1653,77 @@ test('measureSceneGeometry, BOTTOM_VOID_IMBALANCE, and IMAGE_ASPECT_MISMATCH cal
   const imgCritique = critiqueSlideDesign(stretchedSlide, imgScene, [], 'en-US');
   assert.ok(imgCritique.issues.some((i) => i.code === 'IMAGE_ASPECT_MISMATCH' && i.severity === 'warning'));
 });
+
+test('bento layout supports 2-item and 5-item asymmetric grids and split-left adapts to longer narrative copy', () => {
+  for (const count of [2, 5]) {
+    const items = Array.from({ length: count }, (_, idx) => ({
+      id: `20000000-0000-4000-8000-00000000000${idx + 1}`,
+      title: `Pillar ${idx + 1}`,
+      body: idx === 0 ? 'Primary anchor with broader narrative context.' : 'Supporting concise takeaway.',
+    }));
+    const slide = { title: `Bento ${count}-item composition`, body: '', rows: [], template: { id: 'textBoxGrid' }, layout: 'bento', items };
+    const plan = planSlide(slide, 'sans');
+    assert.equal(plan.canFit, true);
+    assert.equal(plan.groups.length, count);
+    assert.ok(plan.groups[0].width > plan.groups[1].width, `Expected hero span on ${count}-item bento`);
+    const scene = compileSlide(slide, plan, 'en-US', { id: 'minimal-swiss' });
+    assert.equal(inspectTextGeometry(scene).length, 0);
+  }
+
+  const longSplit = {
+    title: 'Hệ thống phân tích dữ liệu đa chiều cho báo cáo tự đọc',
+    body: 'Đoạn giải thích chi tiết bằng tiếng Việt dài hơn ngưỡng 90 ký tự để kiểm tra độ rộng cột văn bản tự động mở rộng hợp lý.',
+    rows: [{ label: 'Q1', value: 12 }, { label: 'Q2', value: 18 }, { label: 'Q3', value: 25 }],
+    template: { id: 'chart_column' },
+    layout: 'split-left',
+  };
+  const splitPlan = planSlide(longSplit, 'sans');
+  assert.equal(splitPlan.headerWidth, 660);
+  assert.equal(splitPlan.contentSlot.x, 780);
+  assert.equal(splitPlan.canFit, true);
+});
+
+test('critiqueSlideDesign detects GENERIC_TOPIC_TITLE and OVERCROWDED_CANVAS per McKinsey and whitespace standards', () => {
+  const genericTopicSlide = {
+    title: 'Overview',
+    body: 'Key system components and latency findings.',
+    rows: [],
+    template: { id: 'textBoxGrid' },
+    items: [
+      { id: '30000000-0000-4000-8000-000000000001', title: 'Cache hit', body: 'Edge nodes serve 84% of reads.' },
+      { id: '30000000-0000-4000-8000-000000000002', title: 'Fallback', body: 'Origin handles cold misses.' },
+    ],
+  };
+  const genericPlan = planSlide(genericTopicSlide, 'sans');
+  const genericScene = compileSlide(genericTopicSlide, genericPlan, 'en-US', { id: 'modern-technology' });
+  const genericCritique = critiqueSlideDesign(genericTopicSlide, genericScene, [], 'en-US');
+  assert.ok(genericCritique.issues.some((i) => i.code === 'GENERIC_TOPIC_TITLE' && i.severity === 'info'));
+
+  const actionTitleSlide = { ...genericTopicSlide, title: 'Q3 latency fell 42% after edge caching' };
+  const actionScene = compileSlide(actionTitleSlide, planSlide(actionTitleSlide, 'sans'), 'en-US', { id: 'modern-technology' });
+  const actionCritique = critiqueSlideDesign(actionTitleSlide, actionScene, [], 'en-US');
+  assert.equal(actionCritique.issues.some((i) => i.code === 'GENERIC_TOPIC_TITLE'), false);
+
+  const crowdedWords = Array.from({ length: 50 }, (_, idx) => `word${idx}`).join(' ');
+  const crowdedSlide = {
+    title: 'Dense operational checklist across regional clusters',
+    body: crowdedWords,
+    rows: [],
+    template: { id: 'textBoxGrid' },
+    items: [
+      { id: '30000000-0000-4000-8000-000000000003', title: 'Cluster A', body: 'Replicate shards every 5 minutes.' },
+      { id: '30000000-0000-4000-8000-000000000004', title: 'Cluster B', body: 'Audit failovers weekly.' },
+    ],
+  };
+  const compiledCrowded = compileSlide(crowdedSlide, planSlide(crowdedSlide, 'sans'), 'en-US', { id: 'modern-technology' });
+  const crowdedScene = {
+    ...compiledCrowded,
+    marks: [
+      ...compiledCrowded.marks,
+      { kind: 'rect', targetId: 'dense-block', x: 40, y: 60, width: 1840, height: 960, fill: '#F8FAFC' },
+    ],
+  };
+  assert.ok(measureSceneGeometry(crowdedScene).contentCoverage > 0.84);
+  const crowdedCritique = critiqueSlideDesign(crowdedSlide, crowdedScene, [], 'en-US');
+  assert.ok(crowdedCritique.issues.some((i) => i.code === 'OVERCROWDED_CANVAS' && i.severity === 'warning'));
+});

@@ -7,8 +7,14 @@ Technical validity (`ok: true`) does **not** prove visual design quality. Every 
 1. **Structural**: Valid UUIDs, template IDs, icon IDs, asset hashes, revision guards (`validate_slide`, `validate_deck`).
 2. **Geometry**: Zero `LAYOUT_OVERFLOW`, `SAFE_AREA_VIOLATION`, `TEXT_COLLISION`, or `TRUNCATED_VISUAL_TEXT`.
 3. **Content & Grounding**: Source facts preserved, `INCOMPLETE_DECISION_BRANCHES` / `INVALID_SET_REFERENCE` / `TIMELINE_DURATION_MISMATCH` / `UNTRANSLATED_VISUAL_BOILERPLATE` resolved, no fabricated numbers or unmeasured targets presented as achieved.
-4. **Visual Design & 100-Point Deck Rubric**: Evaluated via `validate_deck` (`preflight.rubric`, 10 dimensions × 10 = 100 points + `compositionFingerprints` + `hardFailures`) and visual inspection of full-resolution `render_slide` SVGs / `export_deck` PNGs (`humanVisualReviewRequired: true`). Also checks anti-slop and calibrated geometry cues including `REDUNDANT_COPY` (echoing title/subtitle/body), `UNDERUSED_PANEL` (empty or >62% dead-space panels), `BOTTOM_VOID_IMBALANCE` (>45% dead bottom canvas with <28% coverage on body slides), `IMAGE_ASPECT_MISMATCH` (>1.45× aspect distortion on un-cropped image frames), `EXCESSIVE_LETTER_SPACING` (>0.25em), and `BIASED_COMPARISON_ACCENT`. Candidate generation and `repair_slide` score rendered variants with `evaluateDraftSlide` across visual weight, coverage, and zero-blocker fit. Confirm brand rendering, source claims, and export behavior with fresh rendered evidence; never equate a high rubric score or downsampled contact-sheet thumbnail with professional design quality.
+4. **Visual Design & 100-Point Deck Rubric**: Evaluated via `validate_deck` (`preflight.rubric`, 10 dimensions × 10 = 100 points + `compositionFingerprints` + `hardFailures`) and visual inspection of full-resolution `render_slide` SVGs / `export_deck` PNGs (`humanVisualReviewRequired: true`). Also checks anti-slop and calibrated geometry cues including `REDUNDANT_COPY` (echoing title/subtitle/body), `UNDERUSED_PANEL` (empty or >62% dead-space panels), `BOTTOM_VOID_IMBALANCE` (>45% dead bottom canvas with <28% coverage on body slides), `OVERCROWDED_CANVAS` (>84% coverage with >45 words), `IMAGE_ASPECT_MISMATCH` (>1.45× aspect distortion on un-cropped image frames), `GENERIC_TOPIC_TITLE` (bare topic labels instead of McKinsey Action Titles), `EXCESSIVE_LETTER_SPACING` (>0.25em), and `BIASED_COMPARISON_ACCENT`. Candidate generation and `repair_slide` score rendered variants with `evaluateDraftSlide` across visual weight, coverage, and zero-blocker fit. Confirm brand rendering, source claims, and export behavior with fresh rendered evidence; never equate a high rubric score or downsampled contact-sheet thumbnail with professional design quality.
 5. **Export Fidelity & PowerPoint Verification**: Checked against `export_deck` `fidelity.diagnostics` (`export-fidelity.md`) and real PowerPoint opening when `.pptx` is targeted.
+
+## 1B. Presentation Design Laws (Tufte · Duarte · McKinsey · Projection)
+
+- **Duarte 3-Second Glance Test**: Every slide must communicate its focal point and conclusion within 3 seconds at `1920×1080` projection scale.
+- **McKinsey Action Titles**: Replace bare labels (`"Overview"`, `"Results"`, `"Tổng quan"`) with single-sentence takeaway titles (`GENERIC_TOPIC_TITLE` flags bare topic labels).
+- **Tufte Data-Ink & Whitespace**: Keep 20–35% deliberate negative space; remove redundant labels (`REDUNDANT_COPY`) and avoid packed >84% canvases (`OVERCROWDED_CANVAS`).
 
 ## 2. 7-Point Render Checklist & Visual Inspection Protocol
 
@@ -38,9 +44,9 @@ Use automatic diagnostics to identify technical fixes alongside the visual revie
 
 When handing off PPTX, inspect renders from the target presentation viewer if available. Compare text legibility and shape geometry with the SlideForge preview. If a native shape changes enough to obscure content, try an equivalent semantic layout and check the exported file again. Opening a file successfully checks readability of the package; retain visual evidence from the viewer for slide quality.
 
-## 3. Bounded Root-Cause Repair Loop (Max 3 Iterations)
+## 3. Bounded Evaluator–Optimizer Repair Loop (Max 3 Iterations)
 
-When inspection finds a flaw:
-1. Diagnose **why**: wrong template, missing `visualData.subtitle`, overcrowded copy, wrong `layout` mode, poor icon choice, or engine layout defect.
-2. Repair via `switch_template`, `update_slide`, `update_diagram`, `update_dataset`, or `repair_slide` (bounded to **at most 3 repair passes per slide**, preserving user locks & facts). Use `preview_commands` (`renderSlideId`) or Studio's Live Layout Alternatives Preview to compare rendered variants side-by-side before committing a revision.
-3. Re-run `validate_deck` and re-render (`render_slide` / PNG) after each material fix. If any slide still fails after 3 bounded attempts, report the exact failing diagnostic code and blocker honestly instead of silently accepting it.
+When inspection finds a flaw, run a disciplined convergence loop:
+1. **Diagnose Root Cause**: Classify the defect (`wrong template`, `OVERCROWDED_CANVAS`, `BOTTOM_VOID_IMBALANCE`, `GENERIC_TOPIC_TITLE`, `missing subtitle`, `wrong layout mode`, or `asset aspect mismatch`).
+2. **Compare & Deduplicate (`preview_commands`)**: Test up to 2–3 distinct semantic candidates via `preview_commands` (`renderSlideId`) or `repair_slide`, never re-evaluating an already-tested `(template, layout)` pair.
+3. **Convergence & Regression Guard**: Commit via `batch_commands` (`expectedRevision` + fresh `requestId`) **only** when the candidate clears all blocking checks, improves visual clarity (`scoreDelta >= 0`), and preserves `lockedElements` + user facts. If no improvement occurs within 3 passes or a no-progress plateau is reached, stop and report the exact blocker rather than spinning or degrading the deck.

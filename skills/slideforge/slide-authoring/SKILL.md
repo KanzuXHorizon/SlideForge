@@ -1,6 +1,6 @@
 ---
 name: slide-authoring
-description: Author, validate, render, visually inspect, and repair professional presentations in SlideForge.
+description: Authors, validates, renders, visually inspects, and repairs professional 16:9 presentations via SlideForge MCP tools. Use when creating, editing, translating, or exporting presentations.
 ---
 # SlideForge Authoring Playbook
 
@@ -14,7 +14,10 @@ Produce source-grounded, visually compelling 16:9 (1920×1080) presentations qui
 
 ## Deck-Thinking Gate (Content Before Templates)
 
-Never open the template gallery before thinking through the content—and never stall a short brief with a 5-question form when sensible defaults can carry it. Run this thinking pass first:
+Never open the template gallery before thinking through the content—and never stall a short brief with a 5-question form when sensible defaults can carry it.
+- **No Heuristic Shortcuts (AI-First Authoring & Repair)**: Do NOT delegate creative planning, copywriting, or visual repair to `generate_deck` or `repair_slide`—those are deterministic offline fallbacks. Use your full AI reasoning, domain research, bespoke copywriting, `preview_commands` to compare real rendered alternatives, and `export_deck` (`format: "png"`, `inlinePreview: true`) to visually critique and iterate on every slide.
+
+Run this thinking pass first:
 
 ### 1. Brief Analysis & Defaults-First Intake
 - **Audience & decision**: Identify who is watching/reading and what they must *understand, remember, or decide* after the last slide.
@@ -69,8 +72,8 @@ Never open the template gallery before thinking through the content—and never 
 | `title` | `default`, `light` | `title`, `body`, `items` (0–4), `reference.images` (0–4) | **Ignores `visualData.subtitle`** (put subtitle in `body`). `rows` must stay empty. Title `<= 72` chars. |
 | `headline2` | `default` (dark), `light`, `manifesto` | `title`, `body`, `visualData.subtitle`, `items` (`<= 2`) | `subtitle` = uppercase eyebrow; `manifesto` = 76/92px display + hairline rule. Max 2 anchor items. |
 | `section` | `default` | `title`, `body`, `visualData.sectionNumber` | Chapter divider for `>= 6`-slide decks; skip on short 4–5 slide talks. |
-| `textBoxGrid` | `default`, `bento` | `title`, `items` (`<= 8`), `visualData.subtitle` | `bento` requires **exact 3 or 4 items** (item 0 = hero span). `item.title <= 48`, `item.body <= 110`. |
-| `textgrid_vertical_icons` | `default`, `open-metaphor`, `bento` | `title`, `items` (`2–6`, with `icon`) | `open-metaphor` supports `<= 4` unboxed items + 72px icon halos; `bento` needs 3–4 items. |
+| `textBoxGrid` | `default`, `bento` | `title`, `items` (`<= 8`), `visualData.subtitle` | `bento` supports **2–5 items** (item 0 = hero span). `item.title <= 48`, `item.body <= 110`. |
+| `textgrid_vertical_icons` | `default`, `open-metaphor`, `bento` | `title`, `items` (`2–6`, with `icon`) | `open-metaphor` supports `<= 4` unboxed items + 72px icon halos; `bento` supports 2–5 items. |
 | `textlist` | `default` (`columns: 1..3`, `marker`) | `title`, `items` (`<= 8`) | Scannable bullets (`bullet` \| `number` \| `check`). Keep `<= 90` projection words total. |
 | `stackDiagram` | `compare-neutral`, `compare-clean`, `before-after`, `visual-before-after`, `priority-focus`, `default`, `split-left`, `split-right` | `items`, `visualData.visualComparison` | **Exact 2 items** for `compare-*` & `before-after`. **`2–5` items** for `priority-focus` (1 `state: "active"`, set-aside `body <= 48` chars). Never use `default` on 2-item question slides (`BIASED_COMPARISON_ACCENT`). |
 | `step_chevrons` / `step_boxes` | `default` | `title`, `items` (`3–6`, optional `icon`) | Linear phases (`item.title <= 40`, `item.body <= 96`). Use `flow_chart` for branching. |

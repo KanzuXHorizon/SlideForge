@@ -1,6 +1,6 @@
 ---
 name: agent-evals
-description: Build and diagnose agent generation/repair evals.
+description: Builds and diagnoses offline agent generation, thinking, and repair evaluations. Use when writing, debugging, or scoring agent evals in packages/agent or tests/eval.
 ---
 # agent-evals
 Use when the described domain is current; read relevant contracts from repository root: docs/AGENT_RUNTIME.md; docs/EVALUATION.md.

@@ -35,3 +35,20 @@ If everything is bold and high-contrast, nothing has hierarchy.
 - **Shorten before squeezing**: Tighten copy to fewer, sharper words rather than shrinking type below readability floors or compressing gutters.
 - **Typographic & Visual Consistency**: Keep headline casing, numeral precision, date formats, and Lucide icon style consistent across the whole deck, using crisp takeaway titles instead of generic topic labels where possible.
 - Limit a single slide to **1 primary message** and **at most 3–5 visual chunks** (or <=6–8 concise nodes/rows). Split overloaded slides rather than shrinking text.
+
+## 5. Spacing Rhythm, 12-Column Grid & Tufte Data-Ink Ratio
+
+- **8px Spatial Scale**: Use `8 / 16 / 24 / 32 / 48 / 80px` rhythm—`80px` outer safe margin, `24px` gutter between sibling columns/cards, `24px` internal card padding, `16px` between title and subtitle, `32–48px` separating header from main visual stage.
+- **12-Column Optical Grid & Eye Flow**: Map wide charts/visuals across `8` columns + `4`-column narrative tray (`split-left`/`split-right`), or `12`-column full-bleed matrices. Follow F-pattern (top-left takeaway -> left-to-right scan) for reports and Z-pattern (focal anchor -> diagonal proof -> closing action) for keynotes.
+- **Tufte Data-Ink Ratio**: Strip decorative borders, heavy gridlines, fake 3D effects, and redundant legends so every visible pixel encodes data or hierarchy; preserve >=20–30% breathing room (`OVERCROWDED_CANVAS` flags >84% canvas saturation with >45 words).
+
+## 6. Six Design Styles Mapped to SlideForge
+
+| Design Style | Visual Grammar | SlideForge Theme & Templates |
+|---|---|---|
+| **Swiss Modernist** | 0px sharp corners, hairline rules, bold left-aligned index, asymmetric whitespace | `minimal-swiss`, `headline2:manifesto`, `stackDiagram:compare-clean`, `textBoxGrid:bento` |
+| **Consulting / Executive** | McKinsey Action Title, crisp KPI strip, waterfall/bar proof, clean attribution | `academic-professional` / `modern-technology`, `action-number`, `chart_waterfall`, `table-v2` |
+| **Editorial Storytelling** | Serif display (`Lora`), warm ivory paper, open unboxed plots, full-bleed photo scrims | `editorial-premium`, `image:photo-full-bleed`, `photo-split-left`, `user_testimonial` |
+| **Scientific / Empirical** | High-contrast clinical white, hairline axes, method tracks, explicit sample & error bounds | `scientific-research`, `research-method`, `chart_line`, `table-v2`, `citation-list` |
+| **Technical Blueprint** | Crisp slate, typed nodes (`api`, `queue`, `database`), directional causality, code/formula blocks | `modern-technology`, `architecture`, `flow_chart`, `code`, `math` |
+| **Stage Keynote (Dark)** | Obsidian dark surface, luminous accent focal point, <=30 words/slide, open metaphor halos | `dark-professional`, `textgrid_vertical_icons:open-metaphor`, `big-numbers`, `headline2` |

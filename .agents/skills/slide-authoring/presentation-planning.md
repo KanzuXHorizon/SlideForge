@@ -20,11 +20,22 @@ Do not force personal stories, academic papers, or architecture reviews into a s
 | Presentation Type | Recommended Narrative Arc |
 |---|---|
 | Personal Reflection / Student Talk | Hook / Question → Turning-Point Experience → Core Principle → Concrete Practice → Memorable Takeaway |
-| Academic Research | Research Question → Method & Sample → Evidence & Results → Limitations → Implications & Citations |
+| Academic Research / Defense | Research Question → Method & Sample → Evidence & Results → Limitations → Implications & Citations |
 | Technical Architecture | System Context & Goals → Architecture Topology → Request / Data Flow → Trade-offs & Code → Benchmarks |
 | Business / Financial Review | Headline KPI Summary → Period Bridge (`chart_waterfall`) → Segment Drivers → Action Plan |
-| Product Strategy / Proposal | Status Quo & Friction → Before → After Shift → Roadmap / Milestones → Decision Request |
-| Educational Lecture | Learning Objective → Intuitive Example → Formal Concept (`math` / diagram) → Practice / Summary |
+| Startup Pitch / Product Proposal | Status Quo & Friction → Before → After Shift → Traction/Metrics → Roadmap → Decision Request |
+| Executive Decision (BLUF) | Recommendation Up Front → 3 Supporting Pillars → Risks & Trade-offs → Resource Ask & Timeline |
+| Workshop / Classroom Lecture | Learning Objective → Intuitive Hook → Formal Concept (`math`/diagram) → Guided Practice → Summary |
+
+## 2B. Six High-Impact Opening Slide Patterns
+
+Choose an opening hook matched to the presentation genre (never start a serious talk with a generic filler agenda):
+1. **Bold Cover Statement (`title` / `cover`)**: Crisp thesis title + domain subtitle + presenter/date footer (`minimal-swiss` or `academic-professional`).
+2. **Full-Bleed Visual Metaphor (`image` + `layout: "photo-full-bleed"`)**: High-resolution evocative photo + dark gradient scrim + short headline (`editorial-premium` or `dark-professional`).
+3. **Hero Metric Shock (`action-number` or `big-numbers`)**: Open directly with one undeniable baseline number + right-hand context to earn immediate attention.
+4. **Provocative Question (`headline2` + `layout: "manifesto"`)**: Oversized `76–92px` question or paradox with hairline divider—ideal for keynotes and reflection talks.
+5. **Before → After Tension (`stackDiagram` + `layout: "before-after"`)**: Contrast current pain against desired state on Slide 1–2 when pitching change.
+6. **Executive BLUF Summary (`textBoxGrid` + `layout: "bento"`)**: Put the final recommendation and 2–3 decision pillars upfront for time-pressed leadership reviews.
 
 ## 3. Source-Grounding & Exact-vs-Flexible Copy Discipline
 

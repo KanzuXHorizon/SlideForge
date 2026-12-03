@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { analyzeBrief, generateFromBrief } from '../../packages/agent/dist/index.js';
+import { analyzeBrief, generateFromBrief, generateOffline, repairSlideOffline } from '../../packages/agent/dist/index.js';
+import { encodeNativeDeck } from '../../packages/exporter/dist/index.js';
 import { Studio } from '../../packages/service/dist/index.js';
 
 const devSet = JSON.parse(readFileSync('fixtures/public/briefs/dev-briefs.json', 'utf8'));
@@ -150,6 +151,7 @@ test('all dev and held-out acceptance briefs generate with zero blocking errors 
       // Verify multi-candidate comparison actually evaluated >1 candidate on body slides when choices exist
       const bodyTraces = out.result.trace.slice(1);
       assert.ok(bodyTraces.some((t) => t.attempts.length >= 2), `Expected multi-candidate evaluation on ${briefItem.id}`);
+      assert.ok(bodyTraces.every((t) => t.selected && t.rationale && (t.candidates?.length ?? 0) >= 1), `Expected candidate rationale on ${briefItem.id}`);
 
       // Verify PPTX export succeeds cleanly
       const pptx = await studio.exportDeck({
@@ -162,5 +164,69 @@ test('all dev and held-out acceptance briefs generate with zero blocking errors 
     } finally {
       studio.close();
     }
+  }
+});
+
+test('generateOffline reports per-slide progress, supports live cancellation, and repairSlideOffline supports dryRun diff', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const progressEvents = [];
+    const signal = { cancelled: false };
+    const cancelled = generateOffline(studio, {
+      requestId: 'cancel-mid-run',
+      title: 'Cancellable run',
+      slides: [
+        { title: 'Slide 1', body: 'First slide.', intent: 'auto', rows: [], items: [] },
+        { title: 'Slide 2', body: 'Second slide.', intent: 'auto', rows: [], items: [] },
+      ],
+    }, {
+      signal,
+      onProgress: (p) => {
+        progressEvents.push(p);
+        if (p.completed === 0) signal.cancelled = true;
+      },
+    });
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(progressEvents.length, 1);
+
+    const deckId = randomUUID();
+    const slideId = randomUUID();
+    const lockShapeId = randomUUID();
+    const bytes = await encodeNativeDeck({
+      version: 1,
+      id: deckId,
+      revision: 1,
+      title: 'Repair diff',
+      slides: [{
+        id: slideId,
+        title: 'Overflowing list',
+        body: 'Needs column reflow',
+        rows: [],
+        template: { id: 'list', columns: 1, marker: 'bullet' },
+        items: Array.from({ length: 6 }, (_, i) => ({
+          id: randomUUID(),
+          title: `Phase ${i + 1}`,
+          body: 'Prepare the instruments for a reproducible field measurement. Record control results and record the observed uncertainty before the review.',
+        })),
+        shapes: [{ id: lockShapeId, geometry: { x: 100, y: 90, width: 40, height: 12 }, shape: 'rectangle', fill: '#155B98', locked: true }],
+        lockedElements: [lockShapeId],
+      }],
+    }, []);
+    const imported = await studio.importNative(bytes);
+    const preview = repairSlideOffline(studio, {
+      deckId: imported.id,
+      expectedRevision: imported.revision,
+      slideId,
+      requestId: 'repair-diff-preview',
+      dryRun: true,
+    });
+    assert.equal(preview.status, 'repaired');
+    assert.equal(preview.applied, false);
+    assert.ok(preview.diff);
+    assert.equal(preview.diff.before.template, 'list');
+    assert.equal(preview.diff.preservedLocks, 1);
+    assert.equal(studio.get(imported.id).revision, imported.revision);
+  } finally {
+    studio.close();
   }
 });

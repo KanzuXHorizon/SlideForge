@@ -56,12 +56,13 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
           : sideVisual
             ? Math.max(220, Math.round(sideVisual.geometry.y + sideVisual.geometry.height * 0.24))
             : (splitMode === 'default' && !isPhotoSplit ? 152 : 168);
+  const splitTextW = splitMode !== 'default' && (slide.body.length > 90 || slide.title.length > 52) ? 660 : 580;
   const textX = slide.layout === 'photo-split-right'
     ? 1020
     : sideVisualOnLeft && sideVisual
       ? sideVisual.geometry.x + sideVisual.geometry.width + 60
       : splitMode === 'split-right'
-        ? 1260
+        ? 1840 - splitTextW
         : 80;
   const textMaxW = isPhotoSplit
     ? 820
@@ -73,7 +74,7 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
           ? Math.max(480, 1840 - textX)
           : splitMode === 'default'
             ? 1760
-            : 580;
+            : splitTextW;
 
   const eyebrowStyle = typographyRoles.eyebrow;
   const eyebrow = isStatement && rawSubtitle
@@ -120,9 +121,9 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
       ? { x: 80, y: 120, width: 880, height: 820 }
       : { x: 960, y: 120, width: 880, height: 820 })
     : splitMode === 'split-left'
-      ? { x: 700, y: 120, width: 1140, height: 820 }
+      ? { x: 80 + splitTextW + 40, y: 120, width: 1760 - splitTextW - 40, height: 820 }
       : splitMode === 'split-right'
-        ? { x: 80, y: 120, width: 1140, height: 820 }
+        ? { x: 80, y: 120, width: 1760 - splitTextW - 40, height: 820 }
         : { x: 80, y: contentTop, width: 1760, height: Math.max(120, 944 - contentTop) };
 
   const smart = planGroups(template, slide.items ?? [], contentTop, slide.rows.length > 0, slide.layout);

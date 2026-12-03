@@ -1,6 +1,6 @@
 ---
 name: editor-parity
-description: Implement and verify direct editing, slide organization, presenter, and matching MCP actions.
+description: Implements and verifies Studio direct editing, slide management, presenter controls, and MCP action parity. Use when adding editor operations or checking spec/action-parity.json.
 ---
 
 # Workflow

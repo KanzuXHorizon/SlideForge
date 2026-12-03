@@ -33,39 +33,89 @@ Most slide tools force a trade-off between **rigid manual layout** and **opaque 
 
 ## Visual Showcase
 
-Every slide below is rendered deterministically by SlideForge's shared scene & layout engine (`1920×1080`, WCAG AA contrast-checked):
+Every slide below is rendered deterministically by SlideForge's shared scene & layout engine (`1920×1080`, WCAG AA contrast-checked, zero text overflow):
 
 ### 6 Curated Design Themes
 
 ![6 Curated Design Themes](docs/assets/showcase/themes-comparison.png)
 
-### Sample Rendered Slides
+### Editorial, Bento & Strategic Layouts
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="docs/assets/showcase/title-cover.png" alt="Title Cover Slide" /><br />
-      <sub><strong>Editorial Cover &amp; Pillars</strong> — Academic navy &amp; amber hierarchy</sub>
+      <sub><strong>Editorial Cover &amp; Pillars</strong> — <code>academic-professional</code> · Dark navy &amp; amber hierarchy</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/showcase/chart-waterfall.png" alt="Cumulative Waterfall Chart" /><br />
-      <sub><strong>Waterfall Variance Bridge</strong> — Measured headroom &amp; positive/negative deltas</sub>
+      <img src="docs/assets/showcase/bento-grid.png" alt="Bento Grid Layout" /><br />
+      <sub><strong>Asymmetric Bento Grid</strong> — <code>modern-technology</code> · 5-card icon &amp; badge composition</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/showcase/flow-chart.png" alt="Flowchart Diagram" /><br />
-      <sub><strong>Process Flowchart</strong> — Automated node routing &amp; emphasis</sub>
+      <img src="docs/assets/showcase/open-pillars.png" alt="Open Metaphor Pillars" /><br />
+      <sub><strong>Unboxed Editorial Pillars</strong> — <code>editorial-premium</code> · Open-metaphor 72px icon halos</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/priority-focus.png" alt="Priority Focus Layout" /><br />
+      <sub><strong>Swiss Priority Focus</strong> — <code>minimal-swiss</code> · Active hero decision &amp; deferred stack</sub>
+    </td>
+  </tr>
+</table>
+
+### Quantitative Charts, Timelines & Data Tables
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/chart-line-split.png" alt="Split-Left Multi-Series Line Chart" /><br />
+      <sub><strong>Split-Left Trend Analysis</strong> — <code>scientific-research</code> · Narrative takeaway + multi-series plot</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/chart-dumbbell.png" alt="Dumbbell Before vs After Chart" /><br />
+      <sub><strong>Dumbbell Delta Comparison</strong> — <code>modern-technology</code> · Baseline vs calibrated scores</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/chart-waterfall.png" alt="Cumulative Waterfall Chart" /><br />
+      <sub><strong>Waterfall Variance Bridge</strong> — <code>academic-professional</code> · Measured headroom &amp; deltas</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/timeline-gantt.png" alt="Proportional Gantt Timeline" /><br />
+      <sub><strong>Proportional Gantt Schedule</strong> — <code>academic-professional</code> · Phase durations &amp; QA buffer</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/table-heatmap.png" alt="Export Fidelity Heatmap Table" /><br />
+      <sub><strong>Heatmap Data Table</strong> — <code>scientific-research</code> · Aligned metrics &amp; shading</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/assets/showcase/kpi-cards.png" alt="KPI Cards" /><br />
-      <sub><strong>Linked KPI Cards</strong> — Dataset-bound metrics &amp; proportional spacing</sub>
+      <sub><strong>Linked KPI Cards</strong> — <code>academic-professional</code> · Dataset-bound metrics &amp; deltas</sub>
+    </td>
+  </tr>
+</table>
+
+### System Diagrams & Bilingual EN / VI Workflows
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/architecture-diagram.png" alt="Dark Mode System Architecture Diagram" /><br />
+      <sub><strong>System Topology Diagram</strong> — <code>dark-professional</code> · Typed service, decision &amp; storage nodes</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/showcase/flow-chart.png" alt="Automated Quality Gate Flowchart" /><br />
+      <sub><strong>Decision Gate &amp; Repair Loop</strong> — <code>modern-technology</code> · Automated branching &amp; edge labels</sub>
     </td>
   </tr>
   <tr>
     <td align="center" colspan="2">
       <img src="docs/assets/showcase/bilingual-vi.png" alt="Bilingual EN/VI Slide" width="72%" /><br />
-      <sub><strong>Bilingual EN / VI Side-by-Side</strong> — Invariant metrics across English and Vietnamese views</sub>
+      <sub><strong>Bilingual EN / VI Side-by-Side</strong> — <code>academic-professional</code> · Diacritic-safe wrapping &amp; invariant metrics</sub>
     </td>
   </tr>
 </table>

@@ -1,6 +1,6 @@
 ---
 name: smart-layout
-description: Implement smart templates, layout and semantic scene.
+description: Implements semantic templates, layout measurement, typography fitting, and scene graphs. Use when modifying packages/templates, packages/layout, or packages/scene.
 ---
 # smart-layout
 Use when the described domain is current; read relevant contracts from repository root: docs/ARCHITECTURE.md; docs/CONTRACTS.md; docs/TEMPLATES.md.

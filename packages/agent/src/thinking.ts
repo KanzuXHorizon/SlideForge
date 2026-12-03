@@ -534,19 +534,17 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
       evidenceType = 'process';
       focalPoint = 'diagram';
       items = extractItemsFromSentence(sentence, 4);
-      if (items.length < 3) {
-        body = vi ? 'Các bước đề xuất để thảo luận.' : 'Proposed steps for discussion.';
-        items = vi
-          ? [
-              { title: 'Bước 1: Khoanh vùng', body: 'Xác định câu hỏi hoặc phạm vi ưu tiên.' },
-              { title: 'Bước 2: Thực thi', body: 'Triển khai theo cấu trúc ngắn gọn, có kiểm chứng.' },
-              { title: 'Bước 3: Rà soát', body: 'Đối chiếu kết quả và ghi nhận ngoại lệ.' },
-            ]
-          : [
-              { title: 'Step 1: Scope', body: 'Define the core question and constraints.' },
-              { title: 'Step 2: Execute', body: 'Apply the structured workflow consistently.' },
-              { title: 'Step 3: Review', body: 'Verify outcomes and capture edge cases.' },
-            ];
+      if (items.length < 2) {
+        intent = 'statement';
+        evidenceType = 'qualitative';
+        focalPoint = 'headline';
+        layout = 'light';
+        body = vi
+          ? 'Chưa có quy trình cụ thể trong brief — các bước đề xuất cần được thống nhất.'
+          : 'Proposed steps pending alignment — no explicit workflow provided in the brief.';
+        items = [];
+      } else if (items.length === 2) {
+        intent = 'auto';
       }
       takeaway = lockedTitle ?? capitalizeFirst(truncateWords(sentence.split(':')[0] ?? sentence, 10, 82));
     } else if (purpose === 'evidence') {
@@ -627,18 +625,17 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
       takeaway = lockedTitle ?? (unknowns.length > 0
         ? (vi ? 'Rủi ro và dữ liệu còn thiếu cần lưu ý' : 'Key risks and unverified data gaps')
         : (vi ? 'Ngoại lệ và điểm nghẽn cần kiểm soát' : 'Edge cases and operational constraints'));
-      const riskItems = unknowns.length > 0 ? unknowns.slice(0, 2) : splitClauses(sentence).slice(0, 3);
-      items = riskItems.map((r, idx) => ({
-        title: unknowns.length > 0
-          ? (vi ? `Thiếu dữ liệu #${idx + 1}` : `Data gap #${idx + 1}`)
-          : (vi ? `Lưu ý #${idx + 1}` : `Constraint #${idx + 1}`),
-        body: capitalizeFirst(truncateWords(r, 15, 105)),
-      }));
-      if (items.length < 2) {
-        items.push({
-          title: vi ? 'Nguyên tắc xử lý' : 'Guardrail',
-          body: vi ? 'Không suy diễn số liệu; chỉ chốt sau khi đối soát.' : 'Avoid extrapolating unverified metrics before close.',
-        });
+      const riskItems = unknowns.length > 0 ? unknowns.slice(0, 3) : splitClauses(sentence).slice(0, 3);
+      if (riskItems.length >= 2) {
+        items = riskItems.map((r, idx) => ({
+          title: unknowns.length > 0
+            ? (vi ? `Thiếu dữ liệu #${idx + 1}` : `Data gap #${idx + 1}`)
+            : (vi ? `Lưu ý #${idx + 1}` : `Constraint #${idx + 1}`),
+          body: capitalizeFirst(truncateWords(r, 15, 105)),
+        }));
+      } else {
+        items = [];
+        body = capitalizeFirst(truncateWords(riskItems[0] ?? sentence, 22, 160));
       }
     } else {
       // decision or closing
@@ -655,11 +652,18 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
       layout = purpose === 'closing' ? 'light' : 'priority-focus';
       focalPoint = purpose === 'closing' ? 'headline' : 'takeaway';
       takeaway = lockedTitle ?? capitalizeFirst(truncateWords(sentence, 11, 86));
-      if (purpose === 'decision') {
+      const decisionClauses = splitClauses(sentence);
+      if (purpose === 'decision' && (decisionClauses.length >= 2 || unknowns.length > 0)) {
+        const secondClause = decisionClauses[1] ?? unknowns[0]!;
         items = [
-          { title: vi ? 'Quyết định đề xuất' : 'Recommended Decision', body: capitalizeFirst(truncateWords(sentence, 14, 96)) },
-          { title: vi ? 'Điều kiện tiền đề' : 'Precondition', body: unknowns[0] ? capitalizeFirst(truncateWords(unknowns[0], 14, 96)) : (vi ? 'Xác nhận phạm vi và mốc rà soát' : 'Confirm scope and review checkpoint') },
+          { title: capitalizeFirst(truncateWords(decisionClauses[0] ?? sentence, 5, 42)), body: capitalizeFirst(truncateWords(decisionClauses[0] ?? sentence, 14, 96)) },
+          { title: unknowns.length > 0 && !decisionClauses[1] ? (vi ? 'Dữ liệu cần đối soát' : 'Pending verification') : capitalizeFirst(truncateWords(secondClause, 5, 42)), body: capitalizeFirst(truncateWords(secondClause, 14, 96)) },
         ];
+      } else if (purpose === 'decision') {
+        intent = 'statement';
+        layout = 'light';
+        focalPoint = 'headline';
+        body = capitalizeFirst(truncateWords(sentence, 20, 140));
       } else {
         body = '';
       }

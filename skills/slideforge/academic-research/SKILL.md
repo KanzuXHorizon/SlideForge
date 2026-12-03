@@ -1,6 +1,6 @@
 ---
 name: academic-research
-description: Prepare source-aware university slide content.
+description: Prepares source-grounded academic and scientific presentation content with explicit methods, sample sizes, limitations, and citations. Use when authoring scholarly, thesis, or research decks.
 ---
 # academic-research
 Follow `../slide-authoring/presentation-planning.md`, `../slide-authoring/charts.md`, and `../slide-authoring/component-catalog.md`. Use supplied/licensed sources, separate verified/unverified claims, citations and notes; no invented DOI/stats; include method and limitations.

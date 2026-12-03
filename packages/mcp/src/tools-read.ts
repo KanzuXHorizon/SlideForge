@@ -27,12 +27,17 @@ export function registerReadTools(
       ],
       authoringContract: {
         mode: 'mcp-only',
+        planningAuthority: 'ai-agent',
+        requiresVisualInspection: true,
         primaryGuide: 'slideforge://skills/slide-authoring',
         quickReference: 'slideforge://skills/quick-reference',
+        preferredWriteFlow: 'create_deck -> batch_commands / preview_commands -> validate_deck -> export_deck(format="png", inlinePreview=true) -> visual critique & semantic refinement',
+        heuristicFallbackTools: ['generate_deck', 'repair_slide'],
+        guidance: 'Use full AI reasoning, domain research, bespoke copywriting, and preview_commands to author and refine slides directly. Treat generate_deck and repair_slide strictly as deterministic offline fallbacks, not primary authoring paths.',
         visualInspection: 'After validate_deck, use export_deck with format="png", slideIds=[slideId], and inlinePreview=true for an image. For SVG, read the resource linked by render_slide.',
         localExportFiles,
       },
-      offlineMode: true,
+      offlineMode: false,
     });
   });
 

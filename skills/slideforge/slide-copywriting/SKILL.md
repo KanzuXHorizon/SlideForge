@@ -1,6 +1,6 @@
 ---
 name: slide-copywriting
-description: Write and tighten concise, scannable EN/VI slide copy without yapping, filler clichés, or walls of text.
+description: Writes and tightens concise, scannable EN/VI slide headlines, body copy, and speaker notes without filler clichés or walls of text. Use when drafting or trimming slide text and projection copy.
 ---
 # Slide Copywriting & Anti-Yapping
 

@@ -1,6 +1,6 @@
 ---
 name: pptx-reverse
-description: Safely reverse-read PowerPoint-edited PPTX files, sync edits into SlideForge without losing progress, preserve transitions/animations/notes, and ensure Google Slides + PowerPoint icon compatibility.
+description: Safely reverse-reads PowerPoint-edited .pptx files, syncs edits into SlideForge without losing progress, preserves transitions, animations, and notes, and verifies PowerPoint/Google Slides icon compatibility. Use when importing, syncing, or debugging round-tripped .pptx files.
 ---
 # PPTX Reverse-Read, Sync & Cross-Viewer Repair
 

@@ -1,6 +1,6 @@
 ---
 name: data-visualization
-description: Implement and review accurate charts, diagrams and tables.
+description: Implements and reviews data-accurate charts, diagrams, Gantt timelines, and tables. Use when modifying packages/visuals, chart scales, flowcharts, or table layouts.
 ---
 # data-visualization
 Use when the described domain is current; read relevant contracts from repository root: docs/TEMPLATES.md; docs/CONTRACTS.md; docs/QUALITY.md.

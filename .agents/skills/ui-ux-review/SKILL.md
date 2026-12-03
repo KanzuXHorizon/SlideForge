@@ -1,6 +1,6 @@
 ---
 name: ui-ux-review
-description: Implement or review professional editor workflows.
+description: Implements and reviews Studio workspace, inspector controls, and accessibility workflows. Use when editing apps/studio, design tokens, or Playwright UI/a11y specs.
 ---
 # ui-ux-review
 Use when the described domain is current; read relevant contracts from repository root: docs/UI_UX.md; spec/tokens.json.

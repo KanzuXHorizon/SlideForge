@@ -46,6 +46,24 @@ export type ToolAnnotations = {
   idempotentHint?: boolean;
 };
 
+function recoveryHintForCode(code: string): string {
+  switch (code) {
+    case 'conflict':
+      return 'Fetch the latest deck revision via get_deck (or pass a fresh requestId if the requestId collided) and retry.';
+    case 'missing':
+      return 'Verify deckId, slideId, or asset references with list_decks, get_deck, or list_assets before retrying.';
+    case 'invalid':
+      return 'Adjust the payload to satisfy template, layout, or schema constraints; inspect get_template or get_context if needed.';
+    case 'locked':
+      return 'Preserve lockedElements or unlock the target element explicitly before editing.';
+    case 'forbidden':
+    case 'unsupported':
+      return 'Check server permissions, export directory configuration, or capability availability via list_capabilities.';
+    default:
+      return 'Inspect tool inputs and deck state via get_deck or get_context before retrying.';
+  }
+}
+
 export function createToolRegistrar(server: McpServer, available: string[]) {
   return function tool<S extends z.ZodObject>(
     name: string,
@@ -60,9 +78,33 @@ export function createToolRegistrar(server: McpServer, available: string[]) {
       try {
         return await run(inputSchema.parse(input));
       } catch (error) {
+        if (error instanceof z.ZodError) {
+          const issues = error.issues.slice(0, 8).map((issue) => ({
+            path: issue.path.join('.') || '(root)',
+            message: issue.message,
+          }));
+          const summary = `Invalid arguments for ${name}: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`;
+          return {
+            ...ok(summary, {
+              code: 'invalid_input',
+              message: summary,
+              issues,
+              recoveryHint: 'Fix the listed parameter(s) to match the tool schema and retry.',
+            }),
+            isError: true,
+          };
+        }
         const known = error instanceof StudioError;
+        const code = known ? error.code : 'local_failure';
         const message = known ? error.message : 'Local operation failed.';
-        return { ...ok(message, { code: known ? error.code : 'local_failure', message }), isError: true };
+        return {
+          ...ok(message, {
+            code,
+            message,
+            recoveryHint: recoveryHintForCode(code),
+          }),
+          isError: true,
+        };
       }
     });
   };

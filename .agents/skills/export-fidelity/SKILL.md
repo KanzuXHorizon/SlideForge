@@ -1,6 +1,6 @@
 ---
 name: export-fidelity
-description: Implement and verify native/PPTX/PDF/SVG/PNG/HTML exports.
+description: Implements and verifies native .slideforge, PPTX, PDF, SVG, PNG, and HTML exports. Use when editing packages/exporter, OOXML rendering, or export fidelity checks.
 ---
 # export-fidelity
 Use when the described domain is current; read relevant contracts from repository root: docs/EXPORT.md; docs/MOTION.md.

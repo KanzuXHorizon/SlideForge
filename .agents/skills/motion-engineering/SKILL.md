@@ -1,6 +1,6 @@
 ---
 name: motion-engineering
-description: Build and test motion tracks, timeline and playback.
+description: Builds and tests deterministic motion tracks, click-stage timelines, and reduced-motion playback. Use when modifying packages/motion, spec/motion-presets.json, or motion specs.
 ---
 # motion-engineering
 Use when the described domain is current; read relevant contracts from repository root: docs/MOTION.md; spec/motion-presets.json.

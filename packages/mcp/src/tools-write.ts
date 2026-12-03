@@ -148,7 +148,7 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     changeHints, ({ deckId, expectedRevision, requestId, ...rest }) =>
       ok('Translation reviewed.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'reviewTranslation', ...rest }]) }));
 
-  tool('generate_deck', 'Build a reviewed local deck from an explicit outline using the deterministic offline planner.',
+  tool('generate_deck', 'Deterministic offline fallback planner from an explicit outline. AI agents should prefer create_deck + batch_commands + preview_commands for bespoke, visually inspected slides.',
     generationRequestSchema, changeHints, (input) => {
       const job = studio.jobs.create('generate_deck', input.requestId);
       const output = generateOffline(studio, input, {
@@ -173,7 +173,7 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
       return { ...ok('The outline exceeded the supported layout.', { ...output, jobId: job.id }), isError: true };
     });
 
-  tool('repair_slide', 'Repair layout issues on a slide while preserving source content and locks.',
+  tool('repair_slide', 'Deterministic layout-only fallback repair while preserving source content and locks. AI agents should prefer diagnosing rendered PNGs and applying semantic repairs via preview_commands, switch_template, or update_slide.',
     repairSlideRequestSchema, changeHints, (input) => {
       const res = repairSlideOffline(studio, input);
       return res.status === 'quality-failed'

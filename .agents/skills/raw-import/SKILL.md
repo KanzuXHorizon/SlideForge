@@ -1,6 +1,6 @@
 ---
 name: raw-import
-description: Implement safe read-only import of provided RAW ZIPs.
+description: Implements safe, read-only bounded ZIP intake and extraction for reference decks. Use when modifying packages/importer, archive validation, or asset security limits.
 ---
 # raw-import
 Use when the described domain is current; read relevant contracts from repository root: docs/CONTRACTS.md; docs/SECURITY.md; docs/RESEARCH.md.

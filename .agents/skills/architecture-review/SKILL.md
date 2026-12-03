@@ -1,6 +1,6 @@
 ---
 name: architecture-review
-description: Review dependency boundaries and code quality before merge.
+description: Reviews package dependency boundaries, layering, and code quality before merge. Use when auditing workspace imports, package.json boundaries, or architecture tests.
 ---
 # architecture-review
 Use when the described domain is current; read relevant contracts from repository root: docs/REPOSITORY.md; docs/adr/.

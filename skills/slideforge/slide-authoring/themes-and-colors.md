@@ -26,3 +26,15 @@ Apply themes via `applyTheme` / `apply_theme` with `{ id: "<themeId>", name: "<T
   - Custom item accents (`item.accentColor`): `open-metaphor` halos and icon badges automatically derive a harmonious tinted fill (`softTint`) and ring border (`mixHex`) while enforcing WCAG contrast.
   - Charts: Use `theme.series` for distinct categories, `positive`/`negative` for waterfall gains vs losses, and `seriesRoleColor` with `chartStyle.focusSeriesIndex` to spotlight one primary series while subordinating context lines (`>= 3.0:1`).
 - Never scatter random hex fills across shapes when theme tokens suffice.
+
+## 3. 60–30–10 Allocation, Color Harmonies & Projection Rules
+
+- **60–30–10 Balance**: Keep **60%** calm canvas background (`paper`/`surface`), **30%** structural ink, cards, and borders (`ink`/`muted`/`border`), and **10%** intentional accent (`accent`) reserved strictly for focal KPIs, active states, and primary series.
+- **6 Color Harmony Archetypes**:
+  1. **Monochromatic Tonal Ramp** (`deriveTonalRamp()`): Single hue stepped cleanly from deep anchor to soft tint (`step_chevrons`, sequential stages) with uniform white-text contrast (`>= 5.2:1`).
+  2. **Analogous Calm**: Adjacent cool hues (`teal` + `slate` in `scientific-research`) for multi-series charts without visual noise.
+  3. **Complementary Focus**: Neutral slate canvas + warm contrasting accent (`#1D4ED8` cobalt or `#B91C1C` vermilion) to make one callout pop instantly.
+  4. **Split-Complementary Editorial**: Warm paper `#FAF7F2` + charcoal `#1C1917` + rust `#9A3412` (`editorial-premium`) for human, narrative warmth.
+  5. **Dark-Stage Luminous**: Deep obsidian `#0B1220` + luminous amber `#F59E0B` & cyan `#38BDF8` (`dark-professional`) for projection halls and demos.
+  6. **Colorblind-Safe Series**: Pair distinct luminance steps + direct data labels/markers (`chart_line`, `chart_column`) so meaning never depends on red-green hue alone.
+- **Projection Room Durability**: Bright rooms wash out faint pastels and hairline 1px strokes; enforce `>= 4.5:1` body contrast, bold `>= 2px` chart strokes, and dark scrims behind white text on photos.

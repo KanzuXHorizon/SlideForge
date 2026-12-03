@@ -178,7 +178,7 @@ const templateOverrides: Partial<Record<TemplateChoice['id'], Partial<TemplateDe
     supportedLayouts: ['default', 'bento'],
     copyBudgets: { titleChars: 80, bodyChars: 140, itemTitleChars: 48, itemBodyChars: 110, maxWords: 85 },
     engineNotes: [
-      'layout: "bento" activates asymmetric spans only with exactly 3 or 4 items (item 0 is the hero span).',
+      'layout: "bento" activates asymmetric hero spans for 2 to 5 items (item 0 is the hero span).',
     ],
   },
   textgrid_vertical_icons: {
@@ -186,7 +186,7 @@ const templateOverrides: Partial<Record<TemplateChoice['id'], Partial<TemplateDe
     copyBudgets: { titleChars: 80, bodyChars: 140, itemTitleChars: 40, itemBodyChars: 100, maxWords: 80 },
     engineNotes: [
       'layout: "open-metaphor" supports <= 4 unboxed items with soft icon halos.',
-      'layout: "bento" requires exactly 3 or 4 items.',
+      'layout: "bento" supports 2 to 5 items with asymmetric hero spans.',
     ],
   },
   stackDiagram: {

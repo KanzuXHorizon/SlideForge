@@ -135,32 +135,32 @@ export function registerResourcesAndPrompts(server: McpServer, studio: Studio) {
     });
 
   server.registerPrompt('create-academic-deck', {
-    description: 'Draft a structured academic presentation outline and validate every slide.',
+    description: 'Research, plan, and author a structured academic presentation via MCP semantic tools and visual PNG inspection.',
     argsSchema: z.strictObject({ topic: z.string().min(1).max(200), locale: localeTagSchema.optional() }),
   }, ({ topic, locale }) => ({
     messages: [{
       role: 'user',
-      content: { type: 'text', text: `Create a structured academic presentation on "${topic}" (${locale ?? 'en-US'}). Validate each slide with validate_slide and inspect render_slide frames before finalizing.` },
+      content: { type: 'text', text: `Create a structured academic presentation on "${topic}" (${locale ?? 'en-US'}). Read slideforge://skills/slide-authoring first. Use deep thinking and research to design the narrative arc and bespoke slide copy—do NOT rely on generate_deck heuristic shortcuts. Compose directly with create_deck, batch_commands, and preview_commands, run validate_deck, visually inspect every slide with export_deck (format="png", inlinePreview=true), and refine before finalizing.` },
     }],
   }));
 
   server.registerPrompt('review-slide', {
-    description: 'Review a rendered SlideForge slide against academic design criteria.',
+    description: 'Visually inspect and critique a rendered SlideForge slide against design and communication criteria.',
     argsSchema: slideInput,
   }, ({ deckId, slideId, revision }) => ({
     messages: [{
       role: 'user',
-      content: { type: 'text', text: `Review slide ${slideId} in deck ${deckId}${revision ? ` at revision ${revision}` : ''}. Read its editable content and inspect its rendered frame. Check wording, legibility, alignment, chart units, sources and speaker-note privacy. Describe specific issues with evidence before editing.` },
+      content: { type: 'text', text: `Review slide ${slideId} in deck ${deckId}${revision ? ` at revision ${revision}` : ''}. Read its editable content, run validate_slide, and visually inspect the rendered PNG via export_deck (format="png", slideIds=["${slideId}"], inlinePreview=true) plus render_slide. Check wording, legibility, hierarchy, whitespace, alignment, chart units, sources, and speaker-note privacy. Describe specific issues with evidence before editing.` },
     }],
   }));
 
   server.registerPrompt('repair-deck', {
-    description: 'Repair layout or data issues across a deck while preserving locked elements and source text.',
+    description: 'Diagnose and semantically repair layout, copy, or data issues across a deck while preserving locked elements and source text.',
     argsSchema: deckInput,
   }, ({ deckId, revision }) => ({
     messages: [{
       role: 'user',
-      content: { type: 'text', text: `Run validate_deck on ${deckId}${revision ? ` (rev ${revision})` : ''}. Use repair_slide for failing slides while keeping user text, numeric rows, and locked elements intact.` },
+      content: { type: 'text', text: `Run validate_deck on ${deckId}${revision ? ` (rev ${revision})` : ''} and visually inspect failing or weak slides via export_deck (format="png", inlinePreview=true). Diagnose root causes (copy density, archetype mismatch, contrast, overflow) and repair semantically using preview_commands, switch_template, update_slide, or update_diagram—do NOT rely solely on repair_slide heuristics. Preserve user facts, numeric rows, and locked elements.` },
     }],
   }));
 

@@ -144,6 +144,27 @@ export function reviewBrief(brief: RawBriefRequest) {
   return request<BriefPlanReview>('/api/generate/plan', brief);
 }
 export function generateOutline(outline: GenerationRequest) { return request<GenerationResult>('/api/generate', outline); }
+export function repairSlide(payload: {
+  deckId: string;
+  expectedRevision: number;
+  slideId: string;
+  requestId: string;
+  dryRun?: boolean;
+  scope?: 'auto' | 'layout' | 'template';
+}) {
+  return request<{
+    status: 'repaired' | 'unchanged' | 'quality-failed';
+    deck?: Deck;
+    attempts: string[];
+    issue?: string;
+    applied?: boolean;
+    diff?: {
+      before: { template: string; layout: string; score: number };
+      after: { template: string; layout: string; score: number };
+      preservedLocks: number;
+    };
+  }>('/api/repair', payload);
+}
 export function requestExport(options: ExportRequest) {
   return request<Omit<LocalExport, 'bytes'> & { base64: string }>('/api/export', options);
 }

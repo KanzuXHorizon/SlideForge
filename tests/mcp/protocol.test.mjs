@@ -724,3 +724,74 @@ test('authenticated Streamable HTTP negotiates and denies foreign origin and mis
     }
   }
 });
+
+test('MCP tools return self-correcting recovery hints on conflicts, missing IDs, and schema errors', { timeout: 25000 }, async (t) => {
+  const database = await fixture(t);
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'], env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  });
+  const client = new Client({ name: 'slideforge-error-recovery-test', version: '1.0.0' });
+  try {
+    await client.connect(transport);
+    const created = await client.callTool({
+      name: 'create_deck',
+      arguments: { title: 'Recovery Deck', locale: 'en-US', requestId: 'err-create-1' },
+    });
+    assert.equal(created.isError, undefined);
+    const deck = created.structuredContent.deck;
+    const slideId = deck.slides[0].id;
+
+    // 1. Stale revision conflict returns code='conflict' + actionable recoveryHint mentioning get_deck
+    const conflict = await client.callTool({
+      name: 'update_slide',
+      arguments: {
+        deckId: deck.id,
+        expectedRevision: 99,
+        requestId: 'err-conflict-1',
+        slideId,
+        title: 'Stale write',
+      },
+    });
+    assert.equal(conflict.isError, true);
+    assert.equal(conflict.structuredContent.code, 'conflict');
+    assert.match(conflict.structuredContent.recoveryHint, /get_deck/);
+
+    // 2. Missing deck ID returns code='missing' + recoveryHint
+    const missing = await client.callTool({
+      name: 'get_deck',
+      arguments: { deckId: '00000000-0000-4000-8000-000000000000' },
+    });
+    assert.equal(missing.isError, true);
+    assert.equal(missing.structuredContent.code, 'missing');
+    assert.match(missing.structuredContent.recoveryHint, /list_decks/);
+
+    // 3. Invalid schema payload returns structured invalid_input or protocol error with field detail
+    let schemaRes;
+    try {
+      schemaRes = await client.callTool({
+        name: 'update_slide',
+        arguments: {
+          deckId: 'not-a-uuid',
+          expectedRevision: 1,
+          requestId: 'err-schema-1',
+          slideId,
+          title: 'Bad UUID',
+        },
+      });
+    } catch (err) {
+      assert.match(String(err), /invalid|uuid|deckId/i);
+    }
+    if (schemaRes) {
+      assert.equal(schemaRes.isError, true);
+      if (schemaRes.structuredContent) {
+        assert.equal(schemaRes.structuredContent.code, 'invalid_input');
+        assert.ok(Array.isArray(schemaRes.structuredContent.issues) && schemaRes.structuredContent.issues.length > 0);
+        assert.ok(schemaRes.structuredContent.recoveryHint);
+      } else {
+        assert.match(schemaRes.content?.[0]?.text ?? '', /invalid|uuid|deckId/i);
+      }
+    }
+  } finally {
+    await client.close();
+  }
+});

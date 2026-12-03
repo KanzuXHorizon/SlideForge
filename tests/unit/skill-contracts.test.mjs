@@ -51,6 +51,51 @@ test('slide-authoring skill hierarchy exists and is mirrored identically in .age
   assert.ok(examples.length >= 14);
 });
 
+test('all skills in .agents/skills and skills/slideforge satisfy agentskills.io standard and shared mirror parity', () => {
+  const roots = ['.agents/skills', 'skills/slideforge'];
+  const seenByRoot = new Map();
+
+  for (const root of roots) {
+    const dirs = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    assert.ok(dirs.length >= 12, `Expected skills under ${root}`);
+    const contents = new Map();
+
+    for (const dir of dirs) {
+      const skillPath = join(root, dir, 'SKILL.md');
+      assert.ok(existsSync(skillPath), `Missing ${skillPath}`);
+      const raw = readFileSync(skillPath, 'utf8');
+      const lines = raw.split(/\r?\n/u).length;
+      assert.ok(lines <= 500, `${skillPath} exceeds 500 lines (${lines}); move details into references/`);
+
+      const fm = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(raw);
+      assert.ok(fm, `${skillPath} missing YAML frontmatter`);
+      const nameMatch = /^name:\s*(.+)$/mu.exec(fm[1]);
+      const descMatch = /^description:\s*(.+)$/mu.exec(fm[1]);
+      assert.ok(nameMatch && descMatch, `${skillPath} frontmatter must define name and description`);
+
+      const name = nameMatch[1].trim();
+      const desc = descMatch[1].trim();
+      assert.equal(name, dir, `${skillPath} name "${name}" must match directory "${dir}"`);
+      assert.match(name, /^[a-z0-9-]+$/u, `${skillPath} name must be lowercase alphanumeric/hyphens`);
+      assert.ok(name.length <= 64, `${skillPath} name exceeds 64 chars`);
+      assert.ok(desc.length >= 30 && desc.length <= 1024, `${skillPath} description length out of bounds (${desc.length})`);
+      assert.match(desc, /\bUse when\b/i, `${skillPath} description must include explicit "Use when" trigger`);
+      assert.doesNotMatch(desc, /\b(?:I can|You can)\b/i, `${skillPath} description should use third-person declarative phrasing`);
+
+      contents.set(dir, raw);
+    }
+    seenByRoot.set(root, contents);
+  }
+
+  const agentSkills = seenByRoot.get('.agents/skills');
+  const slideforgeSkills = seenByRoot.get('skills/slideforge');
+  for (const [name, content] of slideforgeSkills.entries()) {
+    if (agentSkills.has(name)) {
+      assert.equal(agentSkills.get(name), content, `Shared skill "${name}" drifted between .agents/skills and skills/slideforge`);
+    }
+  }
+});
+
 test('skill documentation references only valid MCP tools from spec/mcp-tools.json', () => {
   const mcpSpec = JSON.parse(readFileSync('spec/mcp-tools.json', 'utf8'));
   const validTools = new Set(mcpSpec.tools.map((t) => t.name));

@@ -1,6 +1,6 @@
 ---
 name: translation-review
-description: Translate and review semantic segments.
+description: Translates and reviews EN/VI slide segments while preserving numeric metrics, protected tokens, and layout fit. Use when localizing decks or checking bilingual translation status.
 ---
 # translation-review
 Follow `../slide-authoring/typography.md` (Vietnamese diacritics & projection floors) and `../slide-authoring/speaker-notes.md`. Use source hash, glossary and protected tokens; return same IDs, preserve values/citations/code, mark unapproved, reflow locale and report missing provider.

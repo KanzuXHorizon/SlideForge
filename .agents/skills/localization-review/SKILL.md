@@ -1,6 +1,6 @@
 ---
 name: localization-review
-description: Build or test VI/EN and content translation.
+description: Builds and tests en-US/vi-VN UI localization and semantic slide translation workflows. Use when editing packages/i18n, translation segments, or bilingual layout reflow.
 ---
 # localization-review
 Use when the described domain is current; read relevant contracts from repository root: docs/LOCALIZATION.md.

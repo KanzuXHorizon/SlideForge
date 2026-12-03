@@ -44,3 +44,17 @@ Select templates and `layout` modes from content meaning—never pick randomly, 
 - When you intentionally reuse a template across non-adjacent slides, change its composition (`split-left` vs `default`, flipped photo side, or varied `items` count) and never reuse the same non-logo photograph across slides.
 - Alternate visual density: high-focus statement/question → rich diagram or chart → clean comparison → closing takeaway.
 - Start multi-slide decks with `title`/`cover` and close deliberately with `headline2`, `citation-list`, or a clear action summary.
+
+## 4. Ten Spatial Arrangement Archetypes
+
+Use these 10 spatial arrangements to eliminate repetitive "3-box card grid" decks:
+1. **Symmetric 50/50 Dual** (`stackDiagram:compare-neutral`, `photo-split-*`): Side-by-side equal weight for unbiased A vs B or photo + story.
+2. **Asymmetric Hero 60/40 or 38/62** (`split-left` / `split-right`, `action-number`): Narrow narrative column + dominant visual/KPI stage.
+3. **Bento Modular Grid** (`textBoxGrid:bento`, 2–5 items): Hero span (`item[0]`) paired with compact supporting tiles.
+4. **Open-Unboxed Metaphor** (`textgrid_vertical_icons:open-metaphor`): Borderless typography + `72px` icon halos over generous paper whitespace.
+5. **Horizontal Process Rail** (`step_chevrons`, `step_boxes`): Left-to-right sequential flow with clear directional continuity.
+6. **Proportional Timeline / Gantt** (`timeline` proportional, `gantt_chart`): True-scale time bars and milestone markers without fake equal spacing.
+7. **Hub-and-Spoke / Topology** (`architecture`, `flow_chart`, `cycle_diagram`): Typed nodes connected by labeled directional edges.
+8. **Focal KPI + Context Strip** (`big-numbers`, `action-number`): Oversized metric headline + baseline/target comparison + interpretation.
+9. **Data-Plot + Takeaway Tray** (`chart_*` + `split-left` or `dashboard`): Action-titled chart paired with concise bullet/KPI summary.
+10. **Full-Bleed Photo + Scrim** (`image:photo-full-bleed`, `headline2:manifesto`): Atmospheric visual peak or bold closing thesis.

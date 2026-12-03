@@ -503,8 +503,8 @@ export function generateOffline(studio: Studio, input: unknown, options?: Genera
       if (!best || score > best.score + 0.25) {
         best = { candidate, key, renderSha256: evaluation.renderSha256, visualWeight: evaluation.visualWeight, score, reason };
       }
-      // Compare up to 5 candidates so multi-layout selection genuinely weighs alternatives.
-      if (attempts.length >= 5 || optionsList.length === 1) break;
+      // Evaluate all ranked candidates (up to 12) rather than stopping prematurely.
+      if (attempts.length >= 12 || optionsList.length === 1) break;
     }
     if (!best) return { status: 'quality-failed' as const, trace: [...trace, { slide: deck.slides.length + 1, attempts }], issue: firstIssue };
     deck.slides.push(best.candidate);

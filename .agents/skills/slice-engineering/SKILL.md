@@ -1,6 +1,6 @@
 ---
 name: slice-engineering
-description: Implement and verify a scoped vertical slice without drifting.
+description: Implements and verifies a scoped vertical slice across contracts, service, UI, and tests. Use when executing planned slices in PLANS.md without scope drift.
 ---
 # slice-engineering
 Use when the described domain is current; read relevant contracts from repository root: PLANS.md; docs/REPOSITORY.md; spec/requirements.json.

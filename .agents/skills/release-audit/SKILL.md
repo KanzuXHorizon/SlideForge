@@ -1,6 +1,6 @@
 ---
 name: release-audit
-description: Verify actual release with fresh evidence.
+description: Verifies release readiness with fresh execution evidence, visual audits, and clean-checkout checks. Use when running release gates, check-evidence, or release-audit scripts.
 ---
 # release-audit
 Use when the described domain is current; read relevant contracts from repository root: docs/QUALITY.md; docs/EVALUATION.md; prompts/RELEASE.md.

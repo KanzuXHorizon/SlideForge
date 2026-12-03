@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Review imports, tool boundaries, privacy and reliability.
+description: Reviews untrusted imports, MCP tool boundaries, note privacy, and runtime reliability. Use when auditing ZIP intake, path traversal, auth tokens, or presenter note isolation.
 ---
 # security-review
 Use when the described domain is current; read relevant contracts from repository root: docs/SECURITY.md.

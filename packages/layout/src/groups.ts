@@ -50,57 +50,67 @@ export function planGroups(template: TemplateChoice, items: readonly SmartItem[]
   const width = (gridWidth - (columns - 1) * columnGap) / columns;
   const groups: Group[] = [];
   const hasMarker = ['bullet', 'number', 'check'].includes(decoration);
-  const isBento = layout === 'bento' && !hasChart && (items.length === 3 || items.length === 4);
+  const isBento = layout === 'bento' && !hasChart && items.length >= 2 && items.length <= 5;
   const isOpenMetaphor = layout === 'open-metaphor' && !hasChart && items.length <= 4;
 
   if (isBento) {
     const startY = Math.max(top + 16, 296);
     const totalH = Math.min(580, 920 - startY);
-    if (items.length === 3) {
+    const boxes: Array<{ x: number; y: number; width: number; height: number; hero?: boolean }> = [];
+    if (items.length === 2) {
+      const leftW = Math.round(gridWidth * 0.58);
+      const rightW = gridWidth - leftW - columnGap;
+      boxes.push(
+        { x: 80, y: startY, width: leftW, height: totalH, hero: true },
+        { x: 80 + leftW + columnGap, y: startY, width: rightW, height: totalH },
+      );
+    } else if (items.length === 3) {
       const leftW = Math.round(gridWidth * 0.52);
       const rightW = gridWidth - leftW - columnGap;
       const rightH = Math.round((totalH - columnGap) / 2);
-      const boxes = [
-        { x: 80, y: startY, width: leftW, height: totalH },
+      boxes.push(
+        { x: 80, y: startY, width: leftW, height: totalH, hero: true },
         { x: 80 + leftW + columnGap, y: startY, width: rightW, height: rightH },
         { x: 80 + leftW + columnGap, y: startY + rightH + columnGap, width: rightW, height: rightH },
-      ];
-      items.forEach((item, idx) => {
-        const box = boxes[idx]!;
-        const hasTop = Boolean(item.icon || item.badge);
-        const titleSize = idx === 0 ? 40 : 32;
-        const bodySize = idx === 0 ? 30 : 28;
-        const titleBaseline = box.y + (hasTop ? 124 : 68);
-        const avail = box.width - inset * 2;
-        const title = item.title.length ? layoutText(item.title, box.x + inset, titleBaseline, avail, titleSize, titleSize + 12, 700) : [];
-        const bodyBaseline = title.length ? title.at(-1)!.y + (idx === 0 ? 58 : 48) : titleBaseline;
-        const body = item.body.length ? layoutText(item.body, box.x + inset, bodyBaseline, avail, bodySize, bodySize + 12, 400) : [];
-        groups.push({ item, ...box, decoration: 'panel', index: idx, title, body });
-      });
-      return { groups, bottom: startY + totalH, canFit: items.length <= maxItems };
-    }
-    if (items.length === 4) {
+      );
+    } else if (items.length === 4) {
       const topH = Math.round(totalH * 0.44);
       const botH = totalH - topH - columnGap;
       const botW = (gridWidth - 2 * columnGap) / 3;
-      const boxes = [
-        { x: 80, y: startY, width: gridWidth, height: topH },
+      boxes.push(
+        { x: 80, y: startY, width: gridWidth, height: topH, hero: true },
         { x: 80, y: startY + topH + columnGap, width: botW, height: botH },
         { x: 80 + botW + columnGap, y: startY + topH + columnGap, width: botW, height: botH },
         { x: 80 + 2 * (botW + columnGap), y: startY + topH + columnGap, width: botW, height: botH },
-      ];
-      items.forEach((item, idx) => {
-        const box = boxes[idx]!;
-        const hasTop = Boolean(item.icon || item.badge);
-        const titleBaseline = box.y + (hasTop ? 116 : 62);
-        const avail = box.width - inset * 2;
-        const title = item.title.length ? layoutText(item.title, box.x + inset, titleBaseline, avail, idx === 0 ? 38 : 32, 46, 700) : [];
-        const bodyBaseline = title.length ? title.at(-1)!.y + 48 : titleBaseline;
-        const body = item.body.length ? layoutText(item.body, box.x + inset, bodyBaseline, avail, 28, 38, 400) : [];
-        groups.push({ item, ...box, decoration: 'panel', index: idx, title, body });
-      });
-      return { groups, bottom: startY + totalH, canFit: items.length <= maxItems };
+      );
+    } else {
+      const topH = Math.round(totalH * 0.44);
+      const botH = totalH - topH - columnGap;
+      const topLeftW = Math.round(gridWidth * 0.56);
+      const topRightW = gridWidth - topLeftW - columnGap;
+      const botW = (gridWidth - 2 * columnGap) / 3;
+      boxes.push(
+        { x: 80, y: startY, width: topLeftW, height: topH, hero: true },
+        { x: 80 + topLeftW + columnGap, y: startY, width: topRightW, height: topH },
+        { x: 80, y: startY + topH + columnGap, width: botW, height: botH },
+        { x: 80 + botW + columnGap, y: startY + topH + columnGap, width: botW, height: botH },
+        { x: 80 + 2 * (botW + columnGap), y: startY + topH + columnGap, width: botW, height: botH },
+      );
     }
+    items.forEach((item, idx) => {
+      const box = boxes[idx]!;
+      const hasTop = Boolean(item.icon || item.badge);
+      const hero = Boolean(box.hero);
+      const titleSize = hero ? 38 : 32;
+      const bodySize = hero && items.length <= 3 ? 30 : 28;
+      const titleBaseline = box.y + (hasTop ? (items.length <= 3 ? 124 : 112) : (items.length <= 3 ? 68 : 60));
+      const avail = box.width - inset * 2;
+      const title = item.title.length ? layoutText(item.title, box.x + inset, titleBaseline, avail, titleSize, titleSize + 10, 700) : [];
+      const bodyBaseline = title.length ? title.at(-1)!.y + (hero ? 52 : 46) : titleBaseline;
+      const body = item.body.length ? layoutText(item.body, box.x + inset, bodyBaseline, avail, bodySize, bodySize + 10, 400) : [];
+      groups.push({ item, x: box.x, y: box.y, width: box.width, height: box.height, decoration: 'panel', index: idx, title, body });
+    });
+    return { groups, bottom: startY + totalH, canFit: items.length <= maxItems };
   }
 
   const measureRow = (rowItems: readonly SmartItem[], startIdx: number, rowY: number): Group[] => {
