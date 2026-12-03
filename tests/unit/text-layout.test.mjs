@@ -9,7 +9,7 @@ import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDe
 import { Studio } from '../../packages/service/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
-import { getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from '../../packages/visuals/dist/index.js';
+import { compileVisualTemplate, getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from '../../packages/visuals/dist/index.js';
 
 test('linked KPI modes ignore gaps, preserve zero and avoid rebinding a renamed or ambiguous source', () => {
   const data = {
@@ -539,6 +539,31 @@ test('KPI cards keep authored values, format units by locale, and sit near the h
   assert.ok(!compileSlide(base).marks.some(({ targetId }) => targetId === 'kpi'));
   const rowBacked = compileSlide({ ...base, rows: [{ label: 'Validated', value: 18 }] });
   assert.ok(rowBacked.marks.some((mark) => mark.kind === 'text' && mark.targetId === 'kpi' && mark.text === '18'));
+});
+
+test('target labels and status survive standalone, split, and multi-card KPI layouts', () => {
+  const metric = { label: 'Response time', value: 45, unit: 'ms', comparator: '<=', kind: 'target', targetLabel: 'Q4 threshold' };
+  for (const [id, layout, metrics] of [
+    ['action-number', undefined, [metric]],
+    ['action-number', 'split-left', [{ ...metric, context: 'After verification' }]],
+    ['big-numbers', undefined, [metric, { label: 'Observed', value: 0, unit: 'ms', kind: 'actual' }]],
+  ]) {
+    const scene = compileSlide({ title: 'Response time', body: '', rows: [], template: { id }, layout, visualData: { metrics } });
+    const text = scene.marks.filter((mark) => mark.kind === 'text' && mark.targetId === 'kpi').map((mark) => mark.text);
+    assert.ok(text.includes('TARGET'), id);
+    assert.ok(text.includes('≤ 45 ms'), id);
+    assert.ok(text.some((line) => line.includes('Q4 threshold') && !line.trim().endsWith('·')), id);
+    if (layout) assert.ok(text.includes('After verification'));
+    assert.deepEqual(inspectSceneQuality(scene), []);
+  }
+  const plain = compileSlide({ title: 'Response time', body: '', rows: [], template: { id: 'action-number' },
+    visualData: { metrics: [{ ...metric, targetLabel: undefined }] } });
+  assert.ok(plain.marks.some((mark) => mark.kind === 'text' && mark.text === 'TARGET'));
+  const narrow = compileVisualTemplate({ title: 'Response time', body: '', rows: [], template: { id: 'action-number' },
+    visualData: { metrics: [{ ...metric, baselineValue: 80, context: 'After verification' }] } },
+  { x: 80, y: 320, width: 800, height: 480 }, 'en-US');
+  const narrowText = narrow.filter(({ kind }) => kind === 'text').map(({ text }) => text);
+  for (const expected of ['TARGET', '80 ms →', 'Q4 threshold', 'After verification']) assert.ok(narrowText.includes(expected));
 });
 
 test('KPI hero baseline-vs-target distinguishes targets from achieved results and composes with supporting comparison table', () => {

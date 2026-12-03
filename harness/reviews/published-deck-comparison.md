@@ -17,3 +17,7 @@ Sources and reproducibility
 ## Title-only manifesto follow-up
 
 The existing manifesto now vertically centers the measured headline when it is the only content and omits the accent rule. It keeps SlideForge's left alignment, theme and typeface. A visual check with a Vietnamese sentence at 1920 × 1080 produced a headline midpoint of y=540 in the canonical PNG and y=541.5 in PowerPoint 16.0. These values come from the bounds of the pixels above 150 on an 8-bit grayscale image. The multiline regression checks the measured scene bounds. [Canonical PNG](../../artifacts/manifesto-one-idea-vi.png) · [PowerPoint render](../../artifacts/manifesto-one-idea-vi-powerpoint.png)
+
+## KPI status and interpretation
+
+Microsoft p12 makes values easy to locate and places a dedicated explanation under each metric. SlideForge's single-KPI layout uses a large value with its unit on the left and context on the right. The review identified a semantic gap when compact cards omitted the status or authored target name. The KPI render now preserves both. On the Vietnamese sample, `≤ 45 ms` is the dominant teal element, the `MỤC TIÊU` label is explicitly visible, and the quarter and verification context sit in the secondary column. Compared the PowerPoint render with the shared KPI layout and tested that the same fields survive compact slots. [Sample render](../../artifacts/kpi-target-context-vi-powerpoint.png)

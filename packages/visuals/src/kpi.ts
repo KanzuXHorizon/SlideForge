@@ -32,6 +32,14 @@ function formatMetricValue(locale: LocaleTag, metric: Metric): string {
   return `${prefix}${base}`;
 }
 
+function metricTargetDetail(metric: Metric): string {
+  return [metric.targetLabel, metric.delta].map((text) => text?.trim()).filter(Boolean).join(' · ');
+}
+
+function hasMetricDetail(metric: Metric): boolean {
+  return Boolean(metric.targetLabel?.trim() || metric.context?.trim() || metric.delta?.trim() || metric.baselineValue !== undefined);
+}
+
 function metricCopy(metric: Metric, width: number, locale: LocaleTag, hero: boolean, compact: boolean, theme: SlideThemeSpec) {
   const value = formatMetricValue(locale, metric);
   const isHero = hero || metric.emphasis === 'hero';
@@ -42,8 +50,8 @@ function metricCopy(metric: Metric, width: number, locale: LocaleTag, hero: bool
   const baselineText = metric.baselineValue !== undefined
     ? `${metric.baselineLabel ? `${metric.baselineLabel}: ` : ''}${formatMeasure(locale, metric.baselineValue, metric.unit)} →`
     : '';
-  const targetPrefix = metric.targetLabel ? `${metric.targetLabel} · ` : '';
-  const subText = [targetPrefix + (metric.delta ?? ''), metric.context ?? ''].filter((s) => s.trim()).join(' · ');
+  const targetDetail = metricTargetDetail(metric);
+  const subText = [targetDetail, metric.context?.trim()].filter(Boolean).join(' · ');
   const labelReserve = metric.kind ? 148 : 0;
   const labelMaxW = Math.max(140, width - labelReserve);
   const valueFill = isHero ? theme.accentAccessible : theme.ink;
@@ -51,7 +59,7 @@ function metricCopy(metric: Metric, width: number, locale: LocaleTag, hero: bool
     { text: metric.label, size: compact ? 24 : 26, weight: 700, fill: theme.muted, gap: compact ? 4 : 6, maxW: labelMaxW },
     { text: baselineText, size: 20, weight: 600, fill: theme.muted, gap: 2, maxW: width },
     { text: value, size: valueSize, weight: 700, fill: valueFill, gap: compact ? 4 : 8, maxW: width },
-    { text: compact ? subText : (metric.delta ?? ''), size: compact ? 20 : 22, weight: 600, fill: theme.ink, gap: compact ? 0 : 1, maxW: width },
+    { text: compact ? subText : targetDetail, size: compact ? 20 : 22, weight: 600, fill: theme.ink, gap: compact ? 0 : 1, maxW: width },
     { text: compact ? '' : (metric.context ?? ''), size: 22, weight: 400, fill: theme.muted, gap: 0, maxW: width },
   ];
   return fields.map((field) => ({
@@ -68,7 +76,7 @@ function compileHeroSingleKpi(
 ): Mark[] {
   const value = formatMetricValue(locale, metric);
   const bg = surfaceFill(theme);
-  const hasDetail = Boolean(metric.context?.trim() || metric.delta?.trim() || metric.baselineValue !== undefined);
+  const hasDetail = hasMetricDetail(metric);
   const marks: Mark[] = [];
 
   if (slot.width >= 960 && hasDetail) {
@@ -118,9 +126,14 @@ function compileHeroSingleKpi(
       : '';
     const detailLines: Array<{ text: string; size: number; weight: FontWeight; fill: string; gap: number }> = [];
     if (baselineText) detailLines.push({ text: baselineText, size: 24, weight: 600, fill: theme.muted, gap: 10 });
-    if (metric.delta?.trim()) detailLines.push({ text: metric.delta.trim(), size: 32, weight: 700, fill: theme.ink, gap: 12 });
+    const targetDetail = metricTargetDetail(metric);
+    if (targetDetail) {
+      for (const line of wrapMeasuredText(targetDetail, rightW, 32, 700)) {
+        detailLines.push({ text: line, size: 32, weight: 700, fill: theme.ink, gap: 8 });
+      }
+    }
     if (metric.context?.trim()) {
-      const hasPrimaryLine = Boolean(metric.delta?.trim());
+      const hasPrimaryLine = Boolean(targetDetail);
       const ctxSize = hasPrimaryLine ? 26 : 30;
       const ctxFill = hasPrimaryLine ? theme.muted : theme.ink;
       const ctxWeight: FontWeight = hasPrimaryLine ? 400 : 600;
@@ -152,6 +165,11 @@ function compileHeroSingleKpi(
   marks.push(makeText(value, cx + cardW / 2, y + 72 + numSize + 24, numSize, {
     align: 'middle', weight: 700, tabularNums: true, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'kpi',
   }));
+  if (metric.kind) {
+    marks.push(makeText(kindBadgeLabel(metric.kind, locale), cx + cardW / 2, y + 72 + numSize + 64, 22, {
+      align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'kpi',
+    }));
+  }
   return marks;
 }
 
@@ -160,7 +178,7 @@ export function compileKpiGrid(slide: Slide, slot: Rect, locale: LocaleTag, sing
   if (!metrics.length) return [];
   const hasTable = Boolean(slide.visualData?.table && slide.visualData.table.headers.length && slide.visualData.table.rows.length);
   const hero = single && metrics.length === 1;
-  if (hero && !hasTable) {
+  if (hero && !hasTable && (slot.width >= 960 || !hasMetricDetail(metrics[0] as Metric))) {
     return compileHeroSingleKpi(metrics[0] as Metric, slot, locale, theme);
   }
   const columnLimit = slot.width >= 1320 && metrics.length > 6 ? 4 : slot.width >= 900 ? 3 : 2;

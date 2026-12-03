@@ -349,3 +349,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 and EXP-02 use measured headline bounds to balance unsupported-by-body statements vertically in manifesto layout. The shared scene omits the accent rule for title-only slides. Reviewed the diff separately and inspected the Vietnamese canonical PNG and PowerPoint 16.0 render at 1920 × 1080.
 - Build, lint, architecture, 308 layout variants, and `pnpm test:visual` (61 layout/token, 17 template, 3 browser) passed.
+
+## 3 December 2026 · KPI target context
+
+- DES-01 and EXP-02 preserve authored target names and status across KPI layouts, and narrow single-metric slots use the existing measured grid when details are present. Target names and deltas are joined without dangling separators. Visually checked the Vietnamese sample in PowerPoint 16.0 after a separate code review.
+- Build, lint, 308 layout variants, visual suite (62 layout/token, 17 template, 3 browser), and the final targeted layout and PPTX suite (59 tests) passed. A direct narrow-slot regression also passed.
