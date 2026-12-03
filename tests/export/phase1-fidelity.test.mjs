@@ -42,6 +42,11 @@ test('PPTX native table uses SlideForge Sans and canonical scaled font sizes', a
     assert.doesNotMatch(slideXml, /typeface="Calibri"/u);
     assert.match(slideXml, /sz="1300"/u, 'Expected 13pt (26px) header text in compact table');
     assert.match(slideXml, /sz="1200"/u, 'Expected 12pt (24px) body text in compact table');
+    const cells = slideXml.match(/<a:tc>[\s\S]*?<\/a:tc>/gu) ?? [];
+    const allocated = cells.find((cell) => cell.includes('<a:t>Allocated</a:t>'));
+    const numeric = cells.find((cell) => cell.includes('<a:t>110</a:t>'));
+    assert.match(allocated ?? '', /algn="r"/u);
+    assert.match(numeric ?? '', /algn="r"/u);
   } finally {
     studio.close();
   }

@@ -1400,6 +1400,20 @@ test('compact table-v2 uses larger legible typography and stores sizes on TableG
   const grid = scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid;
   assert.ok(grid?.headerSize && grid.headerSize >= 26, `Expected compact headerSize >= 26, got ${grid?.headerSize}`);
   assert.ok(grid?.bodySize && grid.bodySize >= 24, `Expected compact bodySize >= 24, got ${grid?.bodySize}`);
+  assert.deepEqual(grid.rows.map((row) => row.map(({ align }) => align)),
+    Array.from({ length: 4 }, () => ['left', 'right', 'right', 'right']));
+  const numeric = scene.marks.find((mark) => mark.kind === 'text' && mark.text === '110');
+  assert.equal(numeric?.align, 'end');
+  assert.equal(numeric?.tabularNums, true);
+});
+
+test('table alignment respects explicit settings and treats mixed columns as text', () => {
+  const scene = compileSlide({ title: 'Kết quả đo', body: '', rows: [], template: { id: 'table-v2' },
+    visualData: { table: { headers: ['Mẫu', 'Trạng thái số', 'Trạng thái', 'Lần đo'],
+      rows: [['A', 2, 0, 3], ['B', 4, 'Chờ', null]], align: ['left', 'left'] } },
+  }, undefined, 'vi-VN');
+  const grid = scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid;
+  assert.deepEqual(grid.rows[0].map(({ align }) => align), ['left', 'left', 'left', 'right']);
 });
 
 test('action-number hero single KPI uses full-width asymmetric composition with right-hand context', () => {

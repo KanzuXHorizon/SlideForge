@@ -324,3 +324,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 statement variants measure uppercase Vietnamese and English with the eyebrow size, line height, and weight tokens. A bounded text measure and the last eyebrow baseline determine the headline placement for wrapped labels. Existing short labels keep their headline position.
 - Build, lint, architecture, `pnpm test:visual` (58 layout/token, 17 template, and 3 browser tests), and 308 variant cases passed. The six-deck `eyebrow-refinement` corpus rendered in PowerPoint 16.0. Inspected the English editorial comparison and Vietnamese keynote slide 4 at full resolution. The scientific corpus recorded one advisory. A separate self-review covered the diff and artifacts.
+
+## 3 December 2026 · Numeric table alignment
+
+- DES-01 and EXP-02 now share the inferred alignment for typed numeric columns through TableGrid. Explicit alignment takes precedence, mixed columns default to left, and zero counts as a value while missing cells do not determine the column type.
+- Build, lint, targeted checks (56/56), PPTX property recheck (4/4), `pnpm test:visual` (59 layout/token, 17 template, 3 browser), and the 308-case variant audit passed. Reviewed the diff separately and inspected the full-size Vietnamese table in the PowerPoint render of `scientific-research-vi`, slide 4.

@@ -110,6 +110,12 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
   const table = resolveTableData(slide, locale);
   const cols = Math.max(1, table.headers.length);
   const rows = table.rows.slice(0, tableLimits.displayedRows);
+  const alignments = table.headers.map((_, ci) => {
+    const explicit = table.align?.[ci];
+    if (explicit) return explicit;
+    const occupied = table.rows.map((row) => row[ci]).filter((cell) => cell !== null && cell !== undefined);
+    return occupied.length > 0 && occupied.every((cell) => typeof cell === 'number') ? 'right' : 'left';
+  });
   const source = slide.visualData?.sourceLabel?.trim();
   const omittedRows = table.rows.length - rows.length;
   const rowLimit = omittedRows ? (locale === 'vi-VN'
@@ -209,7 +215,7 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
     lineHeight: number,
     numeric = false,
   ) {
-    const align = table.align?.[ci] ?? 'left';
+    const align = alignments[ci] ?? 'left';
     const al = align === 'right' ? 'end' : align === 'center' ? 'middle' : 'start';
     const cw = colWidths[ci]!;
     const cx = colStarts[ci]!;
