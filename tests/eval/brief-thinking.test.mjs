@@ -37,6 +37,43 @@ test('analyzeBrief distinguishes live_talk vs self_reading, considers multiple a
   assert.ok(report.unknowns.length >= 1, 'Expected missing reconciliation data to be flagged in unknowns');
 });
 
+test('row evidence states only what the endpoints show and formats numbers for the locale', () => {
+  const cases = [
+    ['vi-VN', [1.5, 7, 1.5], 'Mục đầu và cuối đều ở mức 1,5'],
+    ['en-US', [5, 3, 1.5], 'From 5 at the first entry to 1.5 at the last'],
+    ['en-US', [0], 'Reported value of 0'],
+  ];
+  for (const [locale, values, title] of cases) {
+    const rows = values.map((value, index) => ({ label: `Q${index + 1}`, value }));
+    const plan = analyzeBrief({ requestId: `rows-${locale}-${values.length}`, brief: 'Report the supplied observations.',
+      locale, presentationMode: 'self_reading', data: { rows } });
+    const evidence = plan.slides.find((slide) => slide.rows.length > 0);
+    assert.equal(evidence?.takeaway, title);
+    assert.deepEqual(evidence?.rows, rows);
+    assert.equal(evidence?.body, '');
+    assert.ok(evidence?.notes.includes('Q1'));
+  }
+});
+
+test('categorical brief data generates a comparison and names the leading category', () => {
+  const studio = new Studio(':memory:');
+  const rows = [
+    { label: 'Hà Nội', value: 1.5 }, { label: 'Huế', value: 7 },
+    { label: 'Cần Thơ', value: 1.5 }, { label: 'Đà Nẵng', value: 3 },
+  ];
+  try {
+    const { result } = generateFromBrief(studio, { requestId: 'categorical-copy',
+      brief: 'Báo cáo số liệu quan sát tại bốn điểm khảo sát.', locale: 'vi-VN', data: { rows } });
+    assert.equal(result.status, 'created');
+    const evidence = result.deck.slides.find((slide) => slide.rows.length);
+    assert.equal(evidence?.title, 'Huế cao nhất với 7');
+    assert.match(evidence?.template?.id ?? '', /^chart_(?:bar|column)$/u);
+    assert.deepEqual(evidence?.rows, rows);
+  } finally {
+    studio.close();
+  }
+});
+
 test('sparse brief with missing ROI does not fabricate numeric metrics or charts', () => {
   const studio = new Studio(':memory:');
   try {

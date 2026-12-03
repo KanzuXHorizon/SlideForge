@@ -334,3 +334,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - DES-01 benchmark summaries now report warning/error codes with slide numbers and titles. The baseline surfaced one `BOTTOM_VOID_IMBALANCE` on the scientific reference slide (46% bottom void, 17% coverage). Reference lists now center their content panel in the available slot. The sparse negative test still exercises the unchanged warning rule.
 - Build, lint, 308 variants, and the six-deck `reference-balance` PowerPoint 16.0 render passed. All six decks reported zero warnings. Inspected the Vietnamese PowerPoint reference slide at full resolution and reviewed the diff separately.
+
+## 3 December 2026 · Grounded offline chart headlines
+
+- A categorical survey brief reproduced a misleading line chart and a claim of growth between equal endpoints. Brief generation now reserves line candidates for recognized period labels, uses comparison charts for other labels, and identifies a unique category leader when its label is concise. Headlines format values for the output locale. Speaker notes retain category labels and values, and the chart no longer claims independent verification.
+- Build, lint, and 16 offline/brief evaluations passed, including the locked acceptance fixtures. Verified generated PNG and PPTX exports with Vietnamese place names and visually reviewed the exported PNG. Added the existing brief evaluation suite to `pnpm eval`.

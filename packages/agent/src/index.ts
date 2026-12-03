@@ -264,7 +264,7 @@ function ranked(
     ], recent);
   }
   if (input.rows.length && input.items.length === 0) {
-    const isTrend = input.evidenceType === 'trend' || input.rows.length >= 4;
+    const isTrend = input.evidenceType === 'trend' || (input.evidenceType !== 'comparison' && input.rows.length >= 4);
     const splitPref = presentationMode === 'self_reading' ? 'split-left' : 'default';
     return avoidRecent(
       isTrend
@@ -277,7 +277,7 @@ function ranked(
         : [
             { template: { id: 'chart_column' }, layout: splitPref },
             { template: { id: 'chart_bar' }, layout: splitPref },
-            { template: { id: 'chart_line' } },
+            ...(input.evidenceType === 'comparison' ? [] : [{ template: { id: 'chart_line' } as TemplateChoice }]),
             { template: { id: 'standard' } },
           ],
       recent,

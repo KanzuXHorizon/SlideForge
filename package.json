@@ -24,7 +24,7 @@
     "test:visual": "pnpm test:text-layout && pnpm test:templates && playwright test --tsconfig tsconfig.server.json tests/e2e/templates-visual.spec.mjs",
     "test:motion": "node --test tests/unit/motion.test.mjs",
     "test:mcp": "node --test tests/mcp/protocol.test.mjs",
-    "eval": "node --test tests/eval/offline-agent.test.mjs && playwright test tests/e2e/offline-agent.spec.mjs",
+    "eval": "node --test tests/eval/offline-agent.test.mjs tests/eval/brief-thinking.test.mjs && playwright test tests/e2e/offline-agent.spec.mjs",
     "test:export": "node --test tests/export/formats.test.mjs tests/export/chevron-geometry.test.mjs tests/export/office-fonts.test.mjs tests/export/phase1-fidelity.test.mjs && node scripts/report-demo.mjs && playwright test tests/e2e/export.spec.mjs tests/e2e/report-source.spec.mjs",
     "verify": "node scripts/verify.mjs",
     "release:verify": "node scripts/release-verify.mjs",

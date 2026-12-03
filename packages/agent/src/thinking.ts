@@ -533,18 +533,32 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
     } else if (purpose === 'evidence') {
       if (hasRows && !slides.some((s) => s.rows.length > 0)) {
         rows = req.data!.rows!;
-        evidenceType = 'trend';
+        const periodLabel = /^(?:(?:Q|T|HK|quý\s+|tháng\s+|week\s+)\d{1,2}(?:\s+\d{4})?|(?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/iu;
+        evidenceType = rows.length > 1 && rows.every(({ label }) => periodLabel.test(label.trim())) ? 'trend' : 'comparison';
         focalPoint = 'chart';
         layout = presentationMode === 'self_reading' ? 'split-left' : 'default';
-        const firstVal = rows[0]?.value ?? 0;
-        const lastVal = rows[rows.length - 1]?.value ?? 0;
-        const trendWord = lastVal >= firstVal ? (vi ? 'tăng' : 'grew') : (vi ? 'giảm' : 'dropped');
-        takeaway = lockedTitle ?? (vi
-          ? `Xu hướng ${trendWord} từ ${firstVal} đến ${lastVal} qua ${rows.length} kỳ`
-          : `Trend ${trendWord} from ${firstVal} to ${lastVal} across ${rows.length} periods`);
-        body = presentationMode === 'self_reading'
-          ? (vi ? 'Số liệu đã xác minh theo từng kỳ.' : 'Verified period-by-period measurements.')
-          : '';
+        const first = rows[0]!;
+        const last = rows.at(-1)!;
+        const number = new Intl.NumberFormat(req.locale, { maximumSignificantDigits: 21 });
+        const firstValue = number.format(first.value);
+        const lastValue = number.format(last.value);
+        if (rows.length === 1) {
+          takeaway = lockedTitle ?? (vi ? `Giá trị ghi nhận là ${firstValue}` : `Reported value of ${firstValue}`);
+          sentence = `${first.label} (${firstValue})`;
+        } else if (evidenceType === 'trend') {
+          takeaway = lockedTitle ?? (first.value === last.value
+            ? (vi ? `Mục đầu và cuối đều ở mức ${firstValue}` : `Both endpoints at ${firstValue}`)
+            : (vi ? `Từ ${firstValue} ở mục đầu đến ${lastValue} ở mục cuối` : `From ${firstValue} at the first entry to ${lastValue} at the last`));
+          sentence = `${first.label} (${firstValue}) → ${last.label} (${lastValue})`;
+        } else {
+          const max = Math.max(...rows.map(({ value }) => value));
+          const leaders = rows.filter(({ value }) => value === max);
+          const label = leaders[0]!.label.trim();
+          takeaway = lockedTitle ?? (leaders.length === 1 && label.length <= 48
+            ? (vi ? `${label} cao nhất với ${number.format(max)}` : `${label} leads at ${number.format(max)}`)
+            : (vi ? 'So sánh các giá trị ghi nhận' : 'Comparing reported values'));
+          sentence = rows.map(({ label, value }) => `${label} (${number.format(value)})`).join(' · ');
+        }
       } else {
         const metrics: NonNullable<VisualData['metrics']> = [];
         for (const m of req.data?.metrics ?? []) {
