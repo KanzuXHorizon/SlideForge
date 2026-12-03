@@ -271,7 +271,7 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
       ...(section.notes !== undefined ? { notes: section.notes } : {}),
     };
     const attempts: string[] = [];
-    let saved = false;
+    let best: { candidate: Slide; key: string; renderSha256: string; penalty: number } | undefined;
     let issue: string | undefined;
     for (const option of ranked(section, index, outline.slides.length, recent, visualData)) {
       const key = candidateKey(option);
@@ -292,13 +292,18 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
         issue = review.issue;
         continue;
       }
-      deck.slides.push(candidate);
-      recent.push(key);
-      trace.push({ slide: deck.slides.length, attempts, renderSha256: review.renderSha256 });
-      saved = true;
-      break;
+      const quality = studio.inspectQuality(candidate, outline.locale, deck.theme);
+      const penalty = quality.diagnostics.reduce((sum, d) => sum + ('severity' in d && d.severity === 'warning' ? 1 : 10), quality.ok ? 0 : 10);
+      if (!best || penalty < best.penalty) {
+        best = { candidate, key, renderSha256: review.renderSha256, penalty };
+      }
+      // Stop early once we find a clean candidate or after evaluating up to 3 valid candidates.
+      if (penalty === 0 || attempts.length >= 3) break;
     }
-    if (!saved) return { status: 'quality-failed' as const, trace: [...trace, { slide: deck.slides.length + 1, attempts }], issue };
+    if (!best) return { status: 'quality-failed' as const, trace: [...trace, { slide: deck.slides.length + 1, attempts }], issue };
+    deck.slides.push(best.candidate);
+    recent.push(best.key);
+    trace.push({ slide: deck.slides.length, attempts, renderSha256: best.renderSha256 });
   }
 
   return { status: 'created' as const, deck: studio.saveGenerated(deck, outline.requestId, hash), trace };

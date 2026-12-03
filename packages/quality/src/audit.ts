@@ -719,19 +719,19 @@ export function auditDeckPreflight(
   const clamp10 = (v: number) => Math.max(0, Math.min(10, Math.round(v)));
 
   const contentFidelity = visible.length
-    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('UNRESOLVED_PLACEHOLDER_SLIDE') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
+    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('UNRESOLVED_PLACEHOLDER_SLIDE') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REDUNDANT_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
     : 0;
   const typography = visible.length
     ? clamp10(10 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('LONG_HEADLINE') - countCode('EXCESSIVE_LETTER_SPACING') * 1.5 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
     : 0;
   const composition = visible.length
-    ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('CARD_MONOCULTURE') * 2)
+    ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('SAFE_AREA_VIOLATION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('CARD_MONOCULTURE') * 2)
     : 0;
   const hierarchy = visible.length
-    ? clamp10(10 - (visible.length >= 3 && !hasCoverSlide ? 1.5 : 0) - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REPEATED_HEADLINE') * 2)
+    ? clamp10(10 - (visible.length >= 3 && !hasCoverSlide ? 1.5 : 0) - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REPEATED_HEADLINE') * 2 - countCode('WEAK_HEADLINE_HIERARCHY') * 1.5)
     : 0;
   const polish = visible.length
-    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('EXCESSIVE_LETTER_SPACING') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - countCode('EMPTY_SLIDE') * 3)
+    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('EXCESSIVE_LETTER_SPACING') * 1 - countCode('BIASED_COMPARISON_ACCENT') * 1.5 - countCode('DUPLICATE_NON_LOGO_IMAGE') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - countCode('EMPTY_SLIDE') * 3)
     : 0;
   const visualSlides = compositionFingerprints.filter((fp) => fp.visualWeight !== 'text-dominant').length;
   const visualCommunication = visible.length
@@ -743,7 +743,7 @@ export function auditDeckPreflight(
     : 0;
   const hasMasterOrBrand = Boolean(deck.theme?.brand?.organization || deck.theme?.brand?.primaryLogoSha256 || deck.theme?.master?.footer);
   const brandConsistency = visible.length
-    ? clamp10((hasMasterOrBrand ? 10 : 8) - (totalContrastFailures > 0 ? 2 : 0))
+    ? clamp10((hasMasterOrBrand ? 10 : 8) - (totalContrastFailures > 0 ? 2 : 0) - countCode('TEXT_COLLISION') * 1)
     : 0;
   const missingImages = visible.filter((s) => (s.template?.id === 'image' || s.layout === 'photo-full-bleed') && !s.visualData?.mediaMeta?.assetSha256 && !s.reference?.images?.length).length;
   const exportReliability = visible.length

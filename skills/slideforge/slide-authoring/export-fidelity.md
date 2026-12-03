@@ -15,8 +15,8 @@ SlideForge exports from the single canonical `Scene` across 6 formats (`export_d
 
 ## 2. Known PPTX Constraints & Diagnostics
 
-- **`PPTX_ICONS_EMBEDDED_SVG`**: Lucide vector icons are grouped into crisp inline SVG images embedded inside the slide while their container shapes remain native PowerPoint shapes.
-- **`PPTX_FONTS_NOT_EMBEDDED`**: Inter, Lora, and JetBrains Mono are not embedded inside `.pptx` zip packages; PowerPoint substitutes missing local fonts if not installed on the target OS.
+- **`PPTX_ICONS_EMBEDDED_SVG`**: Lucide vector icons embed a crisp 4× transparent PNG as the primary `<a:blip>` image (for universal Google Slides, LibreOffice, and Keynote compatibility) paired with an OOXML `asvg:svgBlip` SVG extension (for scalable vector rendering in PowerPoint 365), while their container shapes remain native PowerPoint shapes.
+- SlideForge embeds the EN/VI regular, semibold and bold faces used by native scene text. Check rendered title width, baselines and diacritics in PowerPoint. Native charts, tables and notes can use Office theme fonts.
 - **`PPTX_NATIVE_CHART_STYLE_MAY_DIFFER`**: `rows`-based charts emit editable native OOXML `<c:barChart>` + embedded `.xlsx` workbooks; visual styling follows PowerPoint defaults.
 - **`PPTX_WATERFALL_EDITABLE_SHAPES`**: `chart_waterfall` with `visualData.waterfall` exports as editable PowerPoint shapes + labels (preserving exact subtotal/total math).
 - **`PPTX_TRACKS_STATIC` / `PPTX_ADVANCED_TRANSITION_OMITTED`**: Continuous keyframe tracks are flattened; `zoom`/`morph` transitions are omitted in PPTX.

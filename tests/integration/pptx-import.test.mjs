@@ -68,3 +68,62 @@ test('reject unsupported XML declarations before parsing Office data', async () 
   const input = await zip.generateAsync({ type: 'nodebuffer' });
   await assert.rejects(readPptxDeck(input), { code: 'ZIP_INVALID' });
 });
+
+test('reverse-import PPTX preserves transitions (including Morph), entrance/click animations, and speaker notes', async () => {
+  const exporter = new Studio(':memory:');
+  const importer = new Studio(':memory:');
+  try {
+    const start = exporter.execute({ operation: 'createDeck', title: 'Motion Round-Trip', requestId: 'mrt-create' });
+    const s1 = start.slides[0].id;
+    const s2 = '00000000-0000-4000-8000-000000000092';
+    const deck = exporter.execute({
+      operation: 'batch_commands',
+      deckId: start.id,
+      expectedRevision: 1,
+      requestId: 'mrt-seed',
+      commands: [
+        { operation: 'updateText', slideId: s1, title: 'Less Is More', body: 'Keep what matters.' },
+        { operation: 'updateNotes', slideId: s1, notes: 'Slide 1 speaker script.' },
+        { operation: 'setTransition', slideId: s1, transition: { type: 'push', direction: 'left', easing: 'ease-out', durationMs: 420 } },
+        {
+          operation: 'updateMotion',
+          slideId: s1,
+          motion: {
+            stages: [{ id: 'enter', trigger: 'onEnter' }, { id: 'click', trigger: 'onClick' }],
+            tracks: [
+              { id: 't1', targetId: 'title', stageId: 'enter', property: 'opacity', trigger: 'onEnter', durationMs: 360, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }] },
+              { id: 't2', targetId: 'body', stageId: 'click', property: 'opacity', trigger: 'onClick', durationMs: 400, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }] },
+            ],
+          },
+        },
+        { operation: 'addSlide', slideId: s2, afterId: s1 },
+        { operation: 'updateText', slideId: s2, title: 'Morph Target', body: 'Smooth continuation.' },
+        { operation: 'updateNotes', slideId: s2, notes: 'Slide 2 speaker script.' },
+      ],
+    });
+    const exported = await exporter.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx', includeNotes: true });
+    const zip = await JSZip.loadAsync(exported.bytes);
+    const slide2Xml = await zip.file('ppt/slides/slide2.xml').async('string');
+    zip.file('ppt/slides/slide2.xml', slide2Xml.replace('</p:sld>', '<p:transition spd="slow" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" p14:dur="2000"><p159:morph xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" option="byObject"/></p:transition></p:sld>'));
+    const patchedBytes = await zip.generateAsync({ type: 'nodebuffer' });
+
+    const { deck: imported, report } = await importer.importPptx(patchedBytes);
+    assert.equal(imported.slides.length, 2);
+    assert.equal(imported.slides[0].transition?.type, 'push');
+    assert.equal(imported.slides[0].transition?.direction, 'left');
+    assert.equal(imported.slides[0].motion?.stages.length, 2);
+    assert.deepEqual(imported.slides[0].motion?.stages.map((s) => s.trigger), ['onEnter', 'onClick']);
+    assert.ok(imported.slides[0].motion?.tracks.some((t) => t.targetId === 'title' && t.trigger === 'onEnter'));
+    assert.ok(imported.slides[0].motion?.tracks.some((t) => t.targetId === 'body' && t.trigger === 'onClick'));
+    assert.match(imported.slides[0].notes, /Slide 1 speaker script/);
+    assert.equal(imported.slides[1].transition?.type, 'morph');
+    assert.equal(imported.slides[1].transition?.durationMs, 2000);
+    assert.match(imported.slides[1].notes, /Slide 2 speaker script/);
+    assert.ok(report.transitions >= 2);
+    assert.ok(report.animatedSlides >= 1);
+    assert.match(importer.slideSvg(imported.id, imported.slides[0].id, { timeMs: 0, reduced: false }), /opacity="0"/);
+  } finally {
+    exporter.close();
+    importer.close();
+  }
+});

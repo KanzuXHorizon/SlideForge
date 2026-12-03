@@ -391,3 +391,57 @@ test('pyramid trapezoids and toothed/puzzle/cycle diagrams and chart_area export
     studio.close();
   }
 });
+
+test('PPTX icons embed valid PNG primary blips for Google Slides alongside asvg:svgBlip vector extensions', { timeout: 30_000 }, async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const start = studio.execute({ operation: 'createDeck', title: 'Google Slides Icon Compatibility', requestId: 'gs-icon-1' });
+    const slideId = start.slides[0].id;
+    const deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: start.id,
+      expectedRevision: 1,
+      requestId: 'gs-icon-2',
+      commands: [
+        { operation: 'switchTemplate', slideId, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId, layout: 'before-after' },
+        { operation: 'updateText', slideId, title: 'Keep what matters', body: '' },
+        {
+          operation: 'updateSmartItems',
+          slideId,
+          items: [
+            { id: '00000000-0000-4000-8000-000000000511', badge: 'BEFORE', icon: 'file-text', title: 'Dense prose', body: 'Hard to scan.' },
+            { id: '00000000-0000-4000-8000-000000000512', badge: 'AFTER', icon: 'lightbulb', title: 'Clear idea', body: 'Easy to recall.' },
+          ],
+        },
+      ],
+    });
+    const out = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const zip = await JSZip.loadAsync(out.bytes);
+    const contentTypes = await zip.file('[Content_Types].xml').async('string');
+    assert.match(contentTypes, /Extension="png"[^>]*ContentType="image\/png"/);
+    assert.match(contentTypes, /Extension="svg"[^>]*ContentType="image\/svg\+xml"/);
+
+    const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string');
+    const relTargets = new Map([...rels.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/gu)].map(([, id, target]) => [id, target]));
+    const slideXml = await zip.file('ppt/slides/slide1.xml').async('string');
+
+    const primaryEmbeds = [...slideXml.matchAll(/<a:blip\b[^>]*r:embed="([^"]+)"/gu)].map(([, id]) => id);
+    assert.ok(primaryEmbeds.length >= 2, 'Expected icon primary blips on slide1');
+    for (const rid of primaryEmbeds) {
+      const target = relTargets.get(rid);
+      assert.ok(target && target.endsWith('.png'), `Primary blip ${rid} must point to .png for Google Slides, got ${target}`);
+      const pngBytes = await zip.file(`ppt/media/${target.replace('../media/', '')}`).async('nodebuffer');
+      assert.equal(pngBytes.subarray(0, 4).toString('hex'), '89504e47', 'Embedded primary icon must be a valid PNG');
+    }
+
+    const svgEmbeds = [...slideXml.matchAll(/<asvg:svgBlip\b[^>]*r:embed="([^"]+)"/gu)].map(([, id]) => id);
+    assert.ok(svgEmbeds.length >= 2, 'Expected asvg:svgBlip vector extensions on icon blips');
+    for (const rid of svgEmbeds) {
+      const target = relTargets.get(rid);
+      assert.ok(target && target.endsWith('.svg'), `svgBlip ${rid} must point to .svg, got ${target}`);
+    }
+  } finally {
+    studio.close();
+  }
+});

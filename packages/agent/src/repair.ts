@@ -28,7 +28,8 @@ export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideR
   const slide = deck.slides.find((s) => s.id === slideId);
   if (!slide) throw new StudioError('missing', 'Slide not found.');
   const locale = deck.sourceLocale ?? 'en-US';
-  const currentQuality = studio.inspectQuality(slide, locale);
+  const context = studio.slideContext(deck, slide);
+  const currentQuality = studio.inspectQuality(slide, locale, deck.theme, context);
   if (currentQuality.ok) {
     return { status: 'unchanged', deck, attempts: ['current'] };
   }
@@ -42,7 +43,7 @@ export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideR
   if (supported.includes('split-left') && slide.layout !== 'split-left') {
     attempts.push(`${currentId}:split-left`);
     const splitCandidate: Slide = { ...slide, layout: 'split-left' };
-    if (studio.inspectQuality(splitCandidate, locale).ok) {
+    if (studio.inspectQuality(splitCandidate, locale, deck.theme, context).ok) {
       const updated = studio.execute({
         operation: 'batch_commands',
         deckId,
@@ -58,7 +59,7 @@ export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideR
     const label = template.id === 'list' ? `list-${template.columns}` : template.id;
     attempts.push(label);
     const candidate: Slide = { ...slide, template };
-    const review = studio.inspectQuality(candidate, locale);
+    const review = studio.inspectQuality(candidate, locale, deck.theme, context);
     if (!review.ok) continue;
     const updated = studio.execute({
       operation: 'batch_commands',

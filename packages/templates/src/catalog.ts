@@ -20,6 +20,15 @@ export type TemplateDefinition = {
   avoidWhen?: string;
   supportedLayouts?: readonly string[];
   dataFields?: readonly string[];
+  itemLimitsByLayout?: Readonly<Record<string, { min: number; max: number }>>;
+  copyBudgets?: {
+    titleChars: number;
+    bodyChars?: number;
+    itemTitleChars?: number;
+    itemBodyChars?: number;
+    maxWords?: number;
+  };
+  engineNotes?: readonly string[];
 };
 
 export const referenceTemplates: ReadonlyArray<TemplateDefinition> = [

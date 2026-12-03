@@ -14,7 +14,7 @@ const legacySkills: Record<string, string> = {
 };
 
 const skillGuides = new Set([
-  'presentation-planning', 'design-principles', 'layout-selection', 'typography',
+  'quick-reference', 'presentation-planning', 'copywriting', 'design-principles', 'layout-selection', 'typography',
   'themes-and-colors', 'brand-and-masters', 'slide-editing', 'component-catalog', 'diagrams-and-flows', 'icons', 'charts',
   'images-and-assets', 'speaker-notes', 'visual-quality', 'export-fidelity', 'anti-patterns',
 ]);
@@ -102,7 +102,30 @@ export function registerResourcesAndPrompts(server: McpServer, studio: Studio) {
     });
 
   server.registerResource('skill-guide',
-    new ResourceTemplate('slideforge://skills/{name}', { list: undefined }),
+    new ResourceTemplate('slideforge://skills/{name}', {
+      list: () => ({
+        resources: [
+          {
+            uri: 'slideforge://skills/slide-authoring',
+            name: 'slide-authoring',
+            description: 'Primary SlideForge authoring playbook and Author Mode boundary.',
+            mimeType: 'text/markdown',
+          },
+          ...Array.from(skillGuides, (guide) => ({
+            uri: `slideforge://skills/${guide}`,
+            name: guide,
+            description: `SlideForge authoring reference: ${guide}.`,
+            mimeType: 'text/markdown',
+          })),
+          {
+            uri: 'slideforge://skills/examples',
+            name: 'examples',
+            description: 'Index of executable SlideForge JSON slide recipes.',
+            mimeType: 'text/markdown',
+          },
+        ],
+      }),
+    }),
     { description: 'SlideForge authoring and verification skill guidance (use slide-authoring or sub-guide names).', mimeType: 'text/markdown' },
     (uri, match) => {
       const name = String(match.name);

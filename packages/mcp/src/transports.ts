@@ -6,8 +6,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import type { Studio } from '@slideforge/service';
 import { createMcpServer } from './server.js';
 
-export async function connectStdio(studio: Studio) {
-  const server = createMcpServer(studio);
+export async function connectStdio(studio: Studio, exportDirectory?: string) {
+  const server = createMcpServer(studio, exportDirectory);
   await server.connect(new StdioServerTransport());
   return server;
 }

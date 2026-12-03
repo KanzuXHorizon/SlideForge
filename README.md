@@ -24,6 +24,8 @@ On Windows, run `scripts\start-report-trial.cmd` to open the recurring-report ex
 
 After building, configure a trusted host to start `node` with the absolute path to `apps/mcp-server/dist/index.js` and set `SLIDEFORGE_DB` to the Studio database if you use a custom path. The stdio server speaks MCP on stdout. To opt into local Streamable HTTP, configure `SLIDEFORGE_MCP_TOKEN` in your local environment and run `pnpm mcp:http`. The endpoint listens on loopback only and requires that bearer token.
 
+For Codex, register the server with `codex mcp add slideforge --env SLIDEFORGE_MCP_EXPORT_DIR=<absolute-export-directory> -- <absolute-node-executable> <absolute-mcp-entrypoint>`. Quote arguments containing spaces. The optional trusted export directory lets `export_deck` return files you can open after the server stops. For visual review, request `format: "png"`, a single `slideIds` entry, and `inlinePreview: true`. See the [MCP contract](docs/MCP.md) for resource and preview limits.
+
 `pnpm mcp:host <settings.json>` lists tools in an explicit allowlist. Call an allowed tool with `pnpm mcp:host <settings.json> <tool-name> '<arguments-json>'`. An operation marked `approval-required` also needs `--approve`. Use an absolute stdio executable path. HTTP settings refer to a token environment variable by name. Run `pnpm test:mcp` for actual SDK protocol tests.
 
 ## First run (Vietnamese)

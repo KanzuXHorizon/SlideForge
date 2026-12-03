@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
@@ -16,6 +16,14 @@ async function fixture(t) {
   const folder = await mkdtemp(join(tmpdir(), 'slideforge-mcp-'));
   t.after(() => rm(folder, { recursive: true }));
   return join(folder, 'studio.sqlite');
+}
+
+function parseToolText(result) {
+  assert.equal(result.content[0].type, 'text');
+  const text = result.content[0].text;
+  const newline = text.indexOf('\n');
+  assert.ok(newline > 0, `Expected summary + JSON in content[0].text, got: ${text}`);
+  return JSON.parse(text.slice(newline + 1));
 }
 
 test('SDK stdio negotiation, resource/prompt discovery, revision guard and real render', { timeout: 25000 }, async (t) => {
@@ -38,6 +46,7 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
     const call = (name, args = {}) => client.callTool({ name, arguments: args });
     const create = await call('create_deck', { title: 'Protocol presentation', requestId: 'create' });
     assert.equal(create.isError, undefined);
+    assert.deepEqual(parseToolText(create), create.structuredContent);
     const initial = create.structuredContent.deck;
     const slideId = initial.slides[0].id;
     const edit = {
@@ -55,6 +64,7 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
     const conflict = await call('batch_commands', { ...edit, requestId: 'stale' });
     assert.equal(conflict.isError, true);
     assert.equal(conflict.structuredContent.code, 'conflict');
+    assert.deepEqual(parseToolText(conflict), conflict.structuredContent);
     const malformed = await call('batch_commands', {
       ...edit, expectedRevision: 2, requestId: 'malformed',
       commands: [{ operation: 'updateText', slideId, title: 'Wrong payload', body: '', unexpected: true }],
@@ -65,6 +75,10 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
     const { structuredContent } = await call('render_slide', { deckId: initial.id, slideId });
     assert.ok(structuredContent.uri.endsWith('/revisions/2/frames/static'));
     assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 6);
+    const listedResources = (await client.listResources()).resources;
+    assert.ok(listedResources.length > 0);
+    assert.ok(listedResources.some((r) => r.uri === 'slideforge://skills/slide-authoring'));
+    assert.ok(listedResources.some((r) => r.uri === 'slideforge://skills/quick-reference'));
     const resource = await client.readResource({ uri: structuredContent.uri });
     assert.equal(resource.contents[0].mimeType, 'image/svg+xml');
     assert.match(resource.contents[0].text, /Hồ sơ nghiên cứu/);
@@ -80,6 +94,10 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
 
     const exported = await call('export_deck', { deckId: initial.id, expectedRevision: 2, format: 'svg' });
     assert.equal(exported.isError, undefined);
+    const { artifact } = exported.structuredContent;
+    assert.equal(artifact.localPath, undefined);
+    assert.ok(Date.parse(artifact.expiresAt) > Date.now());
+    assert.ok(exported.content.some((item) => item.type === 'resource_link' && item.uri === artifact.uri));
     const output = await client.readResource({ uri: exported.structuredContent.artifact.uri });
     assert.match(Buffer.from(output.contents[0].blob, 'base64').toString('utf8'), /Hồ sơ nghiên cứu/);
     const prompts = await client.listPrompts();
@@ -93,6 +111,51 @@ test('SDK stdio negotiation, resource/prompt discovery, revision guard and real 
     await client.close();
     studio.close();
   }
+});
+
+test('stdio exports a durable file to the configured folder and returns inline PNG for review', { timeout: 25000 }, async (t) => {
+  const database = await fixture(t);
+  const folder = join(dirname(database), 'exports');
+  const client = new Client({ name: 'slideforge-delivery-test', version: '1.0.0' });
+  let savedPath;
+  let expected;
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath, args: ['apps/mcp-server/dist/index.js'],
+      env: { SLIDEFORGE_DB: database, SLIDEFORGE_MCP_EXPORT_DIR: folder }, stderr: 'ignore',
+    }));
+    const call = (name, args = {}) => client.callTool({ name, arguments: args });
+    assert.equal((await call('get_context')).structuredContent.authoringContract.localExportFiles, true);
+    const { structuredContent: { deck } } = await call('create_deck', {
+      title: 'Bản thử tiếng Việt', locale: 'vi-VN', requestId: 'delivery',
+    });
+    const args = { deckId: deck.id, expectedRevision: deck.revision, slideIds: [deck.slides[0].id] };
+    const preview = await call('export_deck', { ...args, format: 'png', inlinePreview: true });
+    assert.equal(preview.isError, undefined);
+    assert.equal(preview.structuredContent.artifact.localPath, undefined);
+    const image = preview.content.find((item) => item.type === 'image');
+    assert.equal(image?.mimeType, 'image/png');
+    const frame = await client.readResource({ uri: preview.structuredContent.artifact.uri });
+    assert.equal(image.data, frame.contents[0].blob);
+    assert.equal(Buffer.from(image.data, 'base64').subarray(1, 4).toString(), 'PNG');
+    const invalid = await call('export_deck', { ...args, format: 'pdf', inlinePreview: true });
+    assert.equal(invalid.isError, true);
+    const saved = await call('export_deck', { ...args, format: 'pdf' });
+    assert.equal(saved.isError, undefined);
+    const artifact = saved.structuredContent.artifact;
+    savedPath = artifact.localPath;
+    assert.ok(isAbsolute(savedPath));
+    assert.equal(dirname(savedPath), folder);
+    assert.equal((await call('get_artifact', { artifactId: artifact.id })).structuredContent.artifact.localPath, savedPath);
+    const resource = await client.readResource({ uri: artifact.uri });
+    expected = Buffer.from(resource.contents[0].blob, 'base64');
+    assert.equal(expected.subarray(0, 4).toString(), '%PDF');
+    const repeat = await call('export_deck', { ...args, format: 'pdf' });
+    assert.notEqual(repeat.structuredContent.artifact.localPath, savedPath);
+  } finally {
+    await client.close();
+  }
+  assert.deepEqual(readFileSync(savedPath), expected);
 });
 
 test('SDK renders the requested locale and validates exactly the requested revision', { timeout: 25000 }, async (t) => {
@@ -197,12 +260,21 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     const paritySpec = JSON.parse(readFileSync('spec/action-parity.json', 'utf8'));
 
     // Read query tools smoke
-    assert.equal((await call('get_context', {})).aspectRatio, '16:9');
+    const ctxRes = await client.callTool({ name: 'get_context', arguments: {} });
+    assert.deepEqual(parseToolText(ctxRes), ctxRes.structuredContent);
+    assert.equal(ctxRes.structuredContent.aspectRatio, '16:9');
     assert.ok((await call('list_templates', {})).templates.length >= 84);
-    assert.equal((await call('get_template', { templateId: 'big-numbers' })).template.id, 'big-numbers');
-    assert.ok((await call('get_template_examples', { templateId: 'chart_column' })).svg.includes('<svg'));
+    const tplRes = await client.callTool({ name: 'get_template', arguments: { templateId: 'big-numbers' } });
+    assert.deepEqual(parseToolText(tplRes), tplRes.structuredContent);
+    assert.equal(tplRes.structuredContent.template.id, 'big-numbers');
+    const exampleRes = await client.callTool({ name: 'get_template_examples', arguments: { templateId: 'chart_column' } });
+    assert.ok(exampleRes.structuredContent.svg.includes('<svg'));
+    assert.ok(!exampleRes.content[0].text.includes('<svg'));
+    assert.equal(parseToolText(exampleRes).slide.template.id, 'chart_column');
     assert.ok((await call('list_themes', {})).themes.length >= 3);
-    assert.ok((await call('search_icons', { query: 'check' })).icons.length >= 1);
+    const iconsRes = await client.callTool({ name: 'search_icons', arguments: { query: 'check' } });
+    assert.deepEqual(parseToolText(iconsRes), iconsRes.structuredContent);
+    assert.ok(iconsRes.structuredContent.icons.length >= 1);
     assert.ok((await call('list_capabilities', {})).tools.length === 49);
 
     // 1. createDeck
@@ -458,7 +530,9 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
 
     // Validate & preview
     assert.equal((await call('validate_slide', { deckId, slideId: s1 })).ok, true);
-    assert.equal((await call('validate_deck', { deckId })).ok, true);
+    const validateDeckRes = await client.callTool({ name: 'validate_deck', arguments: { deckId } });
+    assert.equal(validateDeckRes.structuredContent.ok, true);
+    assert.deepEqual(parseToolText(validateDeckRes), validateDeckRes.structuredContent);
     const preview = await call('preview_commands', { deckId, expectedRevision: deck.revision, requestId: req(), commands: [{ operation: 'updateNotes', slideId: s1, notes: 'Preview only' }] });
     assert.equal(preview.expectedRevision, deck.revision);
     const reportDeck = (await call('create_deck', { title: 'Monthly parity', requestId: req() })).deck;
@@ -613,7 +687,8 @@ test('authenticated Streamable HTTP negotiates and denies foreign origin and mis
   const database = await fixture(t);
   const token = randomBytes(32).toString('hex');
   const child = spawn(process.execPath, ['apps/mcp-server/dist/index.js', '--http'], {
-    env: { ...process.env, SLIDEFORGE_DB: database, SLIDEFORGE_MCP_TOKEN: token, SLIDEFORGE_MCP_PORT: '0' },
+    env: { ...process.env, SLIDEFORGE_DB: database, SLIDEFORGE_MCP_TOKEN: token, SLIDEFORGE_MCP_PORT: '0',
+      SLIDEFORGE_MCP_EXPORT_DIR: join(dirname(database), 'http-must-not-write') },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const client = new Client({ name: 'slideforge-http-test', version: '1.0.0' });
@@ -635,6 +710,11 @@ test('authenticated Streamable HTTP negotiates and denies foreign origin and mis
     assert.equal(created.structuredContent.deck.title, 'HTTP workspace');
     const list = await client.callTool({ name: 'list_decks', arguments: {} });
     assert.equal(list.structuredContent.decks.length, 1);
+    const { deck } = created.structuredContent;
+    const exported = await client.callTool({ name: 'export_deck', arguments: { deckId: deck.id, expectedRevision: deck.revision, format: 'svg' } });
+    assert.equal(exported.isError, undefined);
+    assert.equal(exported.structuredContent.artifact.localPath, undefined);
+    assert.ok((await client.readResource({ uri: exported.structuredContent.artifact.uri })).contents[0].blob);
   } finally {
     await client.close();
     if (child.exitCode === null) {

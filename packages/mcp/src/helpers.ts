@@ -14,13 +14,29 @@ export const revisionWrite = { deckId: z.uuid(), expectedRevision: z.number().in
 
 export type ToolResult = {
   [field: string]: unknown;
-  content: Array<{ type: 'text'; text: string }>;
+  content: Array<
+    | { type: 'text'; text: string }
+    | { type: 'image'; data: string; mimeType: string }
+    | { type: 'resource_link'; uri: string; name: string; mimeType: string; size?: number }
+  >;
   structuredContent: Record<string, unknown>;
   isError?: boolean;
 };
 
-export function ok(summary: string, data: Record<string, unknown>): ToolResult {
-  return { content: [{ type: 'text', text: summary }], structuredContent: data };
+const maxToolTextChars = 60_000;
+
+function serializeToolText(summary: string, data: Record<string, unknown>): string {
+  const json = JSON.stringify(data);
+  if (json.length <= maxToolTextChars) return `${summary}\n${json}`;
+  return `${summary}\n${json.slice(0, maxToolTextChars)}… [truncated ${json.length - maxToolTextChars} chars; full payload in structuredContent]`;
+}
+
+export function ok(
+  summary: string,
+  data: Record<string, unknown>,
+  textData: Record<string, unknown> = data,
+): ToolResult {
+  return { content: [{ type: 'text', text: serializeToolText(summary, textData) }], structuredContent: data };
 }
 
 export type ToolAnnotations = {

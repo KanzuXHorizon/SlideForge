@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { connectStdio, loopbackMcp } from '@slideforge/mcp';
 import { Studio } from '@slideforge/service';
 
@@ -27,8 +27,15 @@ if (process.argv[2] === '--http') {
     process.exitCode = 1;
   }
 } else if (process.argv.length === 2) {
-  const server = await connectStdio(studio);
-  process.stdin.once('end', () => { void server.close().then(() => studio.close()); });
+  const exportDirectory = process.env.SLIDEFORGE_MCP_EXPORT_DIR || undefined;
+  if (exportDirectory && !isAbsolute(exportDirectory)) {
+    studio.close();
+    console.error('SLIDEFORGE_MCP_EXPORT_DIR must be an absolute directory path.');
+    process.exitCode = 2;
+  } else {
+    const server = await connectStdio(studio, exportDirectory);
+    process.stdin.once('end', () => { void server.close().then(() => studio.close()); });
+  }
 } else {
   studio.close();
   console.error('Usage: mcp-server [--http]');

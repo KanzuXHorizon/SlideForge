@@ -23,6 +23,21 @@ Inspect every rendered slide at both contact-sheet overview and full 1920×1080 
 
 *Note on motion*: Static 1920×1080 SVGs verify layout at a single instant—when using `motion` builds or transitions, sample `render_slide({ timeMs })` across start/mid/end states (plus reduced-motion fallback) and treat PPTX playback as unverified until tested in PowerPoint (`export-fidelity.md`).
 
+### Per-slide acceptance
+
+Record the revision, takeaway, first focal point, and any visible issue for each slide. Apply the same check to small decks, smoke tests, and generated drafts. If the rendered slide is hard to scan, compare two semantic layouts with `preview_commands` before accepting it.
+
+| Visible symptom | Repair to try |
+| --- | --- |
+| A short paragraph sits under a heading and leaves the rest of the canvas idle | Turn a single strong claim into a statement slide. For two distinct ideas, separate them into labeled groups with enough type contrast to scan each group. |
+| A process mixes sequence numbers and measurements in the same label | Use short action labels for the steps. Put time or quantities on a separate line and confirm the sequence reads in order. |
+| A chart has legible numbers but the takeaway or units are hard to find | Use a concise takeaway near the plot and state the unit. Check that the chart teaches something beyond reading the labels aloud. |
+| The closing action is buried in captions | Make the next action readable at projection size. Keep the supporting steps close enough to read as a group. |
+
+Use automatic diagnostics to identify technical fixes alongside the visual review. If an image cannot be inspected or a material defect remains, mark the affected slide as a draft and state the specific issue.
+
+When handing off PPTX, inspect renders from the target presentation viewer if available. Compare text legibility and shape geometry with the SlideForge preview. If a native shape changes enough to obscure content, try an equivalent semantic layout and check the exported file again. Opening a file successfully checks readability of the package; retain visual evidence from the viewer for slide quality.
+
 ## 3. Bounded Root-Cause Repair Loop (Max 3 Iterations)
 
 When inspection finds a flaw:

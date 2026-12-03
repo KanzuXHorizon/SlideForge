@@ -373,7 +373,7 @@ export class Studio {
     }
   }
 
-  private slideContext(deck: Deck, slide: Slide): CompileContext {
+  slideContext(deck: Deck, slide: Slide): CompileContext {
     const visible = deck.slides.filter((s) => !s.trashed && !s.hidden);
     const index = visible.findIndex((s) => s.id === slide.id);
     const binding = deck.reportSources?.flatMap(({ bindings }) => bindings).find(

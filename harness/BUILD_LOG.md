@@ -265,6 +265,18 @@ Starter kit created and preflight is runnable. Application NOT implemented; all 
 - Added Chromium unsafe-port avoidance in `tests/e2e/studio-launch.mjs` and WCAG 2.2 AA `target-size` (`>= 28px` nav pills, `>= 26px` summary targets).
 - `node scripts/preflight.mjs`, `node scripts/audit-kit.mjs`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), `pnpm test`, `pnpm test:e2e` (14/14), `pnpm test:a11y` (2/2), `pnpm test:presenter` (1/1), `pnpm test:i18n` (2/2 + 1/1), and `pnpm test:mcp` (5/5) all exited 0. See [the UI/UX overhaul review and benchmark](reviews/ui-ux-overhaul-benchmark.md) for measurements, rubric rating (81 -> 94/100), and screenshot hashes.
 
+## 2 December 2026 · Codex MCP delivery
+
+- Direct Codex MCP calls returned five inline Vietnamese PNG previews and three local export files. The files remained readable after the stdio process exited. `pnpm test:mcp` passed 6/6, including HTTP delivery without local filesystem output. See the [review and artifact hashes](reviews/codex-mcp-delivery.md).
+
+## 3 December 2026 · Visual review of the Codex sample
+
+- Re-authored and rendered the five-slide Vietnamese sample via MCP. PowerPoint exposed a chevron legibility problem, resolved in the sample by switching to step boxes and inspecting the next export. Added per-slide and target-viewer review to both copies of the authoring guide. See the [slide review](reviews/codex-slide-visual-review.md).
 ## 3 December 2026 · Intent-driven design baseline
 
 PowerPoint rendered 350 slides from 83 distinct local decks. Independent review covered 14 source/Office pairs and the controlled chevron repair. See harness/reviews/intent-design-baseline.md for evidence, unresolved defects and restart instructions.
+
+## 3 December 2026 · Worktree cleanup and verified pre-evolution baseline
+
+- Removed leftover `Z:/SlideForge-verify-038bea0` worktree and `scripts/__pycache__`; added `__pycache__/` to `.gitignore`.
+- Verified `node scripts/preflight.mjs`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), targeted export/skill/import suite (`office-fonts`, `chevron-geometry`, `formats`, `skill-contracts`, `pptx-import`: 16/16), and `pnpm test:mcp` (6/6) all exited 0 before committing the accumulated baseline (office font embedding, MCP delivery, PPTX reverse/copywriting skills, and design-audit reviews).

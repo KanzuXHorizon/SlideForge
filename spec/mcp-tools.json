@@ -54,7 +54,7 @@
       "name": "render_slide",
       "readOnly": true,
       "inputSketch": "deckId, slideId, revision, locale, timeMs",
-      "output": "revision and locale bound SVG resource URI"
+      "output": "revision and locale bound SVG resource link and URI"
     },
     {
       "name": "validate_slide",
@@ -289,10 +289,10 @@
     {
       "name": "export_deck",
       "readOnly": false,
-      "inputSketch": "deckId, revision, format, locale, stage, options",
+      "inputSketch": "deckId, expectedRevision, format, locale, slideIds, includeHidden, includeNotes, inlinePreview",
       "requiresIdempotency": true,
       "destructive": false,
-      "output": "new revision/job/artifact or typed error"
+      "output": "fidelity and temporary resource or configured local file; bounded inline PNG for one explicit slide"
     },
     {
       "name": "restore_revision",

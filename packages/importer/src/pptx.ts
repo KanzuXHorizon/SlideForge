@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { prepareImage, ImageError } from '@slideforge/assets';
 import { deckSchema } from '@slideforge/contracts';
-import type { AssetBlob, Deck, EditableShape, Slide } from '@slideforge/contracts';
+import type { AssetBlob, Deck, EditableShape, MotionTimeline, Slide, Transition } from '@slideforge/contracts';
 import { ArchiveError, readArchive } from './archive.js';
 import { child, children, descend, parseOfficeXml } from './office-xml.js';
 import type { Xml } from './office-xml.js';
@@ -14,7 +14,116 @@ const identity = (seed: string, label: string) => {
   const hex = createHash('sha256').update(seed + ':pptx:' + label).digest('hex');
   return [hex.slice(0, 8), hex.slice(8, 12), '5' + hex.slice(13, 16), '8' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
 };
-const relationshipId = (node: Xml, key: string) => Object.entries(node.attrs).find(([name]) => name.endsWith(':' + key))?.[1];
+const attr = (node: Xml | undefined, key: string) =>
+  node ? (node.attrs[key] ?? Object.entries(node.attrs).find(([name]) => name.endsWith(':' + key))?.[1]) : undefined;
+const relationshipId = (node: Xml | undefined, key: string) =>
+  node ? Object.entries(node.attrs).find(([name]) => name.endsWith(':' + key))?.[1] : undefined;
+const clampInt = (raw: string | undefined, min: number, max: number, fallback: number) => {
+  if (!raw || !/^\d+$/u.test(raw)) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
+};
+
+const DIR_MAP: Record<string, Transition['direction']> = { l: 'left', r: 'right', u: 'up', d: 'down' };
+
+function descendAll(node: Xml | undefined, local: string): Xml[] {
+  if (!node) return [];
+  return node.children.flatMap((member) => [
+    ...(member.tag === local ? [member] : []),
+    ...descendAll(member, local),
+  ]);
+}
+
+function readTransition(root: Xml): Transition | undefined {
+  const node = descend(root, 'transition')[0];
+  if (!node) return undefined;
+  const effect = node.children.find(({ tag }) => ['morph', 'fade', 'push', 'wipe', 'zoom', 'cut'].includes(tag));
+  if (!effect) return undefined;
+  const type = effect.tag as Transition['type'];
+  const speed = attr(node, 'spd');
+  const fallbackDur = type === 'cut' ? 0 : speed === 'fast' ? 300 : speed === 'slow' ? 900 : 450;
+  const durationMs = clampInt(attr(node, 'dur'), 0, 10_000, fallbackDur);
+  const rawDir = attr(effect, 'dir');
+  const direction = rawDir ? DIR_MAP[rawDir] : undefined;
+  const easing: Transition['easing'] = type === 'cut' ? 'linear' : type === 'morph' || type === 'fade' ? 'ease-in-out' : 'ease-out';
+  return {
+    type,
+    easing,
+    durationMs,
+    ...(direction ? { direction } : {}),
+  };
+}
+
+function readMotion(root: Xml, spidToTarget: ReadonlyMap<string, string>, slideIndex: number): MotionTimeline | undefined {
+  const timing = child(root, 'timing');
+  if (!timing) return undefined;
+  const mainSeq = descend(timing, 'seq').find((seq) => child(seq, 'cTn')?.attrs.nodeType === 'mainSeq');
+  const stagePars = children(child(child(mainSeq, 'cTn'), 'childTnLst'), 'par');
+  if (!stagePars.length) return undefined;
+
+  const stages: MotionTimeline['stages'] = [];
+  const tracks: MotionTimeline['tracks'] = [];
+  const usedTargets = new Set<string>();
+  const stageIds = new Set<string>();
+  let clickCount = 0;
+
+  for (const stagePar of stagePars) {
+    const effectNodes = descendAll(stagePar, 'cTn').filter((ctn) =>
+      ctn.attrs.presetClass === 'entr' || ctn.attrs.presetClass === 'exit' || ctn.attrs.nodeType === 'clickEffect',
+    );
+    if (!effectNodes.length) continue;
+
+    const isClick = effectNodes.some((ctn) => ctn.attrs.nodeType === 'clickEffect');
+    let stageId = isClick ? `click-${++clickCount}` : 'enter';
+    while (stageIds.has(stageId)) stageId = `${stageId}-alt`;
+    const trigger: 'onClick' | 'onEnter' = isClick ? 'onClick' : 'onEnter';
+    const stageTracks: MotionTimeline['tracks'] = [];
+
+    for (const ctn of effectNodes) {
+      const spid = descend(ctn, 'spTgt')[0]?.attrs.spid;
+      const targetId = spid ? spidToTarget.get(spid) : undefined;
+      if (!targetId || usedTargets.has(targetId)) continue;
+      usedTargets.add(targetId);
+
+      const isExit = ctn.attrs.presetClass === 'exit';
+      const condDelay = attr(child(child(ctn, 'stCondLst'), 'cond'), 'delay');
+      const delayMs = clampInt(condDelay, 0, 110_000, 0);
+      const animCtn = child(descend(ctn, 'animEffect')[0], 'cBhvr')
+        ? child(child(descend(ctn, 'animEffect')[0], 'cBhvr'), 'cTn')
+        : child(descend(ctn, 'anim')[0], 'cBhvr')
+          ? child(child(descend(ctn, 'anim')[0], 'cBhvr'), 'cTn')
+          : undefined;
+      const durationMs = clampInt(attr(animCtn, 'dur'), 1, 10_000, 400);
+      if (delayMs + durationMs > 120_000) continue;
+
+      stageTracks.push({
+        id: `pptx-s${slideIndex + 1}-t${tracks.length + stageTracks.length + 1}`,
+        targetId,
+        stageId,
+        presetId: isExit ? 'fade-out' : 'fade-in',
+        property: 'opacity',
+        trigger,
+        durationMs,
+        delayMs,
+        fill: 'both',
+        easing: 'ease-out',
+        keyframes: isExit
+          ? [{ offset: 0, value: 1 }, { offset: 1, value: 0 }]
+          : [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+      });
+      if (tracks.length + stageTracks.length >= 200) break;
+    }
+
+    if (stageTracks.length && stages.length < 100) {
+      stageIds.add(stageId);
+      stages.push({ id: stageId, trigger });
+      tracks.push(...stageTracks);
+    }
+    if (tracks.length >= 200) break;
+  }
+
+  return tracks.length ? { stages, tracks } : undefined;
+}
 
 function related(files: Package, part: string) {
   const dir = posix.dirname(part);
@@ -97,21 +206,31 @@ export async function readPptxDeck(bytes: Buffer) {
     const shapes: EditableShape[] = [];
     const images: string[] = [];
     const charts: NonNullable<Slide['reference']>['charts'] = [];
+    const spidToTarget = new Map<string, string>();
+    let sawTitleSp = false;
     for (const [index, element] of tree.children.entries()) {
+      const spid = attr(descend(element, 'cNvPr')[0], 'id');
       if (element.tag === 'sp') {
         const shape = importShape(element, identity(seed, `shape:${number}:${index}`), scale);
         if (!paragraphs(child(element, 'txBody')).length) {
-          if (shape && shapes.length < 100) shapes.push(shape);
-          else skipped++;
+          if (shape && shapes.length < 100) {
+            shapes.push(shape);
+            if (spid) spidToTarget.set(spid, `shape:${shape.id}`);
+          } else skipped++;
+        } else if (spid) {
+          spidToTarget.set(spid, sawTitleSp ? 'body' : 'title');
+          sawTitleSp = true;
         }
       } else if (element.tag === 'pic') {
         const image = descend(element, 'blip')[0];
-        const target = image && rels.get(relationshipId(image, 'embed') ?? '');
+        const embedId = image && (relationshipId(image, 'embed') ?? relationshipId(descend(image, 'svgBlip')[0], 'embed'));
+        const target = embedId ? rels.get(embedId) : undefined;
         if (target?.role === 'image') {
           try {
             const asset = prepareImage(files.get(target.path)!, 'user-local');
             assets.set(asset.descriptor.sha256, asset);
             images.push(asset.descriptor.sha256);
+            if (spid) spidToTarget.set(spid, 'artwork');
           } catch (error) {
             if (!(error instanceof ImageError)) throw error;
             skipped++;
@@ -120,8 +239,10 @@ export async function readPptxDeck(bytes: Buffer) {
       } else if (element.tag === 'graphicFrame') {
         const chart = descend(element, 'chart')[0];
         const target = chart && rels.get(relationshipId(chart, 'id') ?? '');
-        if (target?.role === 'chart' && charts.length < 32) charts.push(readChart(parseOfficeXml(files.get(target.path))));
-        else skipped++;
+        if (target?.role === 'chart' && charts.length < 32) {
+          charts.push(readChart(parseOfficeXml(files.get(target.path))));
+          if (spid) spidToTarget.set(spid, 'chart');
+        } else skipped++;
       } else if (!['nvGrpSpPr', 'grpSpPr'].includes(element.tag)) skipped++;
     }
     const rows: Slide['rows'] = [];
@@ -133,9 +254,13 @@ export async function readPptxDeck(bytes: Buffer) {
     const noteText = notes ? descend(parseOfficeXml(files.get(notes.path)), 'sp')
       .filter((item) => descend(item, 'ph').some(({ attrs }) => attrs.type === 'body'))
       .flatMap(paragraphs).join('\n') : '';
+    const transition = readTransition(root);
+    const motion = readMotion(root, spidToTarget, number);
     return {
       id: identity(seed, 'slide:' + path), title: short(text[0] ?? '', 100), body: short(text.slice(1).join(' '), rows.length ? 110 : 320),
       rows, shapes, notes: short(noteText, 65_000),
+      ...(transition ? { transition } : {}),
+      ...(motion ? { motion } : {}),
       reference: { template: 'pptx', items: text.slice(0, 150).map((line) => short(line, 16_000)), charts, images: [...new Set(images)].slice(0, 100) },
     };
   });
@@ -149,8 +274,11 @@ export async function readPptxDeck(bytes: Buffer) {
     deck: deck.data, assets: [...assets.values()],
     report: {
       slides: slides.length, shapes: slides.reduce((sum, slide) => sum + (slide.shapes?.length ?? 0), 0), assets: assets.size,
-      charts: slides.reduce((sum, slide) => sum + (slide.reference?.charts.length ?? 0), 0), skipped,
-      limitations: ['TEXT_REFLOW', 'IMAGE_PLACEMENT', 'ADVANCED_OFFICE_GEOMETRY', 'TABLES_AND_TIMING_UNSUPPORTED'],
+      charts: slides.reduce((sum, slide) => sum + (slide.reference?.charts.length ?? 0), 0),
+      transitions: slides.filter((slide) => Boolean(slide.transition)).length,
+      animatedSlides: slides.filter((slide) => Boolean(slide.motion?.tracks.length)).length,
+      skipped,
+      limitations: ['TEXT_REFLOW', 'IMAGE_PLACEMENT', 'ADVANCED_OFFICE_GEOMETRY', 'TABLES_UNSUPPORTED', 'ADVANCED_TIMING_APPROXIMATED'],
     },
   };
 }

@@ -1,11 +1,14 @@
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import JSZip from 'jszip';
+import { embedSceneFonts, officeFace } from './office-fonts.js';
 import { markBounds, targetBounds } from '@slideforge/scene';
 import type { AssetBlob, Deck, LocaleTag, Slide } from '@slideforge/contracts';
 import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
 import { chartSeriesColor, chartSeriesDash, resolveSlideTheme } from '@slideforge/design-tokens';
 import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
+import { rasterizeSvgs } from './rendered.js';
 
 const PptxGen = createRequire(import.meta.url)('pptxgenjs') as typeof import('pptxgenjs').default;
 type Writer = InstanceType<typeof PptxGen>;
@@ -21,7 +24,7 @@ function namedSeriesExport(slide: Slide) {
   return supportsNamedChartSeries(slide.template?.id) ? namedChartData(slide) : undefined;
 }
 
-function trendType(slide: Slide) {
+function trendType(slide: Slide): 'line' | 'area' | undefined {
   if (slide.template?.id === 'chart_line') return 'line';
   if (slide.template?.id === 'chart_area') return 'area';
   return undefined;
@@ -114,7 +117,9 @@ function vectorMarkSvg(mark: Mark): string {
   }
 }
 
-function addIconCluster(page: ReturnType<Writer['addSlide']>, cluster: Mark[], objectName?: string) {
+const sha256Hex = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
+
+function buildIconClusterSvg(cluster: Mark[]) {
   const boxes = cluster.map((m) => markBounds(m));
   const pad = 2;
   const minX = Math.min(...boxes.map((b) => b.x)) - pad;
@@ -124,14 +129,34 @@ function addIconCluster(page: ReturnType<Writer['addSlide']>, cluster: Mark[], o
   const width = Math.max(4, maxX - minX);
   const height = Math.max(4, maxY - minY);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${Math.ceil(width)}" height="${Math.ceil(height)}">${cluster.map(vectorMarkSvg).join('')}</svg>`;
+  return { minX, minY, width, height, svg };
+}
+
+function addIconCluster(
+  page: ReturnType<Writer['addSlide']>,
+  cluster: Mark[],
+  rasterizedSvgs: ReadonlyMap<string, Buffer>,
+  objectName?: string,
+) {
+  const { minX, minY, width, height, svg } = buildIconClusterSvg(cluster);
+  const png = rasterizedSvgs.get(sha256Hex(svg));
   page.addImage({
     objectName,
-    data: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
+    data: png
+      ? `data:image/png;base64,${png.toString('base64')}`
+      : `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
     x: inch(minX), y: inch(minY), w: inch(width), h: inch(height),
   });
 }
 
-function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark, resolve: (id: string) => AssetBlob | undefined, objectName?: string) {
+function addMark(
+  pptx: Writer,
+  page: ReturnType<Writer['addSlide']>,
+  mark: Mark,
+  resolve: (id: string) => AssetBlob | undefined,
+  rasterizedSvgs: ReadonlyMap<string, Buffer>,
+  objectName?: string,
+) {
   switch (mark.kind) {
     case 'ellipse':
       page.addShape(pptx.ShapeType.ellipse, {
@@ -143,14 +168,14 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
     case 'text': {
       const { bounds } = mark;
       if (!mark.text.trim()) return;
-      const fontFace = mark.fontFamily === 'serif' ? 'Lora' : mark.fontFamily === 'mono' ? 'JetBrains Mono' : 'Inter';
+      const face = officeFace(mark);
       const align = mark.align === 'middle' ? 'center' : mark.align === 'end' ? 'right' : 'left';
       const padX = align === 'center' ? 12 : align === 'right' ? 24 : 0;
       page.addText(mark.text, {
         objectName,
         x: inch(bounds.x - padX), y: inch(bounds.y - 4), w: inch(bounds.width + 24),
         h: inch(Math.max(bounds.height + 12, mark.size * 1.2)), margin: 0,
-        fontFace, fontSize: mark.size / 2, bold: (mark.weight ?? 400) >= 600,
+        fontFace: face.family, fontSize: mark.size / 2, bold: face.style === 'bold',
         color: hex(mark.fill), align, valign: 'middle',
       });
       break;
@@ -175,7 +200,12 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
     case 'image': {
       const image = resolve(mark.assetSha256);
       if (!image) throw new Error('PPTX image could not be resolved.');
-      const data = `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
+      const png = image.descriptor.mime === 'image/svg+xml'
+        ? rasterizedSvgs.get(sha256Hex(Buffer.from(image.bytes).toString('utf8')))
+        : undefined;
+      const data = png
+        ? `data:image/png;base64,${png.toString('base64')}`
+        : `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
       const picture = { objectName, data, altText: mark.alt };
       if (mark.fit === 'cover') {
         page.addImage({
@@ -241,7 +271,7 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
             x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
           });
         } else if (mark.points.length === 4) {
-          addIconCluster(page, [mark], objectName);
+          addIconCluster(page, [mark], rasterizedSvgs, objectName);
         } else {
           // PptxGenJS implements this DrawingML shape but omits it from its shape-name union.
           page.addShape('custGeom' as Parameters<typeof page.addShape>[0], {
@@ -255,7 +285,7 @@ function addMark(pptx: Writer, page: ReturnType<Writer['addSlide']>, mark: Mark,
       break;
     }
     case 'path':
-      addIconCluster(page, [mark], objectName);
+      addIconCluster(page, [mark], rasterizedSvgs, objectName);
       break;
   }
 }
@@ -377,25 +407,102 @@ async function applyChartStyles(zip: JSZip, chart: string, seriesCount: number) 
   zip.file(path, updated);
 }
 
+export function attachSvgBlipXml(slideXml: string, pngRelId: string, svgRelId: string): string {
+  const svgExt = `<a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="${svgRelId}"/></a:ext>`;
+  const selfClosing = new RegExp(`<a:blip\\b([^>]*?)r:embed="${pngRelId}"([^>]*?)\\/>`, 'gu');
+  let updated = slideXml.replace(selfClosing, `<a:blip$1r:embed="${pngRelId}"$2><a:extLst>${svgExt}</a:extLst></a:blip>`);
+  const paired = new RegExp(`(<a:blip\\b[^>]*?r:embed="${pngRelId}"[^>]*?>)([\\s\\S]*?)(<\\/a:blip>)`, 'gu');
+  updated = updated.replace(paired, (_full, open: string, inner: string, close: string) => {
+    if (inner.includes(`r:embed="${svgRelId}"`)) return `${open}${inner}${close}`;
+    if (inner.includes('</a:extLst>')) {
+      return `${open}${inner.replace('</a:extLst>', `${svgExt}</a:extLst>`)}${close}`;
+    }
+    return `${open}${inner}<a:extLst>${svgExt}</a:extLst>${close}`;
+  });
+  return updated;
+}
+
+function filteredSceneMarks(slide: Slide, scene: ExportSlide['scene']) {
+  const named = namedSeriesExport(slide);
+  const grouped = slide.template?.id === 'chart_column' ? named : undefined;
+  const trend = trendType(slide);
+  const plot = targetBounds(scene).get('chart');
+  const nativeRows = plot && !trendChartUsesShapes(slide) &&
+    (grouped || (trend && named) || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
+  const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
+  const table = !animatedTargets.has('table') ? scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid : undefined;
+  const filtered = scene.marks.filter((mark) => (mark.targetId !== 'chart' || !nativeRows) && !(table && mark.tableGridPart));
+  return { named, grouped, trend, plot, nativeRows, animatedTargets, table, filtered };
+}
+
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined, locale: LocaleTag) {
   const pptx = new PptxGen();
   const theme = resolveSlideTheme(deck.theme);
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
+
+  const svgInputs = new Map<string, { key: string; svg: string; width: number; height: number }>();
+  const preparedViews = views.map((view) => {
+    const info = filteredSceneMarks(view.slide, view.scene);
+    const { filtered } = info;
+    for (let i = 0; i < filtered.length; i++) {
+      const mark = filtered[i]!;
+      if (isIconVectorMark(mark)) {
+        const cluster = [mark];
+        const firstBox = markBounds(mark);
+        while (i + 1 < filtered.length) {
+          const next = filtered[i + 1]!;
+          if (!isIconVectorMark(next) || next.targetId !== mark.targetId) break;
+          const nextBox = markBounds(next);
+          if (Math.abs(nextBox.x - firstBox.x) > 48 || Math.abs(nextBox.y - firstBox.y) > 48) break;
+          cluster.push(next);
+          i += 1;
+        }
+        const { width, height, svg } = buildIconClusterSvg(cluster);
+        const key = sha256Hex(svg);
+        if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width, height });
+      } else if (mark.kind === 'polygon' && mark.points.length === 4) {
+        const xs = mark.points.map(([x]) => x);
+        const ys = mark.points.map(([, y]) => y);
+        const x = Math.min(...xs);
+        const y = Math.min(...ys);
+        const w = Math.max(...xs) - x;
+        const h = Math.max(...ys) - y;
+        const midX = x + w / 2;
+        const midY = y + h / 2;
+        const eps = 2.5;
+        const expected: Array<[number, number]> = [[midX, y], [x + w, midY], [midX, y + h], [x, midY]];
+        const isDiamond = expected.every(([ex, ey]) => mark.points.some(([px, py]) => Math.abs(px - ex) <= eps && Math.abs(py - ey) <= eps));
+        if (!isDiamond) {
+          const { width, height, svg } = buildIconClusterSvg([mark]);
+          const key = sha256Hex(svg);
+          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width, height });
+        }
+      } else if (mark.kind === 'image') {
+        const asset = resolve(mark.assetSha256);
+        if (asset?.descriptor.mime === 'image/svg+xml') {
+          const svg = Buffer.from(asset.bytes).toString('utf8');
+          const key = sha256Hex(svg);
+          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height });
+        }
+      }
+    }
+    return { ...view, ...info };
+  });
+
+  const rasterizedSvgs = await rasterizeSvgs([...svgInputs.values()], 4);
+  const pngHashToSvg = new Map<string, string>();
+  for (const [svgKey, png] of rasterizedSvgs) {
+    const entry = svgInputs.get(svgKey);
+    if (entry) pngHashToSvg.set(sha256Hex(png), entry.svg);
+  }
+
   const nativeObjects: Array<Map<string, NativeTarget>> = [];
   const chartUpdates = new Map<number, { zeroCells: string[]; denseSeriesCount: number }>();
-  for (const [index, { slide, scene }] of views.entries()) {
+  for (const [index, { slide, scene, named, grouped, trend, plot, nativeRows, animatedTargets, table, filtered }] of preparedViews.entries()) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
-    const named = namedSeriesExport(slide);
-    const grouped = slide.template?.id === 'chart_column' ? named : undefined;
-    const trend = trendType(slide);
-    const plot = targetBounds(scene).get('chart');
-    const nativeRows = plot && !trendChartUsesShapes(slide) &&
-      (grouped || (trend && named) || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
-    const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
-    const table = !animatedTargets.has('table') ? scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid : undefined;
     const objects = new Map<string, NativeTarget>();
     nativeObjects.push(objects);
     const nameObject = (targetId: string | undefined, text = false) => {
@@ -404,7 +511,6 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
       objects.set(name, { targetId, text });
       return name;
     };
-    const filtered = scene.marks.filter((mark) => (mark.targetId !== 'chart' || !nativeRows) && !(table && mark.tableGridPart));
     for (let i = 0; i < filtered.length; i++) {
       const mark = filtered[i]!;
       const objectName = nameObject(mark.targetId, mark.kind === 'text');
@@ -419,9 +525,9 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
           cluster.push(next);
           i += 1;
         }
-        addIconCluster(page, cluster, objectName);
+        addIconCluster(page, cluster, rasterizedSvgs, objectName);
       } else {
-        addMark(pptx, page, mark, resolve, objectName);
+        addMark(pptx, page, mark, resolve, rasterizedSvgs, objectName);
       }
     }
     if (table) addTableGrid(page, table);
@@ -467,9 +573,63 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   }
   const bytes = await pptx.write({ outputType: 'nodebuffer' });
   if (!(bytes instanceof Uint8Array)) throw new Error('PPTX writer did not return binary output.');
-  const hasMotion = views.some(({ slide }) => transitionXml(slide.transition) || slide.motion?.tracks.length);
-  if (!hasMotion && !chartUpdates.size) return { bytes: Buffer.from(bytes), nativeTracks: 0 };
   const zip = await JSZip.loadAsync(bytes);
+  await embedSceneFonts(zip, views.flatMap(({ scene }) => scene.marks));
+  if (pngHashToSvg.size) {
+    const mediaPngToSvg = new Map<string, string>();
+    for (const filePath of Object.keys(zip.files)) {
+      if (!filePath.startsWith('ppt/media/') || !filePath.endsWith('.png')) continue;
+      const pngData = await zip.file(filePath)?.async('uint8array');
+      if (!pngData) continue;
+      const svgText = pngHashToSvg.get(sha256Hex(pngData));
+      if (!svgText) continue;
+      const pngName = filePath.slice('ppt/media/'.length);
+      const svgName = `${pngName.slice(0, -4)}-vector.svg`;
+      zip.file(`ppt/media/${svgName}`, svgText);
+      mediaPngToSvg.set(pngName, svgName);
+    }
+    if (mediaPngToSvg.size) {
+      const contentTypes = await zip.file('[Content_Types].xml')?.async('string');
+      if (contentTypes) {
+        let updatedCt = contentTypes;
+        if (!updatedCt.includes('Extension="png"')) {
+          updatedCt = updatedCt.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>');
+        }
+        if (!updatedCt.includes('Extension="svg"')) {
+          updatedCt = updatedCt.replace('</Types>', '<Default Extension="svg" ContentType="image/svg+xml"/></Types>');
+        }
+        if (updatedCt !== contentTypes) zip.file('[Content_Types].xml', updatedCt);
+      }
+      for (let i = 1; i <= views.length; i++) {
+        const relsPath = `ppt/slides/_rels/slide${i}.xml.rels`;
+        const slidePath = `ppt/slides/slide${i}.xml`;
+        const rels = await zip.file(relsPath)?.async('string');
+        const slideXml = await zip.file(slidePath)?.async('string');
+        if (!rels || !slideXml) continue;
+        const usedIds = new Set([...rels.matchAll(/Id="([^"]+)"/gu)].map(([, id]) => id!));
+        let nextSvgIdx = 1;
+        const allocSvgRid = () => {
+          while (usedIds.has(`rIdSvg${nextSvgIdx}`)) nextSvgIdx++;
+          const id = `rIdSvg${nextSvgIdx++}`;
+          usedIds.add(id);
+          return id;
+        };
+        const additions: string[] = [];
+        let updatedSlide = slideXml;
+        for (const [, pngRid, pngFile] of rels.matchAll(/<Relationship\b[^>]*Id="([^"]+)"[^>]*Target="\.\.\/media\/([^"]+\.png)"/gu)) {
+          const svgFile = mediaPngToSvg.get(pngFile!);
+          if (!svgFile) continue;
+          const svgRid = allocSvgRid();
+          additions.push(`<Relationship Id="${svgRid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${svgFile}"/>`);
+          updatedSlide = attachSvgBlipXml(updatedSlide, pngRid!, svgRid);
+        }
+        if (additions.length) {
+          zip.file(relsPath, rels.replace('</Relationships>', `${additions.join('')}</Relationships>`));
+          zip.file(slidePath, updatedSlide);
+        }
+      }
+    }
+  }
   for (const [slideNumber, { zeroCells, denseSeriesCount }] of chartUpdates) {
     const rels = await zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`)?.async('string');
     const chart = rels?.match(/Target="(?:\/ppt|\.\.)\/charts\/(chart\d+\.xml)"/u)?.[1];

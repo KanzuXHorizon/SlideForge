@@ -7,6 +7,7 @@ export function registerReadTools(
   tool: ReturnType<typeof createToolRegistrar>,
   studio: Studio,
   available: string[],
+  localExportFiles: boolean,
 ) {
   tool('get_context', 'Read workspace configuration, locales, themes, icons, layout modes, and skill entrypoints.', z.strictObject({}), readHints, () => {
     const catalog = studio.listTemplates();
@@ -19,11 +20,18 @@ export function registerReadTools(
       layoutModes: [...new Set(catalog.flatMap(({ supportedLayouts }) => supportedLayouts))],
       skillEntrypoint: 'slideforge://skills/slide-authoring',
       availableSkills: [
-        'slide-authoring', 'presentation-planning', 'design-principles', 'layout-selection',
+        'slide-authoring', 'quick-reference', 'presentation-planning', 'copywriting', 'design-principles', 'layout-selection',
         'typography', 'themes-and-colors', 'brand-and-masters', 'slide-editing', 'component-catalog', 'diagrams-and-flows',
         'icons', 'charts', 'images-and-assets', 'speaker-notes',
         'visual-quality', 'export-fidelity', 'anti-patterns', 'examples',
       ],
+      authoringContract: {
+        mode: 'mcp-only',
+        primaryGuide: 'slideforge://skills/slide-authoring',
+        quickReference: 'slideforge://skills/quick-reference',
+        visualInspection: 'After validate_deck, use export_deck with format="png", slideIds=[slideId], and inlinePreview=true for an image. For SVG, read the resource linked by render_slide.',
+        localExportFiles,
+      },
       offlineMode: true,
     });
   });
@@ -50,8 +58,15 @@ export function registerReadTools(
     z.strictObject({
       templateId: templateChoiceSchema.options[0].shape.id.or(z.enum(['list', 'textlist'])),
       locale: localeTagSchema.optional(),
-    }), readHints, ({ templateId, locale }) =>
-      ok('Template example.', studio.getTemplateExamples(templateId, locale)));
+    }), readHints, ({ templateId, locale }) => {
+      const example = studio.getTemplateExamples(templateId, locale);
+      return ok('Template example.', example, {
+        template: example.template,
+        slide: example.slide,
+        svgBytes: example.svg.length,
+        svgNote: 'Full SVG is in structuredContent.svg; use render_slide or export_deck for visual inspection.',
+      });
+    });
 
   tool('list_themes', 'List built-in and deck themes.',
     z.strictObject({ deckId: z.uuid().optional() }), readHints, ({ deckId }) =>
@@ -77,9 +92,11 @@ export function registerReadTools(
       const index = input.timeMs ?? 'static';
       const localeSuffix = input.locale ? `.${input.locale}` : '';
       const uri = `slideforge://decks/${input.deckId}/slides/${input.slideId}/revisions/${current.revision}/frames/${index}${localeSuffix}`;
-      return ok('Slide frame available as an SVG resource. Read this URI or export PNGs to visually inspect the layout.', {
+      const result = ok('Slide frame available as an SVG resource. Use export_deck with inlinePreview for an inline PNG.', {
         uri, revision: current.revision, locale: input.locale ?? current.sourceLocale ?? 'en-US', mimeType: 'image/svg+xml',
       });
+      result.content.push({ type: 'resource_link', uri, name: 'slide.svg', mimeType: 'image/svg+xml' });
+      return result;
     });
 
   tool('validate_slide', 'Validate layout, typography, contrast, collisions, and communication critique for a slide.',

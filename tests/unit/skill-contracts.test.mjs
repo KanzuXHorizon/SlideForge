@@ -16,7 +16,9 @@ const AGENT_SKILL_ROOT = '.agents/skills/slide-authoring';
 
 const REQUIRED_DOCS = [
   'SKILL.md',
+  'quick-reference.md',
   'presentation-planning.md',
+  'copywriting.md',
   'design-principles.md',
   'layout-selection.md',
   'typography.md',
@@ -151,9 +153,24 @@ test('MCP resources and context expose slide-authoring guides, icons, and layout
 
     const tpl = await client.callTool({ name: 'get_template', arguments: { templateId: 'stackDiagram' } });
     assert.ok(tpl.structuredContent.template.whenToUse.includes('before-after'));
+    assert.ok(tpl.structuredContent.template.copyBudgets.titleChars > 0);
+    assert.ok(tpl.structuredContent.template.engineNotes.length >= 1);
+    assert.equal(tpl.structuredContent.template.itemLimitsByLayout['priority-focus'].max, 5);
+    const tplJson = JSON.parse(tpl.content[0].text.slice(tpl.content[0].text.indexOf('\n') + 1));
+    assert.deepEqual(tplJson, tpl.structuredContent);
+
+    const worldMapTpl = await client.callTool({ name: 'get_template', arguments: { templateId: 'world_map' } });
+    assert.ok(worldMapTpl.structuredContent.template.dataFields.includes('visualData.regions'));
+    const archTpl = await client.callTool({ name: 'get_template', arguments: { templateId: 'architecture' } });
+    assert.ok(!archTpl.structuredContent.template.dataFields.includes('visualData.venn'));
 
     const mainSkill = await client.readResource({ uri: 'slideforge://skills/slide-authoring' });
     assert.match(mainSkill.contents[0].text, /Mandatory 10-Stage Workflow/);
+    assert.match(mainSkill.contents[0].text, /Author Mode Boundary/);
+    assert.match(mainSkill.contents[0].text, /Pre-Flight Discovery & Brainstorming/);
+
+    const quickRef = await client.readResource({ uri: 'slideforge://skills/quick-reference' });
+    assert.match(quickRef.contents[0].text, /Complete Template Inventory/);
 
     const subGuide = await client.readResource({ uri: 'slideforge://skills/component-catalog' });
     assert.match(subGuide.contents[0].text, /smartItemsSchema/);

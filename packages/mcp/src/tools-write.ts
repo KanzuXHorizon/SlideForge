@@ -18,11 +18,26 @@ import {
 import { generateOffline, repairSlideOffline, repairSlideRequestSchema } from '@slideforge/agent';
 import { StudioError } from '@slideforge/service';
 import type { Studio } from '@slideforge/service';
+import type { LocalExport } from '@slideforge/contracts';
 import { changeHints, createToolRegistrar, destructiveHints, ok, reqId, revisionWrite } from './helpers.js';
 
-export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>, studio: Studio) {
+export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>, studio: Studio, exportDirectory?: string) {
   const exec = (deckId: string, expectedRevision: number, requestId: string, commands: unknown[]) =>
     studio.execute({ operation: 'batch_commands', deckId, expectedRevision, requestId, commands });
+
+  async function deliver(output: LocalExport, deckId: string, inlinePreview = false) {
+    const artifact = exportDirectory && !inlinePreview
+      ? await studio.artifacts.deliver(output, exportDirectory, studio.getRevision(deckId, output.fidelity.revision).title)
+      : studio.artifacts.add(output);
+    const inline = inlinePreview && output.bytes.length <= 1024 * 1024;
+    const summary = artifact.localPath ? 'File saved locally. Use localPath to share it.'
+      : 'Read the linked artifact during this server session.';
+    const result = ok(summary, { artifact, ...(inlinePreview ? { preview: inline ? 'inline' : 'resource-only' } : {}) });
+    if ('uri' in artifact) result.content.push({ type: 'resource_link', uri: artifact.uri,
+      name: `slideforge.${artifact.extension}`, mimeType: artifact.mimeType, size: artifact.byteLength });
+    if (inline) result.content.push({ type: 'image', mimeType: 'image/png', data: Buffer.from(output.bytes).toString('base64') });
+    return result;
+  }
 
   tool('create_deck', 'Create a local presentation with a blank slide.',
     createDeckCommandSchema.omit({ operation: true }), changeHints, (input) =>
@@ -157,9 +172,14 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     z.strictObject({ jobId: z.uuid(), requestId: reqId }), changeHints, ({ jobId }) =>
       ok('Job cancelled.', { job: studio.jobs.cancel(jobId) }));
 
-  tool('export_deck', 'Export a presentation snapshot with a local fidelity report and resource handle.',
-    exportRequestSchema, { ...changeHints, idempotentHint: false }, async (input) =>
-      ok('Export is available as a local artifact.', { artifact: studio.artifacts.add(await studio.exportDeck(input)) }));
+  tool('export_deck', 'Export a revision with fidelity metadata. Returns a local file when configured, or a temporary resource. Use inlinePreview with PNG and exactly one slide ID for visual review.',
+    exportRequestSchema.extend({ inlinePreview: z.boolean().optional() }), { ...changeHints, idempotentHint: false },
+    async ({ inlinePreview, ...input }) => {
+      if (inlinePreview && (input.format !== 'png' || input.slideIds?.length !== 1)) {
+        throw new StudioError('invalid', 'Inline preview requires PNG and exactly one slide ID.');
+      }
+      return deliver(await studio.exportDeck(input), input.deckId, inlinePreview);
+    });
 
   tool('restore_revision', 'Restore a presentation to an earlier immutable revision.',
     z.strictObject({ ...revisionWrite, targetRevision: z.number().int().positive() }), destructiveHints,
@@ -169,7 +189,7 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
   tool('create_backup', 'Create a portable native .slideforge backup artifact for a presentation.',
     z.strictObject({ deckId: z.uuid(), revision: z.number().int().positive().optional(), requestId: reqId }),
     { ...changeHints, idempotentHint: false }, async ({ deckId, revision }) =>
-      ok('Backup artifact created.', { artifact: studio.artifacts.add(await studio.createBackupArtifact(deckId, revision)) }));
+      deliver(await studio.createBackupArtifact(deckId, revision), deckId));
 
   tool('open_presentation', 'Start a revision-pinned presenter session with an isolated audience token.',
     z.strictObject({ deckId: z.uuid(), expectedRevision: z.number().int().positive(), slideId: z.uuid().optional(), requestId: reqId }),
