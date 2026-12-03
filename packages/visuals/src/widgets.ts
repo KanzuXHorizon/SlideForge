@@ -1,4 +1,5 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
+import { mixHex, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileKpiGrid } from './kpi.js';
 import { compileBilingual } from './bilingual.js';
@@ -132,10 +133,12 @@ function compileAcademicExtension(slide: Slide, slot: Rect, locale: LocaleTag, t
     const cb = slide.visualData?.codeBlock ?? { language: 'ts', code: 'const ok = validateScene(scene);', highlightLines: [1] };
     const lines = cb.code.split(/\r?\n/u).slice(0, 10);
     const codeBg = '#0F172A';
-    const marks: Mark[] = [panelBox(slot, codeBg, radius, 'code', theme.border)];
-    marks.push(makeText(cb.language.toUpperCase(), slot.x + slot.width - 32, slot.y + 42, 20, { align: 'end', weight: 700, fontFamily: 'mono', fill: '#94A3B8', backgroundFill: codeBg, targetId: 'code' }));
+    const boxH = Math.min(slot.height, Math.max(220, lines.length * 42 + 84));
+    const boxY = slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.36));
+    const marks: Mark[] = [panelBox({ ...slot, y: boxY, height: boxH }, codeBg, radius, 'code', theme.border)];
+    marks.push(makeText(cb.language.toUpperCase(), slot.x + slot.width - 32, boxY + 42, 20, { align: 'end', weight: 700, fontFamily: 'mono', fill: '#94A3B8', backgroundFill: codeBg, targetId: 'code' }));
     lines.forEach((line, idx) => {
-      const ly = slot.y + 72 + idx * 42;
+      const ly = boxY + 72 + idx * 42;
       const hl = cb.highlightLines?.includes(idx + 1);
       if (hl) marks.push({ kind: 'rect', x: slot.x + 20, y: ly - 26, width: slot.width - 40, height: 38, radius: 6, fill: '#1E293B', targetId: 'code' });
       marks.push(makeText(String(idx + 1).padStart(2, ' '), slot.x + 36, ly, 22, { fontFamily: 'mono', tabularNums: true, fill: '#94A3B8', backgroundFill: hl ? '#1E293B' : codeBg, targetId: 'code' }));
@@ -151,33 +154,93 @@ function compileAcademicExtension(slide: Slide, slot: Rect, locale: LocaleTag, t
       question: 'Research question', method: 'Controlled study', sample: 'n = 120',
       results: 'Verified outcome', limitation: 'Scope bounded', source: 'Synthetic dataset',
     });
-    const entries = vi ? [
-      ['Câu hỏi', r.question], ['Phương pháp', r.method], ['Mẫu', r.sample],
-      ['Kết quả', r.results], ['Giới hạn', r.limitation], ['Nguồn', r.source],
-    ] : [
-      ['Question', r.question], ['Method', r.method], ['Sample', r.sample],
-      ['Results', r.results], ['Limitation', r.limitation], ['Source', r.source],
-    ];
-    const w = (slot.width - 48) / 3;
-    const h = (slot.height - 24) / 2;
     const marks: Mark[] = [];
-    entries.forEach(([k, v], idx) => {
-      const x = slot.x + (idx % 3) * (w + 24);
-      const y = slot.y + Math.floor(idx / 3) * (h + 24);
-      marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'research'));
-      marks.push(makeText(k!, x + 24, y + 46, 24, { weight: 700, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'research' }));
-      marks.push(...wrapTextLines(v!, x + 24, y + 90, w - 48, 22, 32, 3, { fill: theme.ink, backgroundFill: bg, targetId: 'research' }));
+    const gap = 20;
+    const heroFill = theme.accentSoft;
+    const heroInk = contrastTextFor(heroFill);
+    const heroLabelColor = theme.isDark ? theme.coverAccent : theme.accentAccessible;
+    const resultLines = wrapMeasuredText(r.results, slot.width - 96, 28, 600).slice(0, 3);
+    const heroH = Math.min(200, Math.max(132, resultLines.length * 38 + 86));
+    const heroY = slot.y + 8;
+    marks.push(panelBox({ x: slot.x, y: heroY, width: slot.width, height: heroH }, heroFill, radius, 'research', theme.border));
+    marks.push({ kind: 'rect', x: slot.x, y: heroY, width: 6, height: heroH, radius: 0, fill: theme.accent, targetId: 'research' });
+    marks.push(makeText(vi ? 'KẾT QUẢ CHÍNH' : 'KEY FINDING', slot.x + 32, heroY + 42, 20, {
+      weight: 700, fill: heroLabelColor, backgroundFill: heroFill, targetId: 'research',
+    }));
+    marks.push(...wrapTextLines(r.results, slot.x + 32, heroY + 86, slot.width - 64, 28, 38, 3, {
+      weight: 600, fill: heroInk, backgroundFill: heroFill, targetId: 'research',
+    }));
+
+    const midY = heroY + heroH + gap;
+    const colW = (slot.width - gap * 2) / 3;
+    const midFields: Array<[string, string]> = vi
+      ? [['Câu hỏi', r.question], ['Phương pháp', r.method], ['Mẫu', r.sample]]
+      : [['Question', r.question], ['Method', r.method], ['Sample', r.sample]];
+    const maxMidLines = Math.max(1, ...midFields.map(([, val]) => wrapMeasuredText(val, colW - 40, 22, 400).slice(0, 4).length));
+    const footH = 104;
+    const maxMidAvail = Math.max(150, slot.y + slot.height - midY - footH - gap);
+    const midH = Math.min(maxMidAvail, Math.max(152, maxMidLines * 31 + 100));
+    midFields.forEach(([label, val], idx) => {
+      const cx = slot.x + idx * (colW + gap);
+      marks.push(surfaceBox({ x: cx, y: midY, width: colW, height: midH }, theme, 'research'));
+      marks.push(makeText(label!, cx + 20, midY + 46, 24, {
+        weight: 700, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'research',
+      }));
+      marks.push(...wrapTextLines(val!, cx + 20, midY + 88, colW - 40, 22, 31, 4, {
+        fill: theme.ink, backgroundFill: bg, targetId: 'research',
+      }));
     });
+
+    const footY = midY + midH + gap;
+    const footBg = mixHex(theme.surface, theme.background, 0.5);
+    const footTracks = [
+      { label: vi ? 'Giới hạn' : 'Limitation', val: r.limitation, x: slot.x, width: colW * 2 + gap },
+      { label: vi ? 'Nguồn' : 'Source', val: r.source, x: slot.x + colW * 2 + gap * 2, width: colW },
+    ];
+    for (const track of footTracks) {
+      marks.push(panelBox({ x: track.x, y: footY, width: track.width, height: footH }, footBg, radius, 'research', theme.border));
+      marks.push(makeText(track.label, track.x + 20, footY + 36, 20, {
+        weight: 700, fill: theme.muted, backgroundFill: footBg, targetId: 'research',
+      }));
+      marks.push(...wrapTextLines(track.val, track.x + 20, footY + 68, track.width - 40, 21, 28, 2, {
+        fill: theme.ink, backgroundFill: footBg, targetId: 'research',
+      }));
+    }
     return marks;
   }
   if (id === 'citation-list') {
-    const cites = slide.visualData?.citations ?? [
+    const cites = (slide.visualData?.citations ?? [
       { key: '[1]', authors: vi ? 'Tác giả, A.' : 'Author, A.', year: 2025, title: vi ? 'Tài liệu tham khảo chính' : 'Primary Reference', venue: vi ? 'Hội nghị' : 'Conf' },
-    ];
-    const marks: Mark[] = [surfaceBox(slot, theme, 'citations')];
-    cites.slice(0, 6).forEach((c, idx) => {
-      const y = slot.y + 64 + idx * 82;
-      marks.push(makeText(`${c.key} ${c.authors} (${c.year}). ${c.title}. ${c.venue}.`, slot.x + 36, y, 22, { maxWidth: slot.width - 72, fill: theme.ink, backgroundFill: bg, targetId: 'citations' }));
+    ]).slice(0, 6);
+    const size = cites.length <= 3 ? 25 : 22;
+    const lineH = Math.round(size * 1.4);
+    const textX = slot.x + 104;
+    const textW = Math.max(240, slot.width - 140);
+    const entries = cites.map((c) => {
+      const body = `${c.authors} (${c.year}). ${c.title}. ${c.venue}.`;
+      const lines = wrapMeasuredText(body, textW, size, 400).slice(0, 2);
+      return { key: c.key, body, lines, height: Math.max(44, lines.length * lineH + 22) };
+    });
+    const totalH = entries.reduce((sum, e) => sum + e.height, 0);
+    const boxH = Math.min(slot.height, Math.max(180, totalH + 64));
+    const boxY = slot.y + Math.max(12, Math.round((slot.height - boxH) * 0.34));
+    const marks: Mark[] = [surfaceBox({ ...slot, y: boxY, height: boxH }, theme, 'citations')];
+    let cy = boxY + 56;
+    entries.forEach((entry, idx) => {
+      marks.push(makeText(entry.key, slot.x + 36, cy, size, {
+        weight: 700, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'citations',
+      }));
+      marks.push(...wrapTextLines(entry.body, textX, cy, textW, size, lineH, 2, {
+        fill: theme.ink, backgroundFill: bg, targetId: 'citations',
+      }));
+      if (idx < entries.length - 1) {
+        marks.push({
+          kind: 'line', x1: slot.x + 36, y1: cy + entry.height - 28,
+          x2: slot.x + slot.width - 36, y2: cy + entry.height - 28,
+          stroke: theme.border, strokeWidth: 1, targetId: 'citations',
+        });
+      }
+      cy += entry.height;
     });
     return marks;
   }
@@ -245,12 +308,21 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
   }
   if (id === 'user_testimonial') {
     const quoteBg = theme.coverBg;
-    const marks: Mark[] = [panelBox(slot, quoteBg, radius, 'quote', theme.border)];
-    marks.push(...wrapTextLines('“' + (slide.body || slide.title || (vi ? 'Trích dẫn nghiên cứu đã xác minh.' : 'Verified study quote.')) + '”', slot.x + 56, slot.y + 112, slot.width - 112, 34, 48, 4, {
+    const quoteText = '“' + (slide.body || slide.title || (vi ? 'Trích dẫn nghiên cứu đã xác minh.' : 'Verified study quote.')) + '”';
+    const quoteSize = 36;
+    const quoteLineH = 52;
+    const quoteLines = wrapMeasuredText(quoteText, slot.width - 144, quoteSize, 600, theme.displayFont).slice(0, 5);
+    const boxH = Math.min(slot.height, Math.max(240, quoteLines.length * quoteLineH + 176));
+    const boxY = slot.y + Math.max(12, Math.round((slot.height - boxH) * 0.34));
+    const marks: Mark[] = [
+      panelBox({ ...slot, y: boxY, height: boxH }, quoteBg, radius, 'quote', theme.border),
+      { kind: 'rect', x: slot.x, y: boxY, width: 8, height: boxH, radius: 0, fill: theme.coverAccent, targetId: 'quote' },
+    ];
+    marks.push(...wrapTextLines(quoteText, slot.x + 68, boxY + 92, slot.width - 144, quoteSize, quoteLineH, 5, {
       weight: 600, fontFamily: theme.displayFont, fill: theme.coverInk, backgroundFill: quoteBg, targetId: 'quote',
     }));
-    marks.push(makeText('— ' + (slide.visualData?.sourceLabel ?? (vi ? 'Nguồn trích dẫn' : 'Attributed Source')), slot.x + 56, slot.y + slot.height - 56, 24, {
-      fill: theme.coverMuted, maxWidth: slot.width - 112, backgroundFill: quoteBg, targetId: 'quote',
+    marks.push(makeText('— ' + (slide.visualData?.sourceLabel ?? (vi ? 'Nguồn trích dẫn' : 'Attributed Source')), slot.x + 68, boxY + boxH - 46, 24, {
+      fill: theme.coverMuted, maxWidth: slot.width - 144, backgroundFill: quoteBg, targetId: 'quote',
     }));
     return marks;
   }

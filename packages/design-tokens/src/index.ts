@@ -3,6 +3,8 @@ import { create, type Font } from 'fontkit';
 
 export { chartSeriesColor, chartSeriesDash, mixHex, resolveSlideTheme, slideThemeList, slideThemes, softTint, uiTokens, wcagContrastRatio } from './themes.js';
 export type { SlideHeaderStyle, SlideSurfaceStyle, SlideThemeId, SlideThemeSpec } from './themes.js';
+export { artDirectionForGenre, deriveTonalRamp, seriesRoleColor } from './color-intelligence.js';
+export type { ColorGenre, ColorStrategy, DensityPreset, GenreArtDirection } from './color-intelligence.js';
 export { typographyRoles } from './typography.js';
 export type { TypographyRole, TypographyToken } from './typography.js';
 

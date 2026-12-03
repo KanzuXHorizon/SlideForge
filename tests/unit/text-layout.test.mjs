@@ -1372,3 +1372,84 @@ test('compact table-v2 uses larger legible typography and stores sizes on TableG
   assert.ok(grid?.headerSize && grid.headerSize >= 26, `Expected compact headerSize >= 26, got ${grid?.headerSize}`);
   assert.ok(grid?.bodySize && grid.bodySize >= 24, `Expected compact bodySize >= 24, got ${grid?.bodySize}`);
 });
+
+test('action-number hero single KPI uses full-width asymmetric composition with right-hand context', () => {
+  const slide = {
+    id: 'hero-kpi-single',
+    title: 'Độ tương phản trên nền tối',
+    body: 'Giữ tỷ lệ tương phản đạt chuẩn WCAG AA.',
+    rows: [],
+    template: { id: 'action-number' },
+    visualData: {
+      metrics: [{ label: 'Tỷ lệ tương phản tối thiểu', value: 4.5, unit: ':1', context: 'Chữ thân trên nền tối #0B1220' }],
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN', { id: 'dark-professional' });
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const kpiCards = scene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'kpi' && m.width >= 1400 && m.height >= 100);
+  assert.equal(kpiCards.length, 1, 'Expected full-width hero card instead of small left box');
+  const heroNum = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'kpi' && m.text.includes('4,5:1'));
+  assert.ok(heroNum && heroNum.size >= 80, `Expected hero numeral >= 80px, got ${heroNum?.size}`);
+  const contextMark = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'kpi' && m.text.includes('#0B1220'));
+  assert.ok(contextMark && contextMark.bounds.x >= 800, 'Expected context placed in right interpretation column');
+});
+
+test('research-method elevates key finding band above question/method/sample and attribution footer', () => {
+  const slide = {
+    id: 'research-hierarchy',
+    title: 'Thiết kế thực nghiệm đối chứng',
+    body: 'Cấu trúc hóa câu hỏi, phương pháp, mẫu và giới hạn.',
+    rows: [],
+    template: { id: 'research-method' },
+    visualData: {
+      research: {
+        question: 'Trang chiếu ít chữ hơn có tăng điểm nhớ ý chính không?',
+        method: 'Hai nhóm nghe cùng bài giảng 15 phút.',
+        sample: 'n = 48',
+        results: 'Nhóm trang chiếu cô đọng trả lời đúng cao hơn.',
+        limitation: 'Mẫu minh họa tổng hợp.',
+        source: 'SlideForge',
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN', { id: 'scientific-research' });
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const findingLabel = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'research' && m.text === 'KẾT QUẢ CHÍNH');
+  const questionLabel = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'research' && m.text === 'Câu hỏi');
+  const limitLabel = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'research' && m.text === 'Giới hạn');
+  assert.ok(findingLabel && questionLabel && limitLabel);
+  assert.ok(findingLabel.y < questionLabel.y && questionLabel.y < limitLabel.y, 'Expected Results band -> Context row -> Limitation strip');
+});
+
+test('user_testimonial and compare-clean hug compact content height cleanly', () => {
+  const quoteSlide = {
+    id: 'quote-hug',
+    title: 'Editorial principle',
+    body: 'Perfection is achieved when there is nothing left to take away.',
+    rows: [],
+    template: { id: 'user_testimonial' },
+    visualData: { sourceLabel: 'Saint-Exupéry' },
+  };
+  const quoteScene = compileSlide(quoteSlide, undefined, 'en-US', { id: 'editorial-premium' });
+  assert.deepEqual(inspectSceneQuality(quoteScene), []);
+  const quoteBox = quoteScene.marks.find((m) => m.kind === 'rect' && m.targetId === 'quote' && m.width > 1200);
+  assert.ok(quoteBox && quoteBox.height <= 420, `Expected hugged quote box <= 420px, got ${quoteBox?.height}`);
+
+  const cmpSlide = {
+    id: 'cmp-hug',
+    title: 'Less Is More',
+    body: 'Compare two ways.',
+    rows: [],
+    template: { id: 'stackDiagram' },
+    layout: 'compare-clean',
+    items: [
+      { id: '1', badge: 'A', title: 'Option A', body: 'When you study, choose one task.' },
+      { id: '2', badge: 'B', title: 'Option B', body: 'Finish one task first.' },
+    ],
+  };
+  const cmpScene = compileSlide(cmpSlide, undefined, 'en-US', { id: 'minimal-swiss' });
+  assert.deepEqual(inspectSceneQuality(cmpScene), []);
+  const cards = cmpScene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.width > 700 && m.height > 100);
+  assert.equal(cards.length, 2);
+  assert.ok(cards[0].height <= 340, `Expected hugged compare-clean card <= 340px, got ${cards[0].height}`);
+});

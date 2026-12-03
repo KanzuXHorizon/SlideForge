@@ -1,5 +1,5 @@
 import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
-import { chartSeriesColor, chartSeriesDash, measureText, wrapMeasuredText } from '@slideforge/design-tokens';
+import { chartSeriesColor, chartSeriesDash, measureText, seriesRoleColor, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
 import { endpointGutter, endpointMarks } from './line-labels.js';
@@ -327,7 +327,8 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const showLegend = style?.showLegend !== false;
   const coloredSeries = series.map((item, index) => ({
-    ...item, color: item.color ?? (index === 0 ? style?.accent : undefined) ?? chartSeriesColor(theme, index),
+    ...item,
+    color: item.color ?? (index === 0 ? style?.accent : undefined) ?? seriesRoleColor(theme, index, style?.focusSeriesIndex ?? undefined),
   }));
   const sources = !style?.showEndLabels && coloredSeries.length <= 3 ? sourceAttributionMarks(slide, slot, theme, bg) : [];
   const source = sources[0];

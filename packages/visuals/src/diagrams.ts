@@ -1,6 +1,6 @@
 import type { LocaleTag, Slide, VisualData } from '@slideforge/contracts';
 import { stackItemRange } from '@slideforge/contracts';
-import { measureText, mixHex, wrapMeasuredText } from '@slideforge/design-tokens';
+import { deriveTonalRamp, measureText, mixHex, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { compileFlowchart, semanticNodeMarks } from './flowchart.js';
 import { iconMarks } from './icons.js';
@@ -342,10 +342,11 @@ function compileChevrons(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
   });
   const maxContentH = Math.max(...layouts.map((l) => l.contentH));
   const h = Math.min(280, Math.min(slot.height - 32, Math.max(192, maxContentH + 64)));
-  const y = slot.y + Math.min(56, Math.max(16, Math.round((slot.height - h) * 0.25)));
+  const y = slot.y + Math.max(20, Math.round((slot.height - h) * 0.34));
+  const ramp = deriveTonalRamp(theme, items.length);
   layouts.forEach(({ item, padL, textW, titleText, bodyLines, iconH, contentH }, idx) => {
     const x = slot.x + idx * (w + gap);
-    const fill = theme.series[idx % theme.series.length]!;
+    const fill = ramp[idx]!;
     const txtFill = contrastTextFor(fill);
     marks.push({
       kind: 'polygon',
@@ -1280,11 +1281,23 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
     const list = items.slice(0, 2);
     const gap = 36;
     const w = (slot.width - gap * Math.max(0, list.length - 1)) / Math.max(1, list.length);
-    const boxH = Math.min(400, slot.height - 24);
+    const cardLayouts = list.map((item) => {
+      const badge = item.badge?.trim() ?? '';
+      const titleText = item.title.trim();
+      const showTitle = Boolean(titleText) && titleText.toLowerCase() !== badge.toLowerCase();
+      const titleLines = showTitle ? wrapMeasuredText(titleText, w - 72, 34, 700).slice(0, 2) : [];
+      const bodyLines = item.body.trim() ? wrapMeasuredText(item.body, w - 72, 30, 400).slice(0, 4) : [];
+      const topOffset = badge ? 124 : 56;
+      const afterTitle = titleLines.length ? topOffset + (titleLines.length - 1) * 44 + 52 : topOffset;
+      const bottomOffset = bodyLines.length ? afterTitle + (bodyLines.length - 1) * 44 + 16 : afterTitle;
+      return { item, badge, showTitle, titleLines, bodyLines, topOffset, bottomOffset };
+    });
+    const maxBottom = Math.max(180, ...cardLayouts.map((c) => c.bottomOffset));
+    const boxH = Math.min(400, Math.min(slot.height - 24, Math.max(220, maxBottom + 44)));
     const boxY = slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.35));
     const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
     const insetX = Math.min(12, Math.floor(radius * 0.6));
-    list.forEach((item, idx) => {
+    cardLayouts.forEach(({ item, badge, showTitle, topOffset }, idx) => {
       const x = slot.x + idx * (w + gap);
       const fill = theme.surface;
       const barColor = item.accentColor ?? (idx === 0 ? theme.accent : theme.series[idx % theme.series.length]!);
@@ -1299,10 +1312,9 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
         fill: barColor,
         targetId: 'diagram',
       });
-      const badge = item.badge?.trim() ?? '';
-      let contentY = boxY + 56;
+      let contentY = boxY + topOffset;
       if (badge) {
-        const badgeW = Math.min(w - 72, Math.max(96, badge.length * 14 + 36));
+        const badgeW = Math.min(w - 72, Math.max(56, Math.ceil(measureText(badge, 20, 700).width) + 32));
         marks.push({
           kind: 'rect',
           x: x + 36,
@@ -1324,7 +1336,6 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
           targetId: 'diagram',
           textRole: 'chart',
         }));
-        contentY = boxY + 124;
       }
       if (item.icon) {
         marks.push(...iconMarks(item.icon, x + w - 82, boxY + 32, 34, {
@@ -1334,10 +1345,8 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
           allowOverlapGroup: 'icon',
         }));
       }
-      const titleText = item.title.trim();
-      const showTitle = Boolean(titleText) && titleText.toLowerCase() !== badge.toLowerCase();
       if (showTitle) {
-        const titleLines = wrapTextLines(titleText, x + 36, contentY, w - 72, 34, 44, 2, {
+        const titleLines = wrapTextLines(item.title.trim(), x + 36, contentY, w - 72, 34, 44, 2, {
           weight: 700, fill: theme.ink, backgroundFill: fill, targetId: 'diagram', textRole: 'body',
         });
         marks.push(...titleLines);

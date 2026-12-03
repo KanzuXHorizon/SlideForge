@@ -1,5 +1,31 @@
 import { z } from 'zod';
 
+export const presentationGenreSchema = z.enum([
+  'executive-finance',
+  'scientific-academic',
+  'editorial-story',
+  'technical-architecture',
+  'keynote-launch',
+  'classroom-workshop',
+]);
+export const colorStrategySchema = z.enum([
+  'tonal-ramp',
+  'semantic-split',
+  'monochrome-accent',
+  'editorial-warm',
+]);
+export const densityModeSchema = z.enum(['airy', 'balanced', 'analytical']);
+export const artDirectionSchema = z.strictObject({
+  genre: presentationGenreSchema,
+  colorStrategy: colorStrategySchema,
+  density: densityModeSchema,
+  accentBudget: z.union([z.literal(1), z.literal(2)]).default(1),
+});
+export type PresentationGenre = z.infer<typeof presentationGenreSchema>;
+export type ColorStrategy = z.infer<typeof colorStrategySchema>;
+export type DensityMode = z.infer<typeof densityModeSchema>;
+export type ArtDirection = z.infer<typeof artDirectionSchema>;
+
 export const presentationRequestSchema = z.strictObject({
   deckId: z.uuid(),
   expectedRevision: z.number().int().positive(),

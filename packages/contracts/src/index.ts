@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { artDirectionSchema } from './presentation.js';
 import { reportSourceSchema } from './report-source.js';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
 import { visualDataSchema } from './visuals.js';
@@ -25,8 +26,24 @@ import {
 
 export { easingSchema, motionPresetIdSchema, motionPresetIds, motionTimelineSchema, transitionSchema } from './motion.js';
 export type { Easing, MotionPresetId, MotionTimeline, MotionTrack, MotionProperty, Transition, TransitionPlayback } from './motion.js';
-export { presentationActionSchema, presentationRequestSchema } from './presentation.js';
-export type { AudienceSnapshot, PresentationAction, PresenterSnapshot, Screen } from './presentation.js';
+export {
+  artDirectionSchema,
+  colorStrategySchema,
+  densityModeSchema,
+  presentationActionSchema,
+  presentationGenreSchema,
+  presentationRequestSchema,
+} from './presentation.js';
+export type {
+  ArtDirection,
+  AudienceSnapshot,
+  ColorStrategy,
+  DensityMode,
+  PresentationAction,
+  PresentationGenre,
+  PresenterSnapshot,
+  Screen,
+} from './presentation.js';
 export { exportRequestSchema } from './export.js';
 export type { ExportFidelity, ExportRequest, LocalExport } from './export.js';
 export { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
@@ -138,6 +155,7 @@ export const generationRequestSchema = z.strictObject({
   locale: localeTagSchema.default('en-US'),
   includeCover: z.boolean().optional(),
   theme: themeSchema.optional(),
+  artDirection: artDirectionSchema.optional(),
   slides: z.array(z.strictObject({
     title: deckTitle,
     body: slideBody.default(''),
@@ -191,6 +209,7 @@ export const deckSchema = z.strictObject({
   tags: z.array(displayText.max(32)).max(20).optional(),
   trashed: z.boolean().optional(),
   theme: themeSchema.optional(),
+  artDirection: artDirectionSchema.optional(),
   sections: z.array(z.strictObject({ id: entityId, title: deckTitle, slideIds: z.array(entityId).max(200) })).max(100).optional(),
   sources: z.array(sourceRecordSchema).max(100).optional(),
   reportSources: z.array(reportSourceSchema).max(12).optional(),

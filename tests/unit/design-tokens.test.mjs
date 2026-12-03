@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  artDirectionForGenre,
   chartSeriesColor,
+  deriveTonalRamp,
   embeddedTypography,
   fontStackCss,
   measureText,
   mixHex,
   resolveSlideTheme,
+  seriesRoleColor,
   slideThemeList,
   softTint,
   typographyRoles,
@@ -118,4 +121,25 @@ test('custom bright brand accent preserves accent, computes WCAG onAccent & acce
   assert.ok(wcagContrastRatio(branded.accentAccessible, branded.surface) >= 4.5, `accentAccessible ${branded.accentAccessible} contrast on surface`);
   assert.notEqual(branded.accentSoft, '#CCFBF1', 'Stale mint accentSoft must not leak when custom accent is applied');
   assert.equal(branded.accentSoft, softTint('#F37021', '#FFFFFF', false));
+});
+
+test('deriveTonalRamp, seriesRoleColor, and artDirectionForGenre uphold WCAG contrast and coherent focus hierarchy', () => {
+  for (const theme of slideThemeList) {
+    const ramp = deriveTonalRamp(theme, 4);
+    assert.equal(ramp.length, 4);
+    for (const fill of ramp) {
+      const onWhite = wcagContrastRatio(fill, '#FFFFFF');
+      assert.ok(onWhite >= 4.5, `${theme.id} tonal step ${fill} white-text contrast=${onWhite}`);
+    }
+    const focus = seriesRoleColor(theme, 0, 0);
+    const muted = seriesRoleColor(theme, 1, 0);
+    assert.ok(wcagContrastRatio(focus, theme.background) >= 4.5, `${theme.id} focus series contrast`);
+    assert.ok(wcagContrastRatio(muted, theme.background) >= 3.0, `${theme.id} muted series contrast`);
+    assert.notEqual(muted, chartSeriesColor(theme, 1), `${theme.id} muted series should subordinate bright secondary`);
+  }
+  for (const genre of ['executive-finance', 'scientific-academic', 'editorial-story', 'technical-architecture', 'keynote-launch', 'classroom-workshop']) {
+    const dir = artDirectionForGenre(genre);
+    assert.equal(dir.genre, genre);
+    assert.ok(dir.accentBudget === 1 || dir.accentBudget === 2);
+  }
 });

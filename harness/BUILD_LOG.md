@@ -289,3 +289,10 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
   - `user_testimonial` quote deduplication and side-visual `standard` split composition (`packages/layout/src/index.ts`), plus proportional `step_chevrons` sizing and notch clearance (`packages/visuals/src/diagrams.ts`).
 - Added regression tests (`tests/export/phase1-fidelity.test.mjs`, `tests/unit/text-layout.test.mjs`), re-rendered `artifacts/intent-design-phase1/after/` with PowerPoint 16.0 COM, and completed an independent fresh-context visual critique in `harness/reviews/intent-design-phase1-fixes.md`.
 - Verified `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture`, `pnpm test`, `pnpm test:visual`, and `pnpm test:export` all exited 0.
+
+## 3 December 2026 · Phase 2 benchmark corpus & Phase 3A color intelligence and composition primitives
+
+- Added `scripts/benchmark-corpus.mjs` (6-genre calibrated corpus with custom geometric SVG visuals and PowerPoint 16.0 COM comparison sheets) and captured `artifacts/intent-design-corpus/baseline/` and `phase3a/`.
+- Added `artDirectionSchema` (`packages/contracts`), `deriveTonalRamp` / `seriesRoleColor` / `artDirectionForGenre` (`packages/design-tokens/src/color-intelligence.ts`), `compileHeroSingleKpi` (`packages/visuals/src/kpi.ts`), and upgraded `research-method`, `user_testimonial`, `code`, `citation-list`, `compileChevrons`, `compare-clean`, and `compileLineOrArea`.
+- Re-tested and re-rendered `phase3a` after fixing independent fresh-context critique findings (`keynote-launch-vi` Slide 2 Step 4 tonal contrast polarity flip, Slide 3 hero KPI emphasis, and `scientific-research-vi` Slide 2 3-column track alignment).
+- Verified `pnpm build`, `pnpm test` (76/76), `node scripts/benchmark-corpus.mjs --tag=phase3a --ppt` (all 6 decks `OK|16.0`), and `node scripts/audit-layout-variants.mjs` (`308` cases, `0` failed). See [Phase 3A review](reviews/intent-design-phase3a.md).
