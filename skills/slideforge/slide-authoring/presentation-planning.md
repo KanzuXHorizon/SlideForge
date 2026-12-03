@@ -5,8 +5,8 @@ Great slides begin with narrative structure, not template picking. Plan the deck
 ## 1. Intake Analysis
 
 Capture these parameters before outlining slides:
-- **Purpose & Context**: Live spoken talk (needs sparse projection anchors + rich speaker notes) vs standalone analytical report (needs self-contained labels, units, and takeaways).
-- **Missing-Brief Clarification & Logo/Brand Intake**: When a prompt omits key context, ask 1 concise bundled batch of 3–5 questions before creating slides: (1) whether a brand/organization logo is needed and its local file path (`import_asset`), (2) custom accent color or Slide Master header/footer labels, (3) preferred theme mood among the 6 families, and (4) any local screenshots/photos or verified numeric datasets to incorporate. Skip asking if already specified or if the user asked to auto-select defaults.
+- **Purpose & Context**: Live spoken talk (`live_talk`: sparse projection anchors + rich speaker notes) vs standalone analytical report (`self_reading`: self-contained labels, units, `split-left` narrative trays, and takeaways).
+- **Defaults-First Short Briefs**: When a prompt omits theme, layout, or slide count, infer appropriate defaults from audience, mode, and deck type, state assumptions + unknowns concisely, and proceed. Only ask 1 concise bundled batch (max 3–4 questions) when a local logo path, copy lock, or core objective is genuinely ambiguous.
 - **Audience & Expertise**: Executive, peer researchers, students, engineers, or general public. Match terminology and conceptual density.
 - **Language & Script**: `en-US` or `vi-VN` (or explicit `bilingual`). Plan slightly shorter headlines in Vietnamese to accommodate diacritics and longer multi-syllable phrases.
 - **Duration & Pacing**: ~1–2 minutes per slide for live talks (default **6–12 slides** when structure allows, one focused core idea per slide, zero filler slides); never cram 5 minutes of speech onto 1 slide.

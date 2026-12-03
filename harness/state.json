@@ -40,10 +40,13 @@
     "harness/reviews/dense-chart-flowchart.md",
     "harness/reviews/native-series-and-editorial.md",
     "harness/reviews/flowchart-feedback-routing.md",
-    "harness/reviews/report-period-refresh.md"
+    "harness/reviews/report-period-refresh.md",
+    "harness/reviews/intent-design-phase1-fixes.md",
+    "harness/reviews/intent-design-phase3a.md",
+    "harness/reviews/intent-design-phase3b.md"
   ],
   "blockers": [],
-  "nextAction": "Run pnpm release:verify from clean main for the recurring-report slice. Recruit pilot participants with consent and observe the next reporting period.",
+  "nextAction": "Verified full release suite on clean main after intent-driven design system transformation.",
   "designOverhaul": {
     "status": "verified",
     "baselineCommit": "957f384692f084ac1b680ebf3db2ecbfd42516cd",

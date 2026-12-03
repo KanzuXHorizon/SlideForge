@@ -22,6 +22,7 @@ Apply themes via `applyTheme` / `apply_theme` with `{ id: "<themeId>", name: "<T
   - Neutral comparison (`layout: "compare-neutral"`): Identical border weight and muted neutral badges (`A` vs `B`) so neither choice is visually favored prematurely.
   - Transformation (`layout: "before-after"`): Muted `surface` for Before → crisp high-contrast `accent` frame + directional arrow for After.
   - Flow status (`status: "active"` vs `"planned"` vs `"done"`): Accent highlight solely on the current focus node; calm neutral surfaces for waiting nodes.
+  - Sequential tonal ramps (`step_chevrons` via `deriveTonalRamp()`): Use a single theme-anchored progression with uniform white-text contrast (`>= 5.2:1` WCAG) across every step—never cycle clashing rainbow hues or flip text polarity halfway through a sequence.
   - Custom item accents (`item.accentColor`): `open-metaphor` halos and icon badges automatically derive a harmonious tinted fill (`softTint`) and ring border (`mixHex`) while enforcing WCAG contrast.
-  - Charts: Use `theme.series` for distinct categories, `positive`/`negative` for gains/losses, and `focusSeriesIndex` when highlighting one series among peers.
+  - Charts: Use `theme.series` for distinct categories, `positive`/`negative` for waterfall gains vs losses, and `seriesRoleColor` with `chartStyle.focusSeriesIndex` to spotlight one primary series while subordinating context lines (`>= 3.0:1`).
 - Never scatter random hex fills across shapes when theme tokens suffice.

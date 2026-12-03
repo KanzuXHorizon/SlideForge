@@ -12,23 +12,23 @@ Produce source-grounded, visually compelling 16:9 (1920×1080) presentations qui
 - **Do NOT read** `packages/*`, `apps/*`, `scripts/*`, or test files to discover schemas, themes, icons, or layout rules. Everything needed is in this playbook, `quick-reference.md` (`slideforge://skills/quick-reference`), and live `get_template` / `get_context` responses.
 - Only read codebase source files if an MCP tool returns an internal bug (`local_failure`) that must be debugged or the user explicitly asks to modify SlideForge itself.
 
-## Pre-Flight Discovery & Brainstorming (Ask Before Building)
+## Deck-Thinking Gate (Content Before Templates)
 
-Never jump straight into `create_deck` on a vague prompt—that produces generic AI slop. Run this quick discovery and art-direction gate first:
+Never open the template gallery before thinking through the content—and never stall a short brief with a 5-question form when sensible defaults can carry it. Run this thinking pass first:
 
-### 1. Ask Missing Brief Questions (1 Bundled Batch, Max 3–5 Questions)
-Scan the user's request and ask **only** what is missing (skip if the user already provided a complete brief or explicitly told you to choose defaults):
-1. **Audience, goal & pacing**: Live spoken presentation (sparse visual anchors + rich speaker notes) or standalone reading deck? Target slide count / duration and language (`vi-VN`, `en-US`, or `bilingual`)?
-2. **Brand, logo & master chrome**: Do they want an organization/school/brand logo (`primaryLogoSha256` / `darkLogoSha256`), custom accent color, or Slide Master header/footer (presenter name, course/company, slide numbers)? If yes, ask for the local logo file path (`import_asset`) or confirm text-only branding.
-3. **Visual direction & theme**: Which mood fits best among the 6 themes (`editorial-premium`, `minimal-swiss`, `modern-technology`, `academic-professional`, `scientific-research`, `dark-professional`), or do they have brand colors?
-4. **Real assets & evidence**: Are there local photos, screenshots, or verified metrics/tables to include, or should slides rely on conceptual diagrams, Lucide icons, and typography (never inventing numbers)?
-5. **Copy locks & deliverable**: Any locked titles, grading rubric items, or target export format (`pptx`, `pdf`, `html`, `png`, `.slideforge`)?
+### 1. Brief Analysis & Defaults-First Intake
+- **Audience & decision**: Identify who is watching/reading and what they must *understand, remember, or decide* after the last slide.
+- **Mode (`live_talk` vs `self_reading`)**:
+  - `live_talk`: sparse projection anchors (`15–45` words/slide), strong focal points, rich spoken detail in `slide.notes`.
+  - `self_reading`: self-contained headlines, explicit axis units/annotations, `split-left` narrative side-trays, and clear decision/risk callouts.
+- **Sources & unknowns**: Separate verified facts/metrics from missing or unverified claims. **Never fabricate numbers, ROI, or citations**—if data is missing, rephrase qualitatively or mark it explicitly as pending/target (`kind: "target"`).
+- **Defaults-first on short briefs**: If the user omits theme, layout, or slide count, infer appropriate defaults from the brief type and mode, state your assumptions + unknowns concisely, and proceed. Ask bundled clarifying questions (max 3–4) only if a brand logo path, copy lock, or core goal is genuinely ambiguous.
+- **Preserve locks**: Keep `lockedElements` and exact-locked titles verbatim; never overwrite user facts.
 
-### 2. Creative Brainstorming & Anti-Slop Art Direction
-Before calling write tools, actively design the deck rather than filling boxes:
-- **Narrative arc & hook**: Pick a clear opening hook and story progression tailored to the presentation type (avoid generic pitch-deck clichés for lectures, reflections, or architecture reviews).
-- **Rhythm & layout choreography**: Plan slide-by-slide visual contrast so no 3 consecutive slides share the same template or composition fingerprint—alternate `title`, `open-metaphor`, `priority-focus`, `compare-neutral`, `bento`, `flow_chart`, `chart_*` (`split-left`/`split-right`), `photo-split-*`, and `manifesto`.
-- **Blueprint alignment**: For decks `>= 6` slides or open-ended briefs, present a concise 1-screen **Deck Blueprint** (chosen theme + brand/logo plan + slide-by-slide archetype arc) and confirm before composing.
+### 2. Narrative Arc & Multi-Candidate Layout Choreography
+- **Consider 2–3 arcs, choose 1 with rationale**: Tailor the progression to the brief (e.g., *Hook → Contrast → Process → Concrete Habit* for live talks; *Progress → Measured Outcomes → Risks/Unknowns → Sign-off* for reports; *Context → Flow/Decision Gate → Trade-offs → Summary* for technical explainers).
+- **One job, one takeaway per slide**: Define each slide's `purpose`, single `takeaway`, `evidenceType`, `focalPoint`, `density`, and relation to the previous/next slide.
+- **Compare before committing**: When real layout choices exist, compare at least 2–3 distinct archetypes/layouts (e.g. `open-metaphor` vs `bento` vs `priority-focus`, or `chart_line:split-left` vs `chart_column:default`) via `preview_commands` rather than stopping at the first valid option. Ensure no 3 consecutive slides share the same template or composition fingerprint.
 
 ## Fast 5-Turn Execution Protocol
 

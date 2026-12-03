@@ -22,7 +22,11 @@ If everything is bold and high-contrast, nothing has hierarchy.
 ## 3. Intentional Whitespace vs Accidental Void
 
 - **Intentional whitespace** frames a strong statement (`headline2`), gives breathing room around dense diagrams, and improves projection readability.
-- **Accidental void** happens when a small heading sits alone in the top-left corner of an empty canvas, or when tiny unlabelled icons float without context.
+- **Accidental void** happens when a small heading sits alone in the top-left corner of an empty canvas, when compact copy sits in an oversized fixed container, or when tiny unlabelled icons float without context.
+- **Content-Aware Primitives & Art Direction**:
+  - Supply `artDirection` (`genre`, `colorStrategy`, `density`, `accentBudget`) or let `generate_deck` infer a genre (`executive-finance`, `scientific-academic`, `editorial-story`, `technical-architecture`, `keynote-launch`, `classroom-workshop`) and select matching theme + reduced-motion-safe choreography transitions.
+  - Prefer content-hugged containers (`user_testimonial`, `code`, `compare-clean`) and full-width asymmetric splits (`action-number` single hero KPI, `standard` side-visual split, `research-method` top key finding banner -> 3-column aligned tracks -> `2/3` limitation + `1/3` source footer) instead of stretching small items across sparse cards.
+  - Target `0.25..0.72` foreground canvas coverage (`measureSceneGeometry`) so non-statement body slides avoid `BOTTOM_VOID_IMBALANCE` (>45% dead lower canvas with <28% coverage).
 - **Rule of thumb**: Aim for balanced vertical weight across `[120, 940]`. Use `visualData.subtitle` to anchor lead-in questions and anchor `items` on `headline2` closing slides instead of leaving a stranded title.
 
 ## 4. Optical Alignment & Consistency
