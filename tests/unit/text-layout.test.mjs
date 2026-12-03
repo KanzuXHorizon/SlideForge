@@ -1445,6 +1445,25 @@ test('compact table-v2 uses larger legible typography and stores sizes on TableG
   assert.equal(numeric?.tabularNums, true);
 });
 
+test('dense Vietnamese tables keep wrapped text within each row and disclose omitted rows', () => {
+  const rows = Array.from({ length: 8 }, (_, index) => [
+    `Điểm khảo sát ${index + 1}`, 'Đã đối chiếu với biên bản và dữ liệu tổng hợp của nhóm kiểm tra độc lập', index,
+  ]);
+  const slot = { x: 80, y: 320, width: 640, height: 390 };
+  const marks = compileVisualTemplate({ title: 'Kết quả khảo sát', body: '', rows: [], template: { id: 'table-v2' },
+    visualData: { table: { headers: ['Địa điểm', 'Kết quả xác minh', 'Số lỗi'], rows } } }, slot, 'vi-VN');
+  const grid = marks.find(({ tableGrid }) => tableGrid)?.tableGrid;
+  assert.ok(grid.omittedRows > 0);
+  assert.equal(grid.rows.length - 1 + grid.omittedRows, rows.length);
+  assert.ok(marks.some((mark) => mark.kind === 'text' && mark.text === `Hiển thị ${grid.rows.length - 1}/${rows.length} dòng`));
+  const boundaries = grid.rowHeights.slice(0, -1).map((_, index) =>
+    grid.y + grid.rowHeights.slice(0, index + 1).reduce((sum, height) => sum + height, 0));
+  for (const mark of marks.filter((mark) => mark.kind === 'text' && mark.tableGridPart)) {
+    assert.ok(!boundaries.some((y) => y > mark.bounds.y && y < mark.bounds.y + mark.bounds.height), mark.text);
+  }
+  assert.ok(grid.y + grid.height < slot.y + slot.height);
+});
+
 test('table alignment respects explicit settings and treats mixed columns as text', () => {
   const scene = compileSlide({ title: 'Kết quả đo', body: '', rows: [], template: { id: 'table-v2' },
     visualData: { table: { headers: ['Mẫu', 'Trạng thái số', 'Trạng thái', 'Lần đo'],

@@ -359,3 +359,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - The synthetic portfolio's 79% is 190 divided by 240, rounded, and describes spending. The table supplies the 50 thousand USD balance. The summary now states the outcome, highlights the balance as the lead value, and distinguishes the separate partner-funded waterfall. Source figures and waterfall movements are preserved.
 - The six-deck `finance-context` benchmark rendered in PowerPoint 16.0 with zero blockers or warnings. `run-benchmarks.mjs` rendered ten decks with validation and preflight passing. Lint passed. Reviewed the diff separately and visually inspected the PowerPoint summary and financial deck contact sheet.
+
+## 3 December 2026 · Dense table row spacing
+
+- DES-01 and EXP-02 allocate a minimum height from wrapped cell text and reduce discretionary padding before limiting visible rows. The row count stays visible in the footer, and the original table data stays in the deck. A narrow Vietnamese regression checks row borders and the visible-count disclosure.
+- Build, lint, 308 variant cases, visual suite (63 layout/token, 17 template, 3 browser), and export suite (13 Node, 5 browser) passed. Inspected the six-column Vietnamese sample in PNG and PowerPoint 16.0. Reviewed the code diff separately.

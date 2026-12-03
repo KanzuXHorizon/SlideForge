@@ -88,4 +88,4 @@ The DES-01 geometry follow-up clips mark bounds to the slide before scoring cove
 
 The design refinement pass covers legend hierarchy, plot spacing, measured statement eyebrows, numeric table alignment, reference slide balance, and grounded chart selection and headlines for offline briefs. Continue copy review for qualitative beats and inspect typography on dense tables and diagrams at presentation size.
 
-The published-deck comparison now includes rendered follow-ups for title-only manifesto slides, KPI status and context, and reconciled synthetic finance metrics. Continue with dense evidence layouts, especially legible labels in tables and diagrams.
+The published-deck comparison now includes rendered follow-ups for title-only manifesto slides, KPI status and context, reconciled synthetic finance metrics, and safe row density in tables. Continue with dense diagram labels and their readable spacing.

@@ -117,14 +117,9 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
     return occupied.length > 0 && occupied.every((cell) => typeof cell === 'number') ? 'right' : 'left';
   });
   const source = slide.visualData?.sourceLabel?.trim();
-  const omittedRows = table.rows.length - rows.length;
-  const rowLimit = omittedRows ? (locale === 'vi-VN'
-    ? `Hiển thị ${rows.length}/${table.rows.length} dòng`
-    : `Showing ${rows.length} of ${table.rows.length} rows`) : undefined;
-  const footer = [source, rowLimit].filter(Boolean).join(' · ');
-  const sourceReserve = footer ? 42 : 0;
+  let sourceReserve = source || table.rows.length > rows.length ? 42 : 0;
   const availW = slot.width - 48;
-  const availH = Math.max(180, slot.height - 48 - sourceReserve);
+  let availH = Math.max(180, slot.height - 48 - sourceReserve);
   const x0 = slot.x + 24;
   const y0 = slot.y + 24;
 
@@ -164,20 +159,38 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
     const maxLines = Math.max(1, ...cells.map((c) => c.lines.length));
     return Math.max(48, maxLines * bodyLineH + 22);
   });
-  const totalNaturalH = naturalHeaderH + naturalRowHeights.reduce((sum, h) => sum + h, 0);
+  const minHeaderH = naturalHeaderH - 12;
+  const minRowHeights = naturalRowHeights.map((height) => height - 12);
+  const allMinH = minHeaderH + minRowHeights.reduce((sum, height) => sum + height, 0);
+  if (allMinH > availH && !sourceReserve) {
+    sourceReserve = 42;
+    availH = Math.max(180, slot.height - 48 - sourceReserve);
+  }
+  let usedMinH = minHeaderH;
+  let shown = 0;
+  for (const height of minRowHeights) {
+    if (usedMinH + height > availH) break;
+    usedMinH += height;
+    shown += 1;
+  }
+  const omittedRows = table.rows.length - shown;
+  const rowLimit = omittedRows ? (locale === 'vi-VN'
+    ? `Hiển thị ${shown}/${table.rows.length} dòng`
+    : `Showing ${shown} of ${table.rows.length} rows`) : undefined;
+  const footer = [rowLimit, source].filter(Boolean).join(' · ');
+  const visibleHeights = naturalRowHeights.slice(0, shown);
+  const totalNaturalH = naturalHeaderH + visibleHeights.reduce((sum, h) => sum + h, 0);
 
   let headerH = naturalHeaderH;
-  let rowHeights = [...naturalRowHeights];
+  let rowHeights = visibleHeights;
   if (totalNaturalH > availH) {
-    const scale = availH / totalNaturalH;
-    headerH = Math.max(38, Math.floor(naturalHeaderH * scale));
-    const remH = Math.max(40 * rows.length, availH - headerH);
-    const bodySum = naturalRowHeights.reduce((sum, h) => sum + h, 0) || 1;
-    rowHeights = naturalRowHeights.map((h) => Math.max(38, Math.floor((h / bodySum) * remH)));
+    const padding = Math.floor((availH - usedMinH) / (shown + 1));
+    headerH = minHeaderH + padding;
+    rowHeights = minRowHeights.slice(0, shown).map((height) => height + padding);
   } else {
     // Distribute comfortable breathing room without stretching a compact table over the entire slide.
     const maxExtra = rows.length <= 4 ? 26 : 14;
-    const extraPerRow = Math.min(maxExtra, Math.floor((availH - totalNaturalH) / (rows.length + 1)));
+    const extraPerRow = Math.min(maxExtra, Math.floor((availH - totalNaturalH) / (shown + 1)));
     headerH += extraPerRow;
     rowHeights = rowHeights.map((h) => h + extraPerRow);
   }
@@ -244,7 +257,7 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
     addCellLines(header, ci, text, headerWrapped[ci]!, y0, headerH, headerFill, headerInk, true, headerSize, headerLineH));
 
   let rowY = y0 + headerH;
-  rows.forEach((row, ri) => {
+  rows.slice(0, shown).forEach((row, ri) => {
     const ry = rowY;
     const rh = rowHeights[ri]!;
     rowY += rh;
