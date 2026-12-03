@@ -26,3 +26,10 @@ Detect and eliminate these patterns during `Plan`, `Critique`, and `Repair`.
 | **Redundant Title / Body Echo** | `slide.body` or `visualData.subtitle` restates `slide.title` or duplicates each other (`REDUNDANT_COPY`) | Wastes vertical space and creates visual noise | Keep takeaway in `title`; reserve `subtitle` for concise signposting and `body` for new context |
 | **False Equal-Spaced Timeline** | Unequal durations rendered on equal spacing without disclosure | Misleads audience on relative time allocation | Pass `visualData.timeline` with `mode: "proportional"` and numeric `duration`s, or omit durations so sequence discloses not-to-scale |
 | **Low-Contrast Brand Accent Text** | White small text on bright orange or bright orange text on white canvas | Fails WCAG AA and washes out on projectors | Use `theme.accent` for bars/rules with dark `onAccent` and `theme.accentAccessible` for text |
+
+## Ordered Anti-Slop Polish Pass & Severity Triage
+
+Before editing a messy deck, diagnose first and polish in strict dependency order:
+- **Severity Triage**: Classify `validate_deck` output as **Heavy** (`blockingCount > 0`), **Light** (`warningCount > 0`), or **Healthy** (`0/0` — polish typography/rhythm only).
+- **Content over Chrome**: Strip gratuitous gradients, decorative sparkles, empty badges, and heavy box shadows; let real data, photography, and typography carry the slide.
+- **Ordered 7-Pass Polish**: Apply fixes in order—(1) Copy & Action Titles → (2) Layout & Whitespace → (3) Typography & Hierarchy → (4) Color & Contrast → (5) Icons & Media → (6) Motion & Timing → (7) Export Fidelity—rather than random ad-hoc tweaks.

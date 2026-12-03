@@ -54,6 +54,7 @@ function deterministicUuid(seed: string) {
 function slideAssetHashes(slide: Slide) {
   return [
     slide.visualData?.mediaMeta?.assetSha256,
+    ...(slide.items ?? []).map((it) => it.imageAssetSha256),
     ...(slide.shapes ?? []).map(({ assetSha256 }) => assetSha256),
     ...(slide.reference?.images ?? []),
   ].filter((hash): hash is string => hash !== undefined);

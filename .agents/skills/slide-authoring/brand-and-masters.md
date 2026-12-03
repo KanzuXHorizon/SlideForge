@@ -68,3 +68,10 @@ Override the deck master selectively on statement, photo, or closing slides:
 ```
 
 - Always inspect rendered SVG/PNG frames after applying Brand Kit & Master settings to verify logo crispness, header spacing, and footer legibility.
+
+## 4. Brand Mark & SVG Vector Craft Checklist
+
+When preparing `primaryLogoSha256` / `darkLogoSha256` marks for `theme.brand`:
+- **Small-Scale Legibility (`24–48px`)**: Inspect rendered header/footer marks at `logoMaxHeight: 32..42` so thin hairlines, tiny gaps, or dense wordmarks never collapse.
+- **Light / Dark Polarity Pair**: Supply both light-surface (`primaryLogoSha256`) and light-on-dark (`darkLogoSha256`) marks whenever mixing light content slides with dark covers or `photo-full-bleed`.
+- **Clean Vector Hygiene**: Prefer sanitized SVG with explicit `viewBox`, integer/2-decimal path coordinates, and zero embedded `<script>` or external `<image>` hrefs.

@@ -18,6 +18,9 @@ const waterfallStagesSchema = z.array(z.discriminatedUnion('kind', [
 ])).max(12).refine(validWaterfallOrder,
   'An opening amount goes first, and a total goes last. A subtotal or total must follow a numeric stage.');
 
+export const imageMaskSchema = z.enum(['none', 'rounded', 'circle', 'arch', 'pill', 'diamond', 'hexagon']);
+export type ImageMask = z.infer<typeof imageMaskSchema>;
+
 export const metricEntrySchema = z.strictObject({
   id: z.string().max(64).optional(),
   label: shortLabel,
@@ -232,7 +235,7 @@ export const visualDataSchema = z.strictObject({
     }).optional(),
     fit: z.enum(['contain', 'cover']).optional(),
     overlay: z.enum(['none', 'dark-scrim', 'gradient-bottom', 'gradient-left']).optional(),
-    mask: z.enum(['none', 'rounded', 'circle']).optional(),
+    mask: imageMaskSchema.optional(),
   }).optional(),
   masterOverride: z.strictObject({
     hideHeader: z.boolean().optional(),

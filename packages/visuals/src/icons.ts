@@ -43,6 +43,21 @@ const EN_SYNONYMS: Record<string, string[]> = {
   process: ['workflow', 'git-branch', 'arrow-right'],
   time: ['clock', 'calendar', 'hourglass'],
   team: ['users', 'user-check', 'handshake'],
+  ai: ['brain', 'sparkles', 'bot', 'cpu'],
+  automation: ['bot', 'workflow', 'wand-sparkles', 'cpu'],
+  design: ['palette', 'layout-grid', 'layers', 'sparkles'],
+  photo: ['image', 'images', 'camera', 'image-sparkles'],
+  gallery: ['images', 'layout-grid', 'camera'],
+  finance: ['wallet', 'dollar-sign', 'circle-dollar-sign', 'trending-up'],
+  roi: ['trending-up', 'circle-dollar-sign', 'piggy-bank'],
+  healthcare: ['heart-pulse', 'stethoscope', 'activity'],
+  sustainability: ['leaf', 'sprout', 'sun'],
+  ecommerce: ['shopping-cart', 'store', 'wallet'],
+  mobile: ['smartphone', 'tablet', 'monitor'],
+  launch: ['rocket', 'flag', 'milestone'],
+  quality: ['award', 'badge-check', 'star', 'shield-check'],
+  risk: ['shield-exclamation-point', 'shield', 'activity'],
+  global: ['globe', 'compass', 'map-pin'],
 };
 
 const VI_SYNONYMS: Record<string, string[]> = {
@@ -68,6 +83,19 @@ const VI_SYNONYMS: Record<string, string[]> = {
   'ý tưởng': ['lightbulb', 'sparkles'],
   'trình bày': ['presentation', 'mic'],
   'so sánh': ['scale', 'columns-2'],
+  'trí tuệ nhân tạo': ['brain', 'sparkles', 'bot', 'cpu'],
+  'thiết kế': ['palette', 'layout-grid', 'layers'],
+  'hình ảnh': ['image', 'images', 'camera'],
+  'tài chính': ['wallet', 'dollar-sign', 'circle-dollar-sign'],
+  'y tế': ['heart-pulse', 'stethoscope', 'activity'],
+  'môi trường': ['leaf', 'sprout', 'sun'],
+  'khách hàng': ['users', 'user-check', 'shopping-cart'],
+  'di động': ['smartphone', 'tablet', 'monitor'],
+  'ra mắt': ['rocket', 'flag', 'sparkles'],
+  'chất lượng': ['award', 'badge-check', 'star'],
+  'rủi ro': ['shield-exclamation-point', 'shield'],
+  'toàn cầu': ['globe', 'compass', 'map-pin'],
+  'lộ trình': ['milestone', 'flag', 'compass'],
 };
 
 const ROLE_ICON_MAP: Record<string, string> = {

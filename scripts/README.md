@@ -30,5 +30,6 @@ V3: `node scripts/audit-kit.mjs` verifies static slot bounds, non-overlap, contr
 | **Demo, Trial & Ops** | `demo.mjs` | Generate demo presentations (`artifacts/demo/`) | `pnpm demo` |
 | **Demo, Trial & Ops** | `report-demo.mjs` | Generate report source demo fixtures for E2E/export tests | `pnpm demo:report` |
 | **Demo, Trial & Ops** | `generate-reference-gallery.mjs` | Render reference template gallery screenshots | — |
+| **Demo, Trial & Ops** | `fetch-stock-image.mjs` | Search & download watermark-free CC0/Unsplash/Pexels/Wikimedia photos with SHA-256 metadata | `pnpm image:fetch` |
 | **Demo, Trial & Ops** | `mcp-tunnel.mjs` | Launch authenticated MCP Streamable HTTP tunnel | `pnpm mcp:tunnel` |
 | **Demo, Trial & Ops** | `report-trial.mjs`, `report-pilot-rehearsal.ps1`, `start-report-trial.cmd` | Run guided pilot/trial workflow rehearsals | — |

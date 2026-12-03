@@ -778,6 +778,9 @@ export function auditDeckPreflight(
   for (const s of visible) {
     const hashes = new Set<string>();
     if (s.visualData?.mediaMeta?.assetSha256) hashes.add(s.visualData.mediaMeta.assetSha256);
+    for (const it of s.items ?? []) {
+      if (it.imageAssetSha256) hashes.add(it.imageAssetSha256);
+    }
     for (const h of s.reference?.images ?? []) {
       if (h) hashes.add(h);
     }
@@ -860,7 +863,7 @@ export function auditDeckPreflight(
   const brandConsistency = visible.length
     ? clamp10((hasMasterOrBrand ? 10 : 8) - (totalContrastFailures > 0 ? 2 : 0) - countCode('TEXT_COLLISION') * 1)
     : 0;
-  const missingImages = visible.filter((s) => (s.template?.id === 'image' || s.layout === 'photo-full-bleed') && !s.visualData?.mediaMeta?.assetSha256 && !s.reference?.images?.length).length;
+  const missingImages = visible.filter((s) => (s.template?.id === 'image' || s.layout === 'photo-full-bleed') && !s.visualData?.mediaMeta?.assetSha256 && !s.reference?.images?.length && !s.items?.some((it) => Boolean(it.imageAssetSha256))).length;
   const exportReliability = visible.length
     ? clamp10(10 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5 - missingImages * 1.5)
     : 0;

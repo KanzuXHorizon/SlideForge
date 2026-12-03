@@ -111,7 +111,7 @@ const archetypeGuidance: Record<TemplateArchetype, Pick<TemplateDefinition, 'whe
     copyBudgets: { titleChars: 80, bodyChars: 140, maxWords: 85 },
   },
   media: {
-    whenToUse: 'Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.',
+    whenToUse: 'Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.',
     avoidWhen: 'Inserting irrelevant decorative stock placeholders.',
     supportedLayouts: ['default', 'split-left', 'split-right'],
     dataFields: ['title', 'body', 'items', 'reference.images', 'visualData.mediaMeta'],
@@ -171,7 +171,23 @@ const templateOverrides: Partial<Record<TemplateChoice['id'], Partial<TemplateDe
     copyBudgets: { titleChars: 68, bodyChars: 160, maxWords: 65 },
     engineNotes: [
       'Requires a verified visualData.mediaMeta.assetSha256 (or reference.images) imported via import_asset.',
+      'Supports 7 masks (`none`, `rounded`, `circle`, `arch`, `pill`, `diamond`, `hexagon`) on `photo-split-left` / `photo-split-right`.',
       'Never reuse the same non-logo image across slides in a deck (DUPLICATE_NON_LOGO_IMAGE).',
+    ],
+  },
+  textgrid_photos: {
+    engineNotes: [
+      'Supports 2-6 example/use-case items with per-item `items[].imageAssetSha256` and `items[].imageMask` (`none`, `rounded`, `circle`, `arch`, `pill`, `diamond`, `hexagon`).',
+    ],
+  },
+  collage: {
+    engineNotes: [
+      '3 or 4 items automatically compose an asymmetric magazine mosaic; 2, 5, or 6 items compose a balanced multi-image grid.',
+    ],
+  },
+  team: {
+    engineNotes: [
+      'Defaults to circular portrait masks (`circle`) when `items[].imageAssetSha256` or `reference.images[]` are supplied.',
     ],
   },
   textBoxGrid: {

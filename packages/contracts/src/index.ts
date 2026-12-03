@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { artDirectionSchema } from './presentation.js';
 import { reportSourceSchema } from './report-source.js';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
-import { visualDataSchema } from './visuals.js';
+import { imageMaskSchema, visualDataSchema } from './visuals.js';
+export { imageMaskSchema };
+export type { ImageMask } from './visuals.js';
 import {
   chartStyleSchema,
   commandSchema,

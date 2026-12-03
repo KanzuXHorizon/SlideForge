@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { motionTimelineSchema, transitionSchema } from './motion.js';
-import { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
+import { diagramDataSchema, imageMaskSchema, tableDataSchema, visualDataSchema } from './visuals.js';
 import { chartCategoryPattern, chartRowLimits, displayTextPattern } from './chart-rows.js';
 import { linkedStatisticModes } from './linked-statistic.js';
 import { reportSourceSchema } from './report-source.js';
@@ -89,6 +89,8 @@ export const smartItemsSchema = z.array(z.strictObject({
   badge: displayText.max(40).optional(),
   state: z.enum(['default', 'active', 'muted', 'before', 'after']).optional(),
   accentColor: hexColor.optional(),
+  imageAssetSha256: sha256.optional(),
+  imageMask: imageMaskSchema.optional(),
 })).max(10).refine((items) => new Set(items.map(({ id }) => id)).size === items.length, 'Item identities must be unique.');
 
 export const rectGeometrySchema = z.strictObject({

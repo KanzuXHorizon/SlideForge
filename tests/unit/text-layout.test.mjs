@@ -10,6 +10,7 @@ import { Studio } from '../../packages/service/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
 import { compileVisualTemplate, getIconMeta, iconMarks, resolveRoleIcon, searchIcons } from '../../packages/visuals/dist/index.js';
+import { detectImageMime, isWatermarkFreeCandidate, parseArgs, scoreCandidate } from '../../scripts/fetch-stock-image.mjs';
 
 test('linked KPI modes ignore gaps, preserve zero and avoid rebinding a renamed or ambiguous source', () => {
   const data = {
@@ -1726,4 +1727,135 @@ test('critiqueSlideDesign detects GENERIC_TOPIC_TITLE and OVERCROWDED_CANVAS per
   assert.ok(measureSceneGeometry(crowdedScene).contentCoverage > 0.84);
   const crowdedCritique = critiqueSlideDesign(crowdedSlide, crowdedScene, [], 'en-US');
   assert.ok(crowdedCritique.issues.some((i) => i.code === 'OVERCROWDED_CANVAS' && i.severity === 'warning'));
+});
+
+test('image masks, multi-image use-case grids, asymmetric collage mosaic, and team circular portraits render cleanly', () => {
+  const hash1 = '1'.repeat(64);
+  const hash2 = '2'.repeat(64);
+  const hash3 = '3'.repeat(64);
+  const hash4 = '4'.repeat(64);
+  const resolver = (sha) => ({ mime: 'image/png', base64: Buffer.from(`img-${sha.slice(0, 4)}`).toString('base64') });
+
+  // 1. All 7 mask shapes emit valid SVG clipPath geometry on photo-split-left
+  const maskExpectations = [
+    ['circle', /<clipPath id="mask-c-\d+"><circle /],
+    ['pill', /<clipPath id="mask-p-\d+"><rect [^>]*rx="/],
+    ['arch', /<clipPath id="mask-a-\d+"><path d="M /],
+    ['diamond', /<clipPath id="mask-d-\d+"><polygon points="/],
+    ['hexagon', /<clipPath id="mask-h-\d+"><polygon points="/],
+    ['rounded', /<clipPath id="mask-r-\d+"><rect [^>]*rx="/],
+    ['none', /<image /],
+  ];
+  for (const [mask, pattern] of maskExpectations) {
+    const splitSlide = {
+      title: `Editorial split with ${mask} mask`,
+      body: 'Framing story beside high-resolution imagery.',
+      rows: [],
+      template: { id: 'image' },
+      layout: 'photo-split-left',
+      visualData: { mediaMeta: { assetSha256: hash1, fit: 'cover', mask } },
+    };
+    const scene = compileSlide(splitSlide, planSlide(splitSlide, 'sans'), 'en-US', { id: 'editorial-premium' });
+    const svg = renderSvg(scene, resolver);
+    assert.match(svg, pattern, `Expected clipPath pattern for mask=${mask}`);
+  }
+
+  // 2. Multi-image textgrid_photos with per-item imageAssetSha256 & imageMask + two-tier captions
+  const multiUseCaseSlide = {
+    title: 'Four field deployments across distinct environments',
+    body: '',
+    rows: [],
+    template: { id: 'textgrid_photos' },
+    items: [
+      { id: '40000000-0000-4000-8000-000000000001', title: 'Coastal Sensor', body: 'Salt-spray telemetry node.', imageAssetSha256: hash1, imageMask: 'circle' },
+      { id: '40000000-0000-4000-8000-000000000002', title: 'Alpine Relay', body: 'Solar-powered ridge station.', imageAssetSha256: hash2, imageMask: 'arch' },
+      { id: '40000000-0000-4000-8000-000000000003', title: 'Urban Roof', body: 'Sub-millisecond city mesh.', imageAssetSha256: hash3, imageMask: 'diamond' },
+      { id: '40000000-0000-4000-8000-000000000004', title: 'Lab Rig', body: 'Automated calibration bench.', imageAssetSha256: hash4, imageMask: 'hexagon' },
+    ],
+  };
+  const multiScene = compileSlide(multiUseCaseSlide, planSlide(multiUseCaseSlide, 'sans'), 'en-US', { id: 'modern-technology' });
+  const multiSvg = renderSvg(multiScene, resolver);
+  assert.equal((multiSvg.match(/<image /g) ?? []).length, 4);
+  assert.match(multiSvg, /mask-c-/);
+  assert.match(multiSvg, /mask-a-/);
+  assert.match(multiSvg, /mask-d-/);
+  assert.match(multiSvg, /mask-h-/);
+  assert.equal(inspectTextGeometry(multiScene).length, 0);
+
+  // 3. Asymmetric 3-item collage mosaic gives item[0] full height hero column
+  const mosaicSlide = {
+    title: 'Product hardware and workshop highlights',
+    body: '',
+    rows: [],
+    template: { id: 'collage' },
+    items: [
+      { id: '50000000-0000-4000-8000-000000000001', title: 'Primary Rig', body: 'Hero enclosure assembly.', imageAssetSha256: hash1 },
+      { id: '50000000-0000-4000-8000-000000000002', title: 'Optical Array', body: 'Dual-lens calibration.', imageAssetSha256: hash2 },
+      { id: '50000000-0000-4000-8000-000000000003', title: 'Field Kit', body: 'Portable ruggedized case.', imageAssetSha256: hash3 },
+    ],
+  };
+  const mosaicScene = compileSlide(mosaicSlide, planSlide(mosaicSlide, 'sans'), 'en-US', { id: 'minimal-swiss' });
+  const mosaicImages = mosaicScene.marks.filter((m) => m.kind === 'image');
+  assert.equal(mosaicImages.length, 3);
+  assert.ok(mosaicImages[0].height > mosaicImages[1].height * 1.5, 'Expected left hero tile taller than right stacked tiles');
+
+  // 4. Team template defaults to circular portrait clipPath
+  const teamSlide = {
+    title: 'Core research leads',
+    body: '',
+    rows: [],
+    template: { id: 'team' },
+    items: [
+      { id: '60000000-0000-4000-8000-000000000001', title: 'Dr. Minh Tran', body: 'Lead Systems Architect', imageAssetSha256: hash1 },
+      { id: '60000000-0000-4000-8000-000000000002', title: 'Elena Novak', body: 'Design Systems Lead', imageAssetSha256: hash2 },
+    ],
+  };
+  const teamSvg = renderSvg(compileSlide(teamSlide, planSlide(teamSlide, 'sans'), 'en-US', { id: 'editorial-premium' }), resolver);
+  assert.equal((teamSvg.match(/<clipPath id="mask-c-/g) ?? []).length, 2);
+});
+
+test('stock image helper filters watermarks, detects image signatures, and EN/VI icon synonyms resolve', () => {
+  assert.equal(isWatermarkFreeCandidate({
+    downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg',
+    width: 1920,
+    height: 1080,
+    mime: 'image/jpeg',
+    title: 'Modern glass bridge',
+  }, { minWidth: 800, orientation: 'landscape' }), true);
+
+  assert.equal(isWatermarkFreeCandidate({
+    downloadUrl: 'https://www.shutterstock.com/image-photo/bridge-123.jpg',
+    width: 1920,
+    height: 1080,
+    mime: 'image/jpeg',
+  }), false);
+
+  assert.equal(isWatermarkFreeCandidate({
+    downloadUrl: 'https://example.org/portrait.jpg',
+    width: 900,
+    height: 1400,
+    mime: 'image/jpeg',
+  }, { orientation: 'landscape' }), false);
+
+  assert.ok(
+    scoreCandidate({ width: 1920, height: 1080, license: 'CC0' }, { orientation: 'landscape' })
+    > scoreCandidate({ width: 900, height: 800, license: 'CC-BY' }, { orientation: 'landscape' }),
+  );
+
+  assert.equal(detectImageMime(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])), 'image/jpeg');
+  assert.equal(detectImageMime(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])), 'image/png');
+  assert.equal(detectImageMime(Buffer.from('RIFF1234WEBP', 'ascii')), 'image/webp');
+  assert.equal(detectImageMime(Buffer.from('<svg></svg>', 'utf8')), undefined);
+
+  const parsed = parseArgs(['--query', 'sustainable city', '--count', '3', '--orientation', 'landscape', '--dry-run']);
+  assert.equal(parsed.query, 'sustainable city');
+  assert.equal(parsed.count, 3);
+  assert.equal(parsed.dryRun, true);
+
+  // Verify expanded EN & VI icon synonyms resolve to valid Lucide icons
+  for (const query of ['ai', 'trí tuệ nhân tạo', 'tài chính', 'y tế', 'ra mắt', 'toàn cầu', 'chất lượng', 'rủi ro']) {
+    const matches = searchIcons(query);
+    assert.ok(matches.length >= 1, `Expected icon match for "${query}"`);
+    assert.ok(getIconMeta(matches[0].id), `Icon "${matches[0].id}" missing metadata`);
+  }
 });

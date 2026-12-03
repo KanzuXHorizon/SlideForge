@@ -100,10 +100,42 @@ function svgMark(mark: Mark, resolveImage: ImageResolver, motion: TargetValues |
         defs.push(`<clipPath id="${cid}"><rect x="${mark.crop.x}" y="${mark.crop.y}" width="${mark.crop.width}" height="${mark.crop.height}"/></clipPath>`);
         return `<g clip-path="url(#${cid})">${img}</g>`;
       }
-      if (mark.maskCircle) {
+      const shape = mark.maskShape ?? (mark.maskCircle ? 'circle' : undefined);
+      if (shape === 'circle') {
         const cid = `mask-c-${index}`;
         const r = Math.min(mark.width, mark.height) / 2;
         defs.push(`<clipPath id="${cid}"><circle cx="${mark.x + mark.width / 2}" cy="${mark.y + mark.height / 2}" r="${r}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      if (shape === 'pill') {
+        const cid = `mask-p-${index}`;
+        const r = Math.min(mark.width, mark.height) / 2;
+        defs.push(`<clipPath id="${cid}"><rect x="${mark.x}" y="${mark.y}" width="${mark.width}" height="${mark.height}" rx="${r}" ry="${r}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      if (shape === 'arch') {
+        const cid = `mask-a-${index}`;
+        const rx = mark.width / 2;
+        const ry = Math.min(mark.width / 2, mark.height * 0.48);
+        const d = `M ${mark.x} ${mark.y + mark.height} L ${mark.x} ${mark.y + ry} A ${rx} ${ry} 0 0 1 ${mark.x + mark.width} ${mark.y + ry} L ${mark.x + mark.width} ${mark.y + mark.height} Z`;
+        defs.push(`<clipPath id="${cid}"><path d="${d}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      if (shape === 'diamond') {
+        const cid = `mask-d-${index}`;
+        const cx = mark.x + mark.width / 2;
+        const cy = mark.y + mark.height / 2;
+        const pts = `${cx},${mark.y} ${mark.x + mark.width},${cy} ${cx},${mark.y + mark.height} ${mark.x},${cy}`;
+        defs.push(`<clipPath id="${cid}"><polygon points="${pts}"/></clipPath>`);
+        return `<g clip-path="url(#${cid})">${img}</g>`;
+      }
+      if (shape === 'hexagon') {
+        const cid = `mask-h-${index}`;
+        const cx = mark.x + mark.width / 2;
+        const yTop = mark.y + mark.height * 0.25;
+        const yBot = mark.y + mark.height * 0.75;
+        const pts = `${cx},${mark.y} ${mark.x + mark.width},${yTop} ${mark.x + mark.width},${yBot} ${cx},${mark.y + mark.height} ${mark.x},${yBot} ${mark.x},${yTop}`;
+        defs.push(`<clipPath id="${cid}"><polygon points="${pts}"/></clipPath>`);
         return `<g clip-path="url(#${cid})">${img}</g>`;
       }
       if (mark.maskRadius) {

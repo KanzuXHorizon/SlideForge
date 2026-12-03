@@ -217,7 +217,8 @@ function addMark(
       const data = png
         ? `data:image/png;base64,${png.toString('base64')}`
         : `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
-      const picture = { objectName, data, altText: mark.alt };
+      const rounding = mark.maskCircle || mark.maskShape === 'circle' || mark.maskShape === 'pill' ? { rounding: true } : {};
+      const picture = { objectName, data, altText: mark.alt, ...rounding };
       if (mark.fit === 'cover') {
         page.addImage({
           ...picture,

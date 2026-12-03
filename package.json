@@ -35,6 +35,7 @@
     "bench": "node tests/performance/bench.mjs",
     "demo": "node scripts/demo.mjs",
     "demo:report": "node scripts/report-demo.mjs",
+    "image:fetch": "node scripts/fetch-stock-image.mjs",
     "polish:audit": "node scripts/polish-audit.mjs",
     "local-data": "node apps/cli/dist/index.js",
     "mcp:stdio": "node apps/mcp-server/dist/index.js",

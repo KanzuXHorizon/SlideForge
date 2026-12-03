@@ -16,6 +16,99 @@ import {
   type SlideThemeSpec,
 } from './shared.js';
 
+function resolveMaskProps(
+  mask: string | undefined,
+  radius: number,
+): { maskRadius?: number; maskCircle?: boolean; maskShape?: 'circle' | 'arch' | 'pill' | 'diamond' | 'hexagon' } {
+  switch (mask) {
+    case 'rounded':
+      return { maskRadius: Math.max(radius, 14) };
+    case 'circle':
+      return { maskCircle: true, maskShape: 'circle' };
+    case 'arch':
+    case 'pill':
+    case 'diamond':
+    case 'hexagon':
+      return { maskShape: mask };
+    default:
+      return {};
+  }
+}
+
+function renderMediaTile(
+  marks: Mark[],
+  rect: Rect,
+  item: { title: string; body: string; imageAssetSha256?: string; imageMask?: string },
+  attachedSha: string | undefined,
+  mask: string | undefined,
+  fit: 'contain' | 'cover',
+  crop: Rect | undefined,
+  badge: string,
+  theme: SlideThemeSpec,
+  bg: string,
+  radius: number,
+) {
+  marks.push(surfaceBox(rect, theme, 'artwork'));
+  const hasSubBody = Boolean(item.title?.trim() && item.body?.trim() && item.title.trim() !== item.body.trim());
+  const captionH = hasSubBody ? 108 : 76;
+  const imgPad = 20;
+  const maxImgW = Math.max(64, rect.width - imgPad * 2);
+  const maxImgH = Math.max(64, rect.height - imgPad - captionH);
+  const isSymmetricShape = mask === 'circle' || mask === 'diamond';
+  const imgW = isSymmetricShape ? Math.min(maxImgW, maxImgH) : maxImgW;
+  const imgH = isSymmetricShape ? imgW : maxImgH;
+  const imgX = rect.x + Math.round((rect.width - imgW) / 2);
+  const imgY = rect.y + imgPad + (isSymmetricShape ? Math.round((maxImgH - imgH) / 2) : 0);
+
+  if (attachedSha) {
+    marks.push({
+      kind: 'image',
+      targetId: 'artwork',
+      assetSha256: attachedSha,
+      x: imgX,
+      y: imgY,
+      width: imgW,
+      height: imgH,
+      crop,
+      fit,
+      ...resolveMaskProps(mask, radius),
+    });
+  } else {
+    const placeholderBg = theme.accentSoft;
+    marks.push({
+      kind: 'rect',
+      x: imgX,
+      y: imgY,
+      width: imgW,
+      height: imgH,
+      radius: isSymmetricShape ? Math.round(imgW / 2) : (theme.surfaceStyle === 'swiss-sharp' ? 0 : 12),
+      fill: placeholderBg,
+      targetId: 'artwork',
+    });
+    marks.push(makeText(badge, imgX + imgW / 2, imgY + imgH / 2 + 8, 22, {
+      align: 'middle',
+      weight: 700,
+      fill: contrastTextFor(placeholderBg),
+      maxWidth: Math.max(48, imgW - 28),
+      backgroundFill: placeholderBg,
+      targetId: 'artwork',
+    }));
+  }
+
+  if (hasSubBody) {
+    marks.push(makeText(item.title, rect.x + 24, rect.y + rect.height - 62, 22, {
+      weight: 700, maxWidth: rect.width - 48, fill: theme.ink, backgroundFill: bg, targetId: 'artwork',
+    }));
+    marks.push(makeText(item.body, rect.x + 24, rect.y + rect.height - 28, 20, {
+      weight: 400, maxWidth: rect.width - 48, fill: theme.muted, backgroundFill: bg, targetId: 'artwork',
+    }));
+  } else {
+    marks.push(makeText(item.body || item.title, rect.x + 24, rect.y + rect.height - 32, 22, {
+      weight: 600, maxWidth: rect.width - 48, fill: theme.ink, backgroundFill: bg, targetId: 'artwork',
+    }));
+  }
+}
+
 export function evaluateCalculator(calc: NonNullable<NonNullable<Slide['visualData']>['calculator']>): { value: number | null; error?: string } {
   const a = calc.inputs[0]?.value ?? 0;
   const b = calc.inputs[1]?.value ?? 0;
@@ -354,31 +447,35 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
   }
   if (id === 'image' && (slide.layout === 'photo-split-left' || slide.layout === 'photo-split-right')) {
     const meta = slide.visualData?.mediaMeta;
-    const sha = meta?.assetSha256 ?? slide.reference?.images?.[0];
+    const sha = meta?.assetSha256 ?? slide.items?.[0]?.imageAssetSha256 ?? slide.reference?.images?.[0];
     const caption = meta?.caption ?? slide.items?.[0]?.body ?? slide.items?.[0]?.title ?? '';
     const hasCaption = Boolean(caption.trim());
     const imgH = hasCaption ? Math.max(120, slot.height - 52) : slot.height;
-    const maskRadius = meta?.mask === 'rounded' ? radius : undefined;
-    const maskCircle = meta?.mask === 'circle' ? true : undefined;
+    const effectiveMask = meta?.mask ?? slide.items?.[0]?.imageMask;
+    const maskProps = resolveMaskProps(effectiveMask, radius);
+    const isSymmetric = effectiveMask === 'circle' || effectiveMask === 'diamond';
+    const imgW = isSymmetric ? Math.min(slot.width, imgH) : slot.width;
+    const finalH = isSymmetric ? imgW : imgH;
+    const imgX = slot.x + Math.round((slot.width - imgW) / 2);
+    const imgY = slot.y + (isSymmetric ? Math.round((imgH - finalH) / 2) : 0);
     const marks: Mark[] = [];
     if (sha) {
       marks.push({
         kind: 'image',
         targetId: 'artwork',
         assetSha256: sha,
-        x: slot.x,
-        y: slot.y,
-        width: slot.width,
-        height: imgH,
+        x: imgX,
+        y: imgY,
+        width: imgW,
+        height: finalH,
         crop: meta?.crop,
         fit: meta?.fit ?? 'cover',
-        maskRadius,
-        maskCircle,
+        ...maskProps,
       });
     } else {
-      marks.push(surfaceBox({ x: slot.x, y: slot.y, width: slot.width, height: imgH }, theme, 'artwork'));
-      marks.push(makeText(meta?.alt ?? (vi ? 'Hình ảnh biên tập' : 'Editorial Media'), slot.x + slot.width / 2, slot.y + imgH / 2 + 10, 26, {
-        align: 'middle', weight: 600, maxWidth: slot.width - 64, fill: theme.muted, backgroundFill: bg, targetId: 'artwork', textRole: 'chart',
+      marks.push(surfaceBox({ x: imgX, y: imgY, width: imgW, height: finalH }, theme, 'artwork'));
+      marks.push(makeText(meta?.alt ?? (vi ? 'Hình ảnh biên tập' : 'Editorial Media'), imgX + imgW / 2, imgY + finalH / 2 + 10, 26, {
+        align: 'middle', weight: 600, maxWidth: Math.max(64, imgW - 64), fill: theme.muted, backgroundFill: bg, targetId: 'artwork', textRole: 'chart',
       }));
     }
     if (hasCaption) {
@@ -388,8 +485,55 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
     }
     return marks;
   }
+  if (id === 'collage' && (slide.items?.length === 3 || slide.items?.length === 4)) {
+    const items = slide.items;
+    const gap = 24;
+    const meta = slide.visualData?.mediaMeta;
+    const marks: Mark[] = [];
+    const rects: Rect[] = items.length === 3
+      ? (() => {
+          const leftW = Math.round((slot.width - gap) * 0.52);
+          const rightW = slot.width - leftW - gap;
+          const rightH = Math.round((slot.height - gap) / 2);
+          return [
+            { x: slot.x, y: slot.y, width: leftW, height: slot.height },
+            { x: slot.x + leftW + gap, y: slot.y, width: rightW, height: rightH },
+            { x: slot.x + leftW + gap, y: slot.y + rightH + gap, width: rightW, height: slot.height - rightH - gap },
+          ];
+        })()
+      : (() => {
+          const leftW = Math.round((slot.width - gap) * 0.48);
+          const rightW = slot.width - leftW - gap;
+          const topH = Math.round((slot.height - gap) * 0.52);
+          const botH = slot.height - topH - gap;
+          const halfRightW = Math.round((rightW - gap) / 2);
+          return [
+            { x: slot.x, y: slot.y, width: leftW, height: slot.height },
+            { x: slot.x + leftW + gap, y: slot.y, width: rightW, height: topH },
+            { x: slot.x + leftW + gap, y: slot.y + topH + gap, width: halfRightW, height: botH },
+            { x: slot.x + leftW + gap + halfRightW + gap, y: slot.y + topH + gap, width: rightW - halfRightW - gap, height: botH },
+          ];
+        })();
+    items.forEach((it, i) => {
+      const attachedSha = it.imageAssetSha256 ?? (i === 0 ? meta?.assetSha256 : undefined) ?? slide.reference?.images?.[i];
+      renderMediaTile(
+        marks,
+        rects[i]!,
+        it,
+        attachedSha,
+        it.imageMask ?? meta?.mask ?? 'rounded',
+        meta?.fit ?? 'cover',
+        i === 0 ? meta?.crop : undefined,
+        it.title,
+        theme,
+        bg,
+        radius,
+      );
+    });
+    return marks;
+  }
   if (id === 'image' || id === 'collage' || id === 'textgrid_photos' || id === 'textgrid_carousel' || id === 'logogrid' || id === 'team' || id === 'long_bio' || id === 'contactus' || id === 'video') {
-    const items = (slide.items ?? []).slice(0, id === 'collage' ? 6 : id === 'image' || id === 'video' || id === 'long_bio' || id === 'contactus' ? 2 : 4);
+    const items = (slide.items ?? []).slice(0, id === 'collage' || id === 'textgrid_photos' ? 6 : id === 'image' || id === 'video' || id === 'long_bio' || id === 'contactus' ? 2 : 4);
     const cols = id === 'image' || id === 'video' ? 1 : id === 'long_bio' || id === 'contactus' ? 2 : Math.min(3, Math.max(2, items.length));
     const gap = 24;
     const w = (slot.width - gap * (cols - 1)) / cols;
@@ -401,32 +545,28 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
       const it = items[i] ?? { id: String(i), title: id, body: vi ? 'Chú thích phương tiện' : 'Media caption' };
       const x = slot.x + (i % cols) * (w + gap);
       const y = slot.y + Math.floor(i / cols) * (h + gap);
-      marks.push(surfaceBox({ x, y, width: w, height: h }, theme, 'artwork'));
-      const attachedSha = (i === 0 ? meta?.assetSha256 : undefined) ?? slide.reference?.images?.[i];
-      if (attachedSha) {
-        marks.push({
-          kind: 'image', targetId: 'artwork', assetSha256: attachedSha,
-          x: x + 20, y: y + 20, width: w - 40, height: Math.max(64, h - 104),
-          crop: i === 0 ? meta?.crop : undefined,
-          fit: i === 0 ? (meta?.fit ?? 'cover') : undefined,
-          maskRadius: i === 0 && meta?.mask === 'rounded' ? radius : undefined,
-          maskCircle: i === 0 && meta?.mask === 'circle' ? true : undefined,
-        });
-      } else {
-        const placeholderBg = theme.accentSoft;
-        marks.push({ kind: 'rect', x: x + 20, y: y + 20, width: w - 40, height: Math.max(64, h - 104), radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: placeholderBg, targetId: 'artwork' });
-        const badge = id === 'video'
-          ? (vi ? '▶ Ảnh bìa video cục bộ' : '▶ Local Video Poster')
-          : id === 'logogrid'
-            ? (vi ? 'Vị trí biểu trưng' : 'Logo Slot')
-            : id === 'team'
-              ? (vi ? 'Chân dung' : 'Portrait')
-              : it.title;
-        marks.push(makeText(badge, x + w / 2, y + Math.max(64, h - 104) / 2 + 28, 24, {
-          align: 'middle', weight: 700, fill: contrastTextFor(placeholderBg), maxWidth: w - 64, backgroundFill: placeholderBg, targetId: 'artwork',
-        }));
-      }
-      marks.push(makeText(it.body || it.title, x + 24, y + h - 32, 22, { weight: 600, maxWidth: w - 48, fill: theme.ink, backgroundFill: bg, targetId: 'artwork' }));
+      const attachedSha = it.imageAssetSha256 ?? (i === 0 ? meta?.assetSha256 : undefined) ?? slide.reference?.images?.[i];
+      const badge = id === 'video'
+        ? (vi ? '▶ Ảnh bìa video cục bộ' : '▶ Local Video Poster')
+        : id === 'logogrid'
+          ? (vi ? 'Vị trí biểu trưng' : 'Logo Slot')
+          : id === 'team'
+            ? (vi ? 'Chân dung' : 'Portrait')
+            : it.title;
+      const defaultMask = id === 'team' ? 'circle' : undefined;
+      renderMediaTile(
+        marks,
+        { x, y, width: w, height: h },
+        it,
+        attachedSha,
+        it.imageMask ?? meta?.mask ?? defaultMask,
+        meta?.fit ?? 'cover',
+        i === 0 ? meta?.crop : undefined,
+        badge,
+        theme,
+        bg,
+        radius,
+      );
     }
     return marks;
   }

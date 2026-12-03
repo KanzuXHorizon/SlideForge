@@ -415,7 +415,7 @@ export function compileSlide(
     marks.push(...compileVisualTemplate(heroSlide, contentSlot, locale, theme));
   }
 
-  const mediaHandlesImages = new Set(['image', 'textgrid_photos', 'collage']).has(templateId);
+  const mediaHandlesImages = new Set(['image', 'textgrid_photos', 'collage', 'team', 'long_bio', 'textgrid_carousel', 'logogrid', 'contactus', 'video']).has(templateId);
   const images = ('coverArtwork' in resolvedPlan || mediaHandlesImages) ? [] : slide.reference?.images?.slice(0, 4) ?? [];
   const artworkTop = slide.rows.length && usesLegacyRowsChart(templateId)
     ? chartTop + 92 + Math.min(84 * slide.rows.length, 350)
