@@ -13,6 +13,7 @@ export type CompileContext = {
   brand?: NonNullable<Deck['theme']>['brand'];
   master?: NonNullable<Deck['theme']>['master'];
   reportKpi?: string;
+  assetDimensions?: ReadonlyMap<string, { width: number; height: number }>;
 };
 
 function headerChrome(
@@ -481,6 +482,17 @@ export function compileSlide(
         textRole: 'reference',
         targetId: 'footer',
       });
+    }
+  }
+  if (context.assetDimensions?.size) {
+    for (let i = 0; i < marks.length; i++) {
+      const mark = marks[i]!;
+      if (mark.kind === 'image' && (mark.intrinsicWidth === undefined || mark.intrinsicHeight === undefined)) {
+        const dims = context.assetDimensions.get(mark.assetSha256);
+        if (dims) {
+          marks[i] = { ...mark, intrinsicWidth: dims.width, intrinsicHeight: dims.height };
+        }
+      }
     }
   }
   return { width: 1920, height: 1080, title: slide.title || 'Blank slide', background, marks };

@@ -148,12 +148,62 @@ export function stackItemRange(layout?: string): { min: number; max: number } {
 }
 export type EditableShape = z.infer<typeof objectShapeSchema>;
 
+export const presentationModeSchema = z.enum(['live_talk', 'self_reading']);
+export type PresentationMode = z.infer<typeof presentationModeSchema>;
+export const exportTargetSchema = z.enum(['pptx', 'pdf', 'html', 'png', 'native']);
+export type ExportTarget = z.infer<typeof exportTargetSchema>;
+export const slidePurposeSchema = z.enum([
+  'hook', 'context', 'thesis', 'evidence', 'comparison', 'process',
+  'architecture', 'timeline', 'risk', 'decision', 'synthesis', 'closing',
+]);
+export type SlidePurpose = z.infer<typeof slidePurposeSchema>;
+export const evidenceTypeSchema = z.enum([
+  'metric', 'trend', 'comparison', 'process', 'topology', 'timeline', 'qualitative', 'missing',
+]);
+export type EvidenceType = z.infer<typeof evidenceTypeSchema>;
+export const focalPointSchema = z.enum([
+  'headline', 'number', 'chart', 'diagram', 'comparison', 'takeaway',
+]);
+export type FocalPoint = z.infer<typeof focalPointSchema>;
+export const slideDensitySchema = z.enum(['sparse', 'balanced', 'dense']);
+export type SlideDensity = z.infer<typeof slideDensitySchema>;
+export const missingDataStrategySchema = z.enum([
+  'none', 'qualitative_rephrase', 'mark_missing', 'target_placeholder',
+]);
+export type MissingDataStrategy = z.infer<typeof missingDataStrategySchema>;
+
+export const rawBriefRequestSchema = z.strictObject({
+  requestId,
+  brief: z.string().trim().min(10).max(8000),
+  locale: localeTagSchema.default('en-US'),
+  presentationMode: presentationModeSchema.optional(),
+  audience: z.string().max(120).optional(),
+  slideCount: z.number().int().min(3).max(20).optional(),
+  exportTarget: exportTargetSchema.optional(),
+  theme: themeSchema.optional(),
+  lockedTitles: z.array(deckTitle).max(20).optional(),
+  data: z.strictObject({
+    rows: rowsSchema.optional(),
+    metrics: z.array(z.strictObject({
+      label: displayText.max(80),
+      value: displayText.max(40),
+      baselineValue: displayText.max(40).optional(),
+      delta: displayText.max(40).optional(),
+      kind: z.enum(['achieved', 'target', 'baseline']).optional(),
+      note: displayText.max(120).optional(),
+    })).max(8).optional(),
+  }).optional(),
+});
+export type RawBriefRequest = z.infer<typeof rawBriefRequestSchema>;
+
 export const generationRequestSchema = z.strictObject({
   requestId,
   title: deckTitle,
   subtitle: slideBody.default(''),
   locale: localeTagSchema.default('en-US'),
   includeCover: z.boolean().optional(),
+  presentationMode: presentationModeSchema.optional(),
+  exportTarget: exportTargetSchema.optional(),
   theme: themeSchema.optional(),
   artDirection: artDirectionSchema.optional(),
   slides: z.array(z.strictObject({
@@ -161,6 +211,14 @@ export const generationRequestSchema = z.strictObject({
     body: slideBody.default(''),
     intent: z.enum(['auto', 'process', 'comparison', 'timeline', 'table', 'kpi', 'flowchart', 'statement', 'gantt', 'waterfall', 'cycle']).default('auto'),
     layout: z.string().max(64).optional(),
+    purpose: slidePurposeSchema.optional(),
+    evidenceType: evidenceTypeSchema.optional(),
+    focalPoint: focalPointSchema.optional(),
+    density: slideDensitySchema.optional(),
+    relationToPrev: z.string().max(160).optional(),
+    relationToNext: z.string().max(160).optional(),
+    exactTitleLocked: z.boolean().optional(),
+    missingDataStrategy: missingDataStrategySchema.optional(),
     rows: rowsSchema.default([]),
     notes: notesSchema.optional(),
     items: z.array(z.strictObject({ title: deckTitle, body: displayText.max(240).default('') })).max(8).default([]),

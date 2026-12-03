@@ -1,0 +1,64 @@
+{
+  "set": "dev",
+  "version": 1,
+  "description": "Development briefs for tuning deck-thinking, multi-candidate layout selection, copy distillation, and missing-data handling. Short, unprompted (no theme/layout specified).",
+  "briefs": [
+    {
+      "id": "dev-talk-en",
+      "locale": "en-US",
+      "category": "live_talk",
+      "brief": "Give a 6-minute lightning talk to product engineers on why post-incident reviews fail when teams hunt for a root cause instead of mapping contributing conditions. Include a quick opening hook, the core contrast between single-cause blame and systems mapping, a 4-step blameless review flow, and one concrete habit teams can try tomorrow.",
+      "lockedTitles": ["One habit to try tomorrow"],
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "dev-report-vi",
+      "locale": "vi-VN",
+      "category": "self_reading",
+      "brief": "Viết báo cáo tự đọc cho ban điều hành về tiến độ chuyển đổi hạ tầng thanh toán nội bộ quý 3. Đã hoàn thành di trú 3/4 dịch vụ cốt lõi; độ trễ p95 giảm từ 420ms xuống 185ms; tỷ lệ lỗi giao dịch hiện chưa có số liệu đối soát cuối tháng. Nêu rõ 2 rủi ro còn lại và quyết định cần phê duyệt để mở rộng sang đối tác ngân hàng.",
+      "exportTarget": "pdf"
+    },
+    {
+      "id": "dev-data-en",
+      "locale": "en-US",
+      "category": "data_deck",
+      "brief": "Prepare a self-reading data brief on support ticket deflection after launching our self-serve diagnostics tool. Verified monthly ticket volume: Jan 1420, Feb 1380, Mar 1190, Apr 980, May 910. Resolution time dropped from 18.4h to 11.2h. Customer satisfaction score for May is still pending survey close. Recommend whether to expand diagnostics to billing.",
+      "data": {
+        "rows": [
+          { "label": "Jan", "value": 1420 },
+          { "label": "Feb", "value": 1380 },
+          { "label": "Mar", "value": 1190 },
+          { "label": "Apr", "value": 980 },
+          { "label": "May", "value": 910 }
+        ],
+        "metrics": [
+          { "label": "Median resolution", "value": "11.2h", "baselineValue": "18.4h", "delta": "-39%", "kind": "achieved" },
+          { "label": "May CSAT", "value": "Pending", "kind": "target", "note": "Survey closes Friday" }
+        ]
+      },
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "dev-tech-vi",
+      "locale": "vi-VN",
+      "category": "technical_explainer",
+      "brief": "Giải thích kiến trúc hàng đợi sự kiện bất đồng bộ cho đội backend mới: luồng đi từ API Gateway qua Message Broker tới Worker Pool và Dead-Letter Queue, có nhánh kiểm tra idempotency trước khi ghi Database. So sánh công bằng giữa xử lý đồng bộ và bất đồng bộ, kèm điểm đánh đổi về độ phức tạp vận hành.",
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "dev-sparse-vi",
+      "locale": "vi-VN",
+      "category": "sparse_missing",
+      "brief": "Tạo deck 5 slide trình bày đề xuất chương trình cố vấn kỹ sư mới (onboarding mentorship). Chưa có số liệu ROI hay tỷ lệ giữ chân thực tế vì chương trình chưa chạy thử; chỉ có mục tiêu dự kiến giảm thời gian tự chủ công việc từ 12 tuần xuống 8 tuần và cần 6 mentor tình nguyện.",
+      "slideCount": 5,
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "dev-dense-en",
+      "locale": "en-US",
+      "category": "dense_content",
+      "brief": "Turn these dense workshop notes into a clean presentation for engineering managers: Code reviews stall when PRs exceed 600 lines because reviewers defer large diffs until end of day, context switching costs 20-30 minutes per interruption, and vague comments create multi-day ping-pong across time zones. Our proposed fix has four parts: enforce a 250-line soft cap with stacked PRs, establish two 90-minute daily review windows, adopt explicit comment prefixes (blocking, nit, question), and track median time-to-first-review weekly. Also cover two edge cases: emergency hotfixes bypass the soft cap with post-merge review, and cross-team schema changes require an architecture owner sign-off before coding.",
+      "exportTarget": "pptx"
+    }
+  ]
+}

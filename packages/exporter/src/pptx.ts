@@ -440,10 +440,36 @@ function filteredSceneMarks(slide: Slide, scene: ExportSlide['scene']) {
   const plot = targetBounds(scene).get('chart');
   const nativeRows = plot && !trendChartUsesShapes(slide) &&
     (grouped || (trend && named) || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
+  const chartContainer = nativeRows && plot
+    ? scene.marks.find((mark) =>
+      mark.targetId === 'chart'
+      && mark.kind === 'rect'
+      && !('barBase' in mark)
+      && !('barBaseY' in mark)
+      && mark.width >= plot.width * 0.85
+      && mark.height >= plot.height * 0.85)
+    : undefined;
+  const chartSource = nativeRows && plot
+    ? scene.marks.find((mark) =>
+      mark.targetId === 'chart'
+      && mark.kind === 'text'
+      && mark.align === 'end'
+      && mark.bounds.y < plot.y + 80)
+    : undefined;
   const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
   const table = !animatedTargets.has('table') ? scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid : undefined;
-  const filtered = scene.marks.filter((mark) => (mark.targetId !== 'chart' || !nativeRows) && !(table && mark.tableGridPart));
-  return { named, grouped, trend, plot, nativeRows, animatedTargets, table, filtered };
+  const filtered = scene.marks.filter((mark) =>
+    (mark.targetId !== 'chart' || !nativeRows || mark === chartContainer || mark === chartSource)
+    && !(table && mark.tableGridPart));
+  const chartPlot = plot && nativeRows && (chartContainer || chartSource)
+    ? {
+        x: plot.x + 12,
+        y: plot.y + (chartSource ? 52 : 16),
+        width: Math.max(120, plot.width - 24),
+        height: Math.max(120, plot.height - (chartSource ? 68 : 28)),
+      }
+    : plot;
+  return { named, grouped, trend, plot: chartPlot, nativeRows, animatedTargets, table, filtered };
 }
 
 export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes: boolean, resolve: (hash: string) => AssetBlob | undefined, locale: LocaleTag) {
@@ -572,6 +598,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         barDir: slide.template?.id === 'chart_column' ? 'col' : 'bar',
         barGrouping: 'clustered', displayBlanksAs: 'gap',
         showLegend: trend ? slide.chartStyle?.showLegend !== false : Boolean(grouped),
+        legendPos: 't',
         showValue: !trend, dataLabelFormatCode: 'General',
         ...(trend === 'line' ? { lineDataSymbol: 'circle' as const, lineDataSymbolSize: 5, lineSize: 2 } : {}),
         chartColors,

@@ -259,6 +259,73 @@ const UNTRANSLATED_VI_BOILERPLATE = [
   'Classic freeform authoring canvas',
 ] as const;
 
+export type SceneGeometryMetrics = {
+  contentCoverage: number;
+  whitespaceRatio: number;
+  bottomVoidRatio: number;
+  imageAspectMismatches: number;
+};
+
+export function measureSceneGeometry(scene: Scene): SceneGeometryMetrics {
+  const cols = 48;
+  const rows = 27;
+  const cellW = scene.width / cols;
+  const cellH = scene.height / rows;
+  const occupied = new Uint8Array(cols * rows);
+  let lowestContentY = 0;
+  let imageAspectMismatches = 0;
+
+  for (const mark of scene.marks) {
+    const bounds = markBounds(mark);
+    if (bounds.width <= 0 || bounds.height <= 0) continue;
+    if (mark.kind === 'rect' && (mark.targetId === 'bg' || (bounds.width >= scene.width * 0.96 && bounds.height >= scene.height * 0.96))) {
+      continue;
+    }
+    if (mark.kind === 'rect' && mark.targetId !== 'header' && bounds.height <= 8 && bounds.y < 180) {
+      continue;
+    }
+    if (mark.kind === 'image' && mark.targetId !== 'brand-logo' && mark.fit !== 'cover' && mark.intrinsicWidth && mark.intrinsicHeight) {
+      const intrinsicRatio = mark.intrinsicWidth / mark.intrinsicHeight;
+      const boxRatio = bounds.width / bounds.height;
+      const distortion = Math.max(intrinsicRatio / boxRatio, boxRatio / intrinsicRatio);
+      if (distortion > 1.45) {
+        imageAspectMismatches += 1;
+      }
+    }
+
+    const x0 = Math.max(0, Math.floor(bounds.x / cellW));
+    const y0 = Math.max(0, Math.floor(bounds.y / cellH));
+    const x1 = Math.min(cols - 1, Math.floor((bounds.x + bounds.width - 0.01) / cellW));
+    const y1 = Math.min(rows - 1, Math.floor((bounds.y + bounds.height - 0.01) / cellH));
+    for (let ry = y0; ry <= y1; ry++) {
+      for (let rx = x0; rx <= x1; rx++) {
+        occupied[ry * cols + rx] = 1;
+      }
+    }
+
+    if (mark.targetId !== 'footer' && mark.targetId !== 'master:footer') {
+      lowestContentY = Math.max(lowestContentY, bounds.y + bounds.height);
+    }
+  }
+
+  let count = 0;
+  for (let i = 0; i < occupied.length; i++) {
+    count += occupied[i]!;
+  }
+  const contentCoverage = Number((count / occupied.length).toFixed(3));
+  const whitespaceRatio = Number((1 - contentCoverage).toFixed(3));
+  const bottomVoidRatio = lowestContentY > 0
+    ? Number(Math.max(0, Math.min(1, (scene.height - lowestContentY) / scene.height)).toFixed(3))
+    : 1;
+
+  return {
+    contentCoverage,
+    whitespaceRatio,
+    bottomVoidRatio,
+    imageAspectMismatches,
+  };
+}
+
 export function critiqueSlideDesign(
   slide: Slide,
   scene: Scene,
@@ -406,12 +473,33 @@ export function critiqueSlideDesign(
     });
   }
 
+  const geometry = measureSceneGeometry(scene);
+  const tplId = slide.template?.id ?? 'standard';
+  const exemptSparseSlide = tplId === 'title' || tplId === 'cover' || tplId === 'section' || tplId === 'headline2'
+    || tplId === 'user_testimonial' || slide.layout === 'photo-full-bleed' || slide.layout === 'manifesto';
+  if (!exemptSparseSlide && geometry.bottomVoidRatio > 0.45 && geometry.contentCoverage < 0.28) {
+    issues.push({
+      category: 'design',
+      severity: 'warning',
+      code: 'BOTTOM_VOID_IMBALANCE',
+      message: `Content leaves ${Math.round(geometry.bottomVoidRatio * 100)}% unused bottom canvas (${Math.round(geometry.contentCoverage * 100)}% coverage).`,
+      suggestion: 'Scale visuals vertically, add an interpretive callout/visual split, or choose a balanced bento/split composition.',
+    });
+  }
+  if (geometry.imageAspectMismatches > 0) {
+    issues.push({
+      category: 'design',
+      severity: 'warning',
+      code: 'IMAGE_ASPECT_MISMATCH',
+      message: `${geometry.imageAspectMismatches} image frame(s) distort the asset aspect ratio beyond 1.45x.`,
+      suggestion: 'Set fit="cover" with balanced framing or match the image frame aspect ratio to the source asset.',
+    });
+  }
+
   const contrastFailures = quality.diagnostics.filter((d) => d.code === 'CONTRAST_FAILURE').length;
   const overflowIssues = quality.diagnostics.filter(
     (d) => d.code === 'LAYOUT_OVERFLOW' || d.code === 'SAFE_AREA_VIOLATION' || d.code === 'TEXT_COLLISION',
   ).length;
-
-  const tplId = slide.template?.id ?? 'standard';
   const recommendedVariants: Array<'default' | 'split-left' | 'split-right'> = SPLIT_FRIENDLY_ARCHETYPES.has(tplId)
     ? ['default', 'split-left', 'split-right']
     : ['default'];
@@ -431,7 +519,7 @@ export function critiqueSlideDesign(
   };
 }
 
-function buildFingerprint(slide: Slide, scene: Scene): CompositionFingerprint {
+export function buildFingerprint(slide: Slide, scene: Scene): CompositionFingerprint {
   const tplId: string = slide.template?.id ?? 'standard';
   const layout = slide.layout ?? 'default';
   const isCover = tplId === 'title' || tplId === 'cover' || tplId === 'section' || tplId === 'conclusion' || layout === 'cover' || layout === 'center';

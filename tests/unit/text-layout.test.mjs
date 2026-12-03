@@ -5,7 +5,7 @@ import { linkedStatisticValue } from '../../packages/contracts/dist/index.js';
 import { measureText } from '../../packages/design-tokens/dist/index.js';
 import { planSlide } from '../../packages/layout/dist/index.js';
 import { inspectTextGeometry } from '../../packages/scene/dist/index.js';
-import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDesign } from '../../packages/quality/dist/index.js';
+import { contrastRatio, inspectSceneQuality, auditDeckPreflight, critiqueSlideDesign, measureSceneGeometry } from '../../packages/quality/dist/index.js';
 import { Studio } from '../../packages/service/dist/index.js';
 import { compileSlide } from '../../packages/service/dist/compile.js';
 import { renderSvg } from '../../packages/renderer/dist/index.js';
@@ -1452,4 +1452,48 @@ test('user_testimonial and compare-clean hug compact content height cleanly', ()
   const cards = cmpScene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.width > 700 && m.height > 100);
   assert.equal(cards.length, 2);
   assert.ok(cards[0].height <= 340, `Expected hugged compare-clean card <= 340px, got ${cards[0].height}`);
+});
+
+test('measureSceneGeometry, BOTTOM_VOID_IMBALANCE, and IMAGE_ASPECT_MISMATCH calibrate density and framing', () => {
+  const sparseBody = {
+    id: 'sparse-citations',
+    title: 'References',
+    body: 'Two brief citations.',
+    rows: [],
+    template: { id: 'citation-list' },
+    visualData: {
+      citations: [
+        { key: '[1]', authors: 'Nguyen, A.', year: 2025, title: 'Concise Slide Study', venue: 'EdTech' },
+        { key: '[2]', authors: 'Tran, B.', year: 2024, title: 'Cognitive Load', venue: 'UX Conf' },
+      ],
+    },
+  };
+  const sparseScene = compileSlide(sparseBody, undefined, 'en-US', { id: 'scientific-research' });
+  const sparseMetrics = measureSceneGeometry(sparseScene);
+  assert.ok(sparseMetrics.bottomVoidRatio > 0.45, `Expected sparse body bottomVoidRatio > 0.45, got ${sparseMetrics.bottomVoidRatio}`);
+  assert.ok(sparseMetrics.contentCoverage < 0.28, `Expected sparse body contentCoverage < 0.28, got ${sparseMetrics.contentCoverage}`);
+  const sparseCritique = critiqueSlideDesign(sparseBody, sparseScene, [], 'en-US');
+  assert.ok(sparseCritique.issues.some((i) => i.code === 'BOTTOM_VOID_IMBALANCE' && i.severity === 'warning'));
+
+  const assetHash = 'a'.repeat(64);
+  const stretchedSlide = {
+    id: 'stretched-img',
+    title: 'Hardware prototype',
+    body: 'Wide photo placed in a tall portrait frame without cover fit.',
+    rows: [],
+    template: { id: 'standard' },
+    shapes: [{
+      id: 'b'.repeat(32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5'),
+      geometry: { x: 1200, y: 260, width: 320, height: 640 },
+      shape: 'image',
+      assetSha256: assetHash,
+    }],
+  };
+  const imgScene = compileSlide(stretchedSlide, undefined, 'en-US', { id: 'modern-technology' }, {
+    assetDimensions: new Map([[assetHash, { width: 1600, height: 900 }]]),
+  });
+  const imgMetrics = measureSceneGeometry(imgScene);
+  assert.equal(imgMetrics.imageAspectMismatches, 1);
+  const imgCritique = critiqueSlideDesign(stretchedSlide, imgScene, [], 'en-US');
+  assert.ok(imgCritique.issues.some((i) => i.code === 'IMAGE_ASPECT_MISMATCH' && i.severity === 'warning'));
 });

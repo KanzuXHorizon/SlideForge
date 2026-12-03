@@ -1,0 +1,63 @@
+{
+  "set": "acceptance",
+  "version": 1,
+  "description": "LOCKED held-out acceptance briefs. Do not tune heuristics or templates specifically to these briefs.",
+  "briefs": [
+    {
+      "id": "acc-talk-vi",
+      "locale": "vi-VN",
+      "category": "live_talk",
+      "brief": "Bài nói 7 phút cho sinh viên năm nhất về cách đọc tài liệu kỹ thuật mà không bị ngợp: bắt đầu từ câu hỏi thực tế, phân biệt đọc lướt tìm bản đồ với đọc sâu để triển khai, quy trình 3 bước đọc một spec mới, và lời khuyên tránh học thuộc lòng cú pháp.",
+      "lockedTitles": ["Đọc để giải quyết vấn đề, không phải để thuộc"],
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "acc-report-en",
+      "locale": "en-US",
+      "category": "self_reading",
+      "brief": "Standalone quarterly operations brief for leadership on warehouse fulfillment reliability. On-time dispatch improved from 91.2% to 95.8%, packing error rate is 0.4%, and peak-season carrier surcharge impact is not yet finalized by finance. Highlight the two remaining bottlenecks in cold-chain handoff and ask for sign-off on regional buffer stock.",
+      "exportTarget": "pdf"
+    },
+    {
+      "id": "acc-data-vi",
+      "locale": "vi-VN",
+      "category": "data_deck",
+      "brief": "Báo cáo dữ liệu tự đọc về mức sử dụng thư viện số của trường trong 4 học kỳ: HK1 3200 lượt, HK2 4100 lượt, HK3 4850 lượt, HK4 5300 lượt. Thời gian tìm tài liệu trung bình giảm từ 14 phút xuống 6 phút. Dữ liệu khảo sát mức độ hài lòng của giảng viên chưa thu thập xong. Đề xuất bước mở rộng tiếp theo.",
+      "data": {
+        "rows": [
+          { "label": "HK1", "value": 3200 },
+          { "label": "HK2", "value": 4100 },
+          { "label": "HK3", "value": 4850 },
+          { "label": "HK4", "value": 5300 }
+        ],
+        "metrics": [
+          { "label": "Thời gian tìm kiếm", "value": "6 phút", "baselineValue": "14 phút", "delta": "-57%", "kind": "achieved" },
+          { "label": "Khảo sát giảng viên", "value": "Chưa có", "kind": "target", "note": "Đang thu thập" }
+        ]
+      },
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "acc-tech-en",
+      "locale": "en-US",
+      "category": "technical_explainer",
+      "brief": "Explain zero-downtime database schema migration for application developers: why dual-write + backfill + atomic view/pointer swap avoids table locks, how the 4-stage rollout works with a rollback decision gate before dropping legacy columns, and the trade-off between temporary storage overhead and availability.",
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "acc-dense-vi",
+      "locale": "vi-VN",
+      "category": "dense_content",
+      "brief": "Chuyển ghi chú dài sau thành bài trình bày gọn cho nhóm vận hành sản phẩm: Quy trình tiếp nhận phản hồi người dùng đang bị phân tán qua 4 kênh (email, chat hỗ trợ, form trong app, mạng xã hội), khiến đội ngũ mất nhiều giờ phân loại thủ công và hay bỏ sót lỗi nghiêm trọng ở nhóm khách hàng doanh nghiệp. Đề xuất chuẩn hóa gồm 4 điểm: gom toàn bộ về một hộp thư phân loại tự động theo mức độ ảnh hưởng, gắn nhãn bắt buộc theo luồng nghiệp vụ, cam kết phản hồi trong 4 giờ với sự cố chặn luồng chính, và họp rà soát xu hướng mỗi thứ Sáu. Lưu ý 2 ngoại lệ: yêu cầu bảo mật đi thẳng tới đội an toàn thông tin và phản hồi tính năng mới chỉ tổng hợp theo tháng.",
+      "exportTarget": "pptx"
+    },
+    {
+      "id": "acc-sparse-en",
+      "locale": "en-US",
+      "category": "sparse_missing",
+      "brief": "Create a 5-slide proposal to pilot a 4-day focused engineering sprint every month with no recurring meetings. No productivity or velocity metrics exist yet because the pilot has not started; target outcome is uninterrupted deep-work blocks and clearer Friday demos, requiring team lead approval for a 2-month trial.",
+      "slideCount": 5,
+      "exportTarget": "pptx"
+    }
+  ]
+}

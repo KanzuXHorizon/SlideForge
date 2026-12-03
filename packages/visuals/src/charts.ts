@@ -463,7 +463,7 @@ function compileWaterfall(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sl
     const height = Math.abs(y2 - y1);
     const isChange = step.role === 'change';
     const subtotal = step.role === 'subtotal';
-    const fill = isChange ? theme.series[step.value < 0 ? 1 : 0]! : step.role === 'opening' ? theme.muted : theme.ink;
+    const fill = isChange ? (step.value < 0 ? theme.negative : theme.positive) : step.role === 'opening' ? theme.muted : theme.ink;
     if (height > 0) {
       marks.push({ kind: 'rect', x: cx - barW / 2, y: top, width: barW, height, barBaseY: y1,
         radius: isChange && theme.surfaceStyle !== 'swiss-sharp' ? 4 : 0, fill: subtotal ? 'none' : fill,

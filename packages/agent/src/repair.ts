@@ -40,33 +40,49 @@ export function repairSlideOffline(studio: Studio, input: unknown): RepairSlideR
   const attempts: string[] = [];
   const currentId = slide.template?.id ?? 'standard';
   const supported = studio.getTemplate(currentId).supportedLayouts ?? ['default'];
-  if (supported.includes('split-left') && slide.layout !== 'split-left') {
-    attempts.push(`${currentId}:split-left`);
-    const splitCandidate: Slide = { ...slide, layout: 'split-left' };
-    if (studio.inspectQuality(splitCandidate, locale, deck.theme, context).ok) {
-      const updated = studio.execute({
-        operation: 'batch_commands',
-        deckId,
-        expectedRevision,
-        requestId,
-        commands: [{ operation: 'setSlideLayout', slideId, layout: 'split-left' }],
-      });
-      return { status: 'repaired', deck: updated, attempts };
+  const layoutCandidates = ['split-left', 'split-right', 'bento', 'open-metaphor']
+    .filter((layout) => supported.includes(layout) && slide.layout !== layout);
+
+  type EvaluatedOption = {
+    label: string;
+    score: number;
+    commands: Array<{ operation: 'setSlideLayout'; slideId: string; layout: string } | { operation: 'switchTemplate'; slideId: string; template: TemplateChoice }>;
+  };
+  let bestOption: EvaluatedOption | undefined;
+
+  for (const layout of layoutCandidates) {
+    const label = `${currentId}:${layout}`;
+    attempts.push(label);
+    const evaluation = studio.evaluateDraftSlide({ ...slide, layout }, locale, deck.theme, context);
+    if (evaluation.ok && (!bestOption || evaluation.candidateScore > bestOption.score)) {
+      bestOption = {
+        label,
+        score: evaluation.candidateScore,
+        commands: [{ operation: 'setSlideLayout', slideId, layout }],
+      };
     }
   }
 
   for (const template of candidateTemplates(slide)) {
     const label = template.id === 'list' ? `list-${template.columns}` : template.id;
     attempts.push(label);
-    const candidate: Slide = { ...slide, template };
-    const review = studio.inspectQuality(candidate, locale, deck.theme, context);
-    if (!review.ok) continue;
+    const evaluation = studio.evaluateDraftSlide({ ...slide, template }, locale, deck.theme, context);
+    if (evaluation.ok && (!bestOption || evaluation.candidateScore > bestOption.score)) {
+      bestOption = {
+        label,
+        score: evaluation.candidateScore,
+        commands: [{ operation: 'switchTemplate', slideId, template }],
+      };
+    }
+  }
+
+  if (bestOption) {
     const updated = studio.execute({
       operation: 'batch_commands',
       deckId,
       expectedRevision,
       requestId,
-      commands: [{ operation: 'switchTemplate', slideId, template }],
+      commands: bestOption.commands,
     });
     return { status: 'repaired', deck: updated, attempts };
   }

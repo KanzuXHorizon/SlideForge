@@ -101,3 +101,57 @@ test('PPTX preserves opacity on line, triangle, and diamond scene marks', async 
   assert.match(slideXml, /<a:alpha val="50000"\/>/u, 'Expected triangle 0.5 opacity');
   assert.match(slideXml, /<a:alpha val="30000"\/>/u, 'Expected diamond 0.3 opacity');
 });
+
+test('PPTX column chart uses top legend, preserves container and source note, and waterfall distinguishes polarity', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const start = studio.execute({ operation: 'createDeck', title: 'Chart & Waterfall parity', requestId: 'cw-create' });
+    const s1 = start.slides[0].id;
+    const s2 = '00000000-0000-4000-8000-000000000602';
+    const deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: start.id,
+      expectedRevision: start.revision,
+      requestId: 'cw-setup',
+      commands: [
+        { operation: 'applyTheme', theme: { id: 'academic-professional', name: 'Academic Professional' } },
+        { operation: 'switchTemplate', slideId: s1, template: { id: 'chart_column' } },
+        { operation: 'updateSlide', slideId: s1, title: 'Compile latency', body: '' },
+        {
+          operation: 'updateVisualData',
+          slideId: s1,
+          visualData: {
+            sourceLabel: 'Synthetic benchmark',
+            categories: ['Cover', 'Cards', 'Chart'],
+            series: [{ name: 'Compile p50', values: [4.2, 5.1, 6.4] }],
+          },
+        },
+        { operation: 'addSlide', slideId: s2, template: { id: 'chart_waterfall' } },
+        { operation: 'updateSlide', slideId: s2, title: 'Bridge', body: '' },
+        {
+          operation: 'updateVisualData',
+          slideId: s2,
+          visualData: {
+            waterfall: [
+              { kind: 'opening', label: 'Start', value: 100 },
+              { kind: 'change', label: 'Gain', value: 45 },
+              { kind: 'change', label: 'Loss', value: -30 },
+              { kind: 'total', label: 'End' },
+            ],
+          },
+        },
+      ],
+    });
+    const output = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const zip = await JSZip.loadAsync(output.bytes);
+    const chartXml = await zip.file('ppt/charts/chart1.xml').async('string');
+    assert.match(chartXml, /<c:legendPos val="t"\/>/u, 'Expected top legend position matching canonical chart');
+    const slide1Xml = await zip.file('ppt/slides/slide1.xml').async('string');
+    assert.match(slide1Xml, />Synthetic benchmark</u, 'Expected chart source attribution preserved alongside native chart');
+    const slide2Xml = await zip.file('ppt/slides/slide2.xml').async('string');
+    assert.match(slide2Xml, /val="166534"/u, 'Expected positive change bar in green positive role');
+    assert.match(slide2Xml, /val="A83C08"/u, 'Expected negative change bar in negative role');
+  } finally {
+    studio.close();
+  }
+});

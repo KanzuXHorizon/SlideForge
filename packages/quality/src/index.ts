@@ -129,5 +129,5 @@ export function validateSlideQuality(slide: Slide, scene: Scene) {
   return { ok: diagnostics.length === 0, diagnostics };
 }
 
-export { auditDeckPreflight, critiqueSlideDesign } from './audit.js';
-export type { CritiqueIssue, DeckPreflightReport, DesignCritique } from './audit.js';
+export { auditDeckPreflight, buildFingerprint, critiqueSlideDesign, measureSceneGeometry } from './audit.js';
+export type { CompositionFingerprint, CritiqueIssue, DeckPreflightReport, DesignCritique, SceneGeometryMetrics } from './audit.js';

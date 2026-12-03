@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { generateOffline, repairSlideOffline } from '../../packages/agent/dist/index.js';
+import { generateOffline, planArtDirection, repairSlideOffline } from '../../packages/agent/dist/index.js';
 import { encodeNativeDeck } from '../../packages/exporter/dist/index.js';
 import { Studio } from '../../packages/service/dist/index.js';
 
@@ -524,6 +524,92 @@ test('offline planner preserves exact slide count with includeCover:false, appli
     assert.equal(richDomain.deck.slides[0].template?.id, 'chart_waterfall');
     assert.equal(richDomain.deck.slides[1].template?.id, 'gantt_chart');
     assert.equal(richDomain.deck.slides[2].template?.id, 'cycle_diagram');
+  } finally {
+    studio.close();
+  }
+});
+
+test('planArtDirection, choreography, render-based candidate selection, and multi-layout repair work cohesively', async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const req = {
+      requestId: 'art-dir-test',
+      title: 'FY26 Operating Budget & Variance Review',
+      subtitle: 'Quarterly revenue, cost allocation, and fiscal controls.',
+      locale: 'en-US',
+      slides: [
+        {
+          title: 'Operating profit bridge',
+          body: 'Revenue to operating profit walkthrough.',
+          intent: 'waterfall',
+          rows: [],
+          visualData: {
+            valueUnit: 'k USD',
+            waterfall: [
+              { kind: 'opening', label: 'Opening', value: 240 },
+              { kind: 'change', label: 'Spend', value: -65 },
+              { kind: 'change', label: 'Match', value: 45 },
+              { kind: 'total', label: 'Closing' },
+            ],
+          },
+        },
+        {
+          title: 'Three governance controls',
+          body: 'Discipline at every checkpoint.',
+          intent: 'auto',
+          rows: [],
+          items: [
+            { title: 'Approve caps', body: 'Lock departmental limits early.' },
+            { title: 'Audit variance', body: 'Review delta thresholds monthly.' },
+            { title: 'Verify close', body: 'Reconcile cash against general ledger.' },
+          ],
+        },
+      ],
+    };
+    const planned = planArtDirection(req, studio);
+    assert.equal(planned.artDirection.genre, 'executive-finance');
+    assert.equal(planned.defaultThemeId, 'academic-professional');
+
+    const generated = generateOffline(studio, req);
+    assert.equal(generated.status, 'created');
+    assert.equal(generated.deck.artDirection?.genre, 'executive-finance');
+    assert.equal(generated.deck.theme?.id, 'academic-professional');
+    assert.equal(generated.deck.slides[0].transition, undefined, 'Cover should have no distracting entry transition');
+    assert.equal(generated.deck.slides[1].transition?.type, 'fade');
+    assert.ok(generated.trace[2].attempts.length >= 2, 'Render-based candidate selection should evaluate multiple candidates');
+
+    const denseItems = Array.from({ length: 6 }, (_, i) => ({
+      id: randomUUID(),
+      title: `Control ${i + 1}`,
+      body: 'Verify measured tolerance thresholds against baseline figures.',
+    }));
+    const lockId = randomUUID();
+    const bytes = await encodeNativeDeck({
+      version: 1,
+      id: randomUUID(),
+      revision: 1,
+      title: 'Repair render test',
+      slides: [{
+        id: randomUUID(),
+        title: 'Dense single column',
+        body: 'Overflow requires structural reflow.',
+        rows: [],
+        template: { id: 'list', columns: 1, marker: 'bullet' },
+        items: denseItems,
+        shapes: [{ id: lockId, geometry: { x: 100, y: 88, width: 48, height: 10 }, shape: 'rectangle', fill: '#155B98', locked: true }],
+        lockedElements: [lockId],
+      }],
+    }, []);
+    const imported = await studio.importNative(bytes);
+    const repaired = repairSlideOffline(studio, {
+      deckId: imported.id,
+      expectedRevision: imported.revision,
+      slideId: imported.slides[0].id,
+      requestId: 'rep-render-1',
+    });
+    assert.equal(repaired.status, 'repaired');
+    assert.ok(repaired.deck.slides[0].lockedElements?.includes(lockId));
+    assert.equal(repaired.deck.slides[0].items?.length, 6);
   } finally {
     studio.close();
   }

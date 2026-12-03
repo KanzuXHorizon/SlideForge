@@ -1,16 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
-import { resolveSlideTheme, slideThemeList } from '@slideforge/design-tokens';
+import { artDirectionForGenre, resolveSlideTheme, slideThemeList } from '@slideforge/design-tokens';
 import { commandSchema, deckSchema, evaluateReportClaim, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
-import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
+import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, PresentationGenre, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
 import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
 import type { RawImportMode } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck, prepareReportRefresh } from '@slideforge/model';
 import { evaluateTimeline, MotionError, planTimeline, presentationStage, transitionPlayback } from '@slideforge/motion';
-import { auditDeckPreflight, critiqueSlideDesign, validateSlideQuality } from '@slideforge/quality';
-import type { CritiqueIssue } from '@slideforge/quality';
+import { auditDeckPreflight, buildFingerprint, critiqueSlideDesign, measureSceneGeometry, validateSlideQuality } from '@slideforge/quality';
+import type { CompositionFingerprint, CritiqueIssue } from '@slideforge/quality';
 import { renderSvg, renderTransitionSvg } from '@slideforge/renderer';
 import type { SvgPlayback } from '@slideforge/renderer';
 import { inspectTextGeometry, type Scene } from '@slideforge/scene';
@@ -379,12 +379,20 @@ export class Studio {
     const binding = deck.reportSources?.flatMap(({ bindings }) => bindings).find(
       (item) => item.kind === 'kpi' && item.slideId === slide.id,
     );
+    const assetDimensions = new Map<string, { width: number; height: number }>();
+    for (const [sha, asset] of this.localAssets) {
+      assetDimensions.set(sha, { width: asset.width, height: asset.height });
+    }
+    for (const asset of deck.assets ?? []) {
+      assetDimensions.set(asset.sha256, { width: asset.width, height: asset.height });
+    }
     return {
       index: index >= 0 ? index : 0,
       total: visible.length || 1,
       brand: deck.theme?.brand,
       master: deck.theme?.master,
       reportKpi: binding?.kind === 'kpi' ? binding.statId : undefined,
+      ...(assetDimensions.size ? { assetDimensions } : {}),
     };
   }
 
@@ -441,6 +449,104 @@ export class Studio {
         };
       });
     return auditDeckPreflight(deck, compiled, lang);
+  }
+
+  resolveArtDirection(genre: PresentationGenre) {
+    const dir = artDirectionForGenre(genre);
+    const theme = resolveSlideTheme({ id: dir.themeId });
+    return { ...dir, themeName: theme.name };
+  }
+
+  evaluateDraftSlide(
+    slide: Slide,
+    locale: LocaleTag,
+    deckTheme?: Deck['theme'],
+    context?: CompileContext,
+  ): {
+    ok: boolean;
+    issue?: string;
+    renderSha256?: string;
+    blockingCount: number;
+    warningCount: number;
+    visualWeight: CompositionFingerprint['visualWeight'];
+    contentCoverage: number;
+    whitespaceRatio: number;
+    bottomVoidRatio: number;
+    candidateScore: number;
+  } {
+    const [dataIssue] = [...validateChartData(slide), ...validateTimelineData(slide)];
+    if (dataIssue) {
+      return {
+        ok: false,
+        issue: dataIssue.code,
+        blockingCount: 1,
+        warningCount: 0,
+        visualWeight: 'text-dominant',
+        contentCoverage: 0,
+        whitespaceRatio: 1,
+        bottomVoidRatio: 1,
+        candidateScore: -1000,
+      };
+    }
+    const theme = resolveSlideTheme(deckTheme);
+    const plan = planSlide(slide, theme.displayFont);
+    const scene = compileSlide(slide, plan, locale, deckTheme, context);
+    const textOverflows = inspectTextGeometry(scene);
+    const hasTruncated = scene.marks.some((mark) => mark.kind === 'text' && mark.truncated);
+    const critique = critiqueSlideDesign(slide, scene, chartCritiqueIssues(slide), locale);
+    const fingerprint = buildFingerprint(slide, scene);
+    const geometry = measureSceneGeometry(scene);
+
+    let blockingCount = critique.issues.filter((d) => d.severity === 'error').length;
+    let issue: string | undefined;
+    if (!plan.canFit || textOverflows.length > 0) {
+      blockingCount = Math.max(blockingCount, 1);
+      issue = 'LAYOUT_OVERFLOW';
+    } else if (hasTruncated) {
+      blockingCount = Math.max(blockingCount, 1);
+      issue = 'TRUNCATED_VISUAL_TEXT';
+    } else if (blockingCount > 0) {
+      issue = critique.issues.find((d) => d.severity === 'error')?.code;
+    }
+
+    const warningCount = critique.issues.filter((d) => d.severity === 'warning').length;
+    const cov = geometry.contentCoverage;
+    const coverageTerm = cov < 0.25
+      ? -(0.25 - cov) * 40
+      : cov > 0.72
+        ? -(cov - 0.72) * 35
+        : 6 - Math.abs(cov - 0.45) * 12;
+    const tplId = slide.template?.id ?? 'standard';
+    const sparseAllowed = tplId === 'title' || tplId === 'cover' || tplId === 'section' || tplId === 'headline2' || slide.layout === 'manifesto';
+    const bottomVoidPenalty = sparseAllowed ? 0 : Math.max(0, geometry.bottomVoidRatio - 0.42) * 20;
+
+    if (blockingCount > 0) {
+      return {
+        ok: false,
+        issue,
+        blockingCount,
+        warningCount,
+        visualWeight: fingerprint.visualWeight,
+        contentCoverage: geometry.contentCoverage,
+        whitespaceRatio: geometry.whitespaceRatio,
+        bottomVoidRatio: geometry.bottomVoidRatio,
+        candidateScore: Number((-1000 * blockingCount - warningCount * 12 + coverageTerm - bottomVoidPenalty).toFixed(2)),
+      };
+    }
+
+    const renderSha256 = createHash('sha256').update(renderSvg(scene)).digest('hex');
+    const candidateScore = Number((100 - warningCount * 12 + coverageTerm - bottomVoidPenalty).toFixed(2));
+    return {
+      ok: true,
+      renderSha256,
+      blockingCount: 0,
+      warningCount,
+      visualWeight: fingerprint.visualWeight,
+      contentCoverage: geometry.contentCoverage,
+      whitespaceRatio: geometry.whitespaceRatio,
+      bottomVoidRatio: geometry.bottomVoidRatio,
+      candidateScore,
+    };
   }
 
   checkDraftSlide(slide: Slide, locale: LocaleTag, deckTheme?: Deck['theme']): { renderSha256?: string; issue?: string } {
