@@ -1,48 +1,216 @@
+<div align="center">
+
 # SlideForge
 
-An independent local-first presentation studio in development. The first checkpoint supports creating a presentation, editing its slide text and numeric chart, saving, reopening and presenting the saved slide. The acceptance plan also covers an MCP server and host, motion, bilingual editing, import and export.
+**A local-first, deterministic smart presentation studio, design engine, and MCP server.**
 
-## Run the Studio
+*Craft publication-grade academic, technical, and executive decks offline—with measured typography, data-driven visuals, bilingual EN/VI workflows, and full UI/MCP parity.*
 
-With Node.js 22.18+ and pnpm 10.29.2, run `pnpm install --frozen-lockfile` and `pnpm dev`. Open the loopback URL printed by the server. Decks are stored in the local application data directory. Set `SLIDEFORGE_DB` to use a different SQLite file and `SLIDEFORGE_PORT` to use a different port.
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9%20Strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![pnpm](https://img.shields.io/badge/pnpm-10.29.2-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
+[![MCP](https://img.shields.io/badge/MCP-49%20Tools%20%7C%2071%20Ops-7C3AED)](docs/MCP.md)
+[![Bilingual](https://img.shields.io/badge/i18n-EN%20%2F%20VI-0EA5E9)](docs/LOCALIZATION.md)
 
-Run `pnpm doctor`, `pnpm lint`, `pnpm typecheck`, `pnpm test:architecture` and `pnpm test` for the current checks. Install a browser with `pnpm exec playwright install chromium` and run `pnpm test:e2e` after building for the browser journey.
+[Quick Start](#quick-start) · [Core Capabilities](#core-capabilities) · [MCP Integration](#mcp-server--agent-integration) · [Architecture](#architecture) · [Documentation](docs/README.md)
 
-Undo and redo use persisted slide revisions. After building, `pnpm local-data backup <database> <new-file>` creates a validated local snapshot. Use `pnpm local-data restore <snapshot> <new-file>` to recover to a new file, then open it with `SLIDEFORGE_DB`. The destination filesystem needs to support hard links.
+</div>
 
-Use `pnpm local-data export-native <database> <deck-id> <new-file.slideforge>` to export the supported editable deck data. Use `pnpm local-data import-native <database> <file.slideforge>` to import it. The deck ID appears in the editor URL. The native package contains a deck snapshot. For revision history, use the SQLite backup command.
+---
 
-`pnpm local-data import-raw <database> <local-reference.zip>` imports supported RAW text, notes, chart values and images locally. Open the imported presentation from the library. The command reports which parts it can reconstruct.
+## Why SlideForge?
 
-The Studio can import a local `.pptx` file, edit supported shapes and chart data, and export editable PPTX, PDF, PNG, SVG and standalone HTML snapshots. Download the fidelity report alongside the export to see its scope. After building, run `pnpm demo` to generate synthetic local samples.
+Most slide tools force a trade-off between **rigid manual layout** and **opaque cloud AI generators** that lock your data into proprietary formats. **SlideForge** is built on a different principle:
 
-On Windows, run `scripts\start-report-trial.cmd` to open the recurring-report example in a separate local database. See the [Vietnamese and English trial guide](docs/REPORT_TRIAL.md) and [pilot protocol](docs/REPORT_PILOT.md).
+- **Local-First & Private by Default** — Your decks, datasets, and revisions live in a local SQLite database with atomic hard-link backups and zero mandatory cloud dependencies.
+- **One Semantic Scene Engine** — Templates, measured text wrapping, charts, diagrams, motion evaluation, hit testing, and exporters all consume the exact same deterministic scene graph.
+- **Built for Humans *and* AI Agents** — Edit directly on the canvas with `Ctrl+K` command palette, or let an external MCP client (Codex, Claude, or custom host) author, render, visually inspect, and repair slides via 49 typed MCP tools with full UI action parity.
+- **Bilingual EN / VI Native** — Engineered from the ground up for Vietnamese diacritics, academic typography, locale duplication, glossary management, and overflow-safe bilingual presentations.
 
-`pnpm verify` runs the registered verification commands and writes a commit-bound report to `artifacts/verification/EVAL_REPORT.json`. `pnpm release:verify` also requires a clean checkout. Open mandatory acceptance coverage makes either command exit nonzero.
+---
 
-## Local MCP
+## Core Capabilities
 
-After building, configure a trusted host to start `node` with the absolute path to `apps/mcp-server/dist/index.js` and set `SLIDEFORGE_DB` to the Studio database if you use a custom path. The stdio server speaks MCP on stdout. To opt into local Streamable HTTP, configure `SLIDEFORGE_MCP_TOKEN` in your local environment and run `pnpm mcp:http`. The endpoint listens on loopback only and requires that bearer token.
+| Area | What SlideForge Delivers |
+|---|---|
+| **Design System & Studio** | **6 curated themes** (`academic-professional`, `editorial-premium`, `modern-technology`, `scientific-research`, `minimal-swiss`, `dark-professional`), **14 typography roles**, Brand Kit & Slide Master, **73 reference template entries**, searchable template gallery, `Ctrl+K` command palette, direct canvas selection/editing, and 200-slide rail/grid management. |
+| **Data-Driven Visuals** | Native **charts** (column, bar, line, area, pie/donut, scatter, waterfall, dumbbell), **diagrams** (Gantt, org chart, flowchart, Venn, chevron steps, timeline), **linked KPIs** bound to CSV/TSV datasets, equations, icons, and dense tables with measured text wrapping. |
+| **Motion & Presenter** | **50 deterministic motion presets**, click-build timelines, `prefers-reduced-motion` support, and a **dual-window Presenter** with speaker notes (strictly isolated from audience view), timer, and next-slide preview. |
+| **Quality & Design Audit** | Built-in **Design Critique**, one-click variant repair, story/repetition audit, WCAG AA contrast enforcement, and **Presentation Preflight** checks. |
+| **Import & Export** | Export to editable **PPTX**, **PDF**, **PNG**, **SVG**, standalone **offline HTML**, and portable `.slideforge` archives—each accompanied by an explicit **fidelity report**. Import `.pptx`, `.slideforge`, CSV/TSV data, and local reference ZIPs. |
+| **MCP Server & Parity** | Typed MCP server (**stdio** & bearer-protected loopback **Streamable HTTP**) exposing **49 tools** with **71 mapped mutation operations** and **22 read-only queries**, revision guards, inline PNG visual review, and a standalone host CLI. |
 
-For Codex, register the server with `codex mcp add slideforge --env SLIDEFORGE_MCP_EXPORT_DIR=<absolute-export-directory> -- <absolute-node-executable> <absolute-mcp-entrypoint>`. Quote arguments containing spaces. The optional trusted export directory lets `export_deck` return files you can open after the server stops. For visual review, request `format: "png"`, a single `slideIds` entry, and `inlinePreview: true`. See the [MCP contract](docs/MCP.md) for resource and preview limits.
+---
 
-`pnpm mcp:host <settings.json>` lists tools in an explicit allowlist. Call an allowed tool with `pnpm mcp:host <settings.json> <tool-name> '<arguments-json>'`. An operation marked `approval-required` also needs `--approve`. Use an absolute stdio executable path. HTTP settings refer to a token environment variable by name. Run `pnpm test:mcp` for actual SDK protocol tests.
+## Quick Start
 
-## First run (Vietnamese)
-1. Extract this ZIP into a NEW project folder (e.g. `D:\Projects\SlideForge`). Keep the folder structure. Install/update Codex using its official instructions; confirm it supports Goals. Install a supported Node.js LTS (Node 22 or newer if verified compatible); run `node scripts/preflight.mjs` and `node scripts/audit-kit.mjs` from root. Preflight checks kit contents and original ZIP hashes; it is NOT a product test.
-2. Open this directory in Codex, initialize git only after reading `.gitignore`, keep all `fixtures/private` data local. Do not upload the ZIP/repo containing private originals. `GOAL.md` is the canonical Goal; the separately delivered GOAL prompt file has identical text. Paste its one-line `/goal ...` command in a Goal-capable Codex surface (or paste the objective without `/goal` in an existing Goal field). Do not run `/goal` in PowerShell.
-3. Codex reads AGENTS.md and follows the gate sequence. Normal product decisions are delegated; explicit permission, spending, secrets or destructive actions are not. Goal completion is evidence-driven, not a timer. If session budget/approval stops work, reopen same project and use `/goal resume` if supported and active, or set the same objective again. It reads durable state, not conversation memory.
-4. Follow PLANS for the gates that introduce `pnpm demo`, `pnpm verify` and `pnpm release:verify`.
+### Prerequisites
 
-## Reading order
-- `AGENTS.md`: compact repository operating contract; `GOAL.md`: completion objective; `PLANS.md`: execution plan and acceptance checkpoints.
-- `docs/PRODUCT.md`, `docs/REPOSITORY.md`, `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md`, `docs/TEMPLATES.md`, `docs/MOTION.md`, `docs/LOCALIZATION.md`, `docs/UI_UX.md`, `docs/AGENT_RUNTIME.md`, `docs/MCP.md`, `docs/EXPORT.md`, `docs/QUALITY.md`, `docs/EVALUATION.md`, `docs/SECURITY.md`, `docs/RESEARCH.md` (load just-in-time). `docs/adr/` contains accepted design decisions and how to revise them.
-- `spec/requirements.json` is the machine-readable required local capability registry; `spec/templates.json`, `spec/motion-presets.json`, `spec/tokens.json`, `spec/mcp-tools.json` are original contracts. `spec/schemas/` contains starter JSON Schemas. Implementation may refine schemas through versioned ADR/migrations; no quiet scope reduction.
-- `.agents/skills/` are original engineering skills. `skills/slideforge/` are original runtime slide-agent skills. `prompts/` contains execution/review/recovery templates. Read appropriate skill, not all at once.
-- `harness/` is persistent evidence and checkpoints. `fixtures/private/` contains the three exact supplied RAW ZIPs for local import tests; `.gitignore` excludes them. `fixtures/public/` contains synthetic test data. The release must omit private fixtures, metadata, thumbnails and assets. `scripts/preflight.mjs` validates this kit. `scripts/check-evidence.mjs` rejects missing/failing/stale-shaped release ledger; it cannot establish truth without running product tests. Implement `pnpm verify` to run actual commands and produce evidence.
+- **Node.js** `>= 22.18.0`
+- **pnpm** `10.29.2`
+- *(Optional, for E2E & visual tests)* Chromium via Playwright
 
-## Scope
-Feature parity is measured against 73 observed reference entries (including lifecycle/classic roles), plus motion, localization/translation, academic and visual extensions; not a copy of proprietary UI, source or internal formats. Native player supports motion; PPTX requires an explicitly tested supported subset with loss reports. No guarantee that a single agent session completes this large engineering project, that aesthetics exceed all commercial products, or that measured autonomy reaches 90% before testing. Mandatory tests cannot be waived by an aesthetic score.
+### Install & Launch Studio
 
-## V3 audit additions
-Read docs/FINAL_AUDIT_V3.md for evidence and limits. The binding refinements are docs/USER_JOURNEYS.md, docs/SLIDE_DESIGN_SYSTEM.md, docs/MCP_ACTION_PARITY.md, spec/layout-rules.json, spec/action-parity.json and fixtures/public/v3-journeys.json. The acceptance IDs are in the registry and current implementation evidence is under harness.
+```bash
+pnpm install --frozen-lockfile
+pnpm doctor
+pnpm dev
+```
+
+Open the loopback URL printed by the server to launch **SlideForge Studio**.
+
+> [!TIP]
+> **Environment Overrides**
+> - `SLIDEFORGE_DB` — Custom path for the local SQLite database
+> - `SLIDEFORGE_PORT` — Custom HTTP port for the Studio server
+> - `SLIDEFORGE_MCP_TOKEN` — Bearer token for loopback Streamable HTTP MCP mode
+
+### Generate Sample Decks & Trials
+
+```bash
+# Build and generate synthetic local sample decks
+pnpm build
+pnpm demo
+
+# Generate recurring-report demo data
+pnpm demo:report
+```
+
+On Windows, run `scripts\start-report-trial.cmd` to launch the recurring-report example in an isolated local database (see [REPORT_TRIAL.md](docs/REPORT_TRIAL.md) and [REPORT_PILOT.md](docs/REPORT_PILOT.md)).
+
+### CLI Data Management (`pnpm local-data`)
+
+```bash
+# Atomic SQLite backup & restore (requires hard-link support on destination)
+pnpm local-data backup <database> <snapshot-file>
+pnpm local-data restore <snapshot-file> <new-database>
+
+# Portable .slideforge deck export & import
+pnpm local-data export-native <database> <deck-id> <deck.slideforge>
+pnpm local-data import-native <database> <deck.slideforge>
+
+# Local reference archive import
+pnpm local-data import-raw <database> <local-reference.zip>
+```
+
+---
+
+## MCP Server & Agent Integration
+
+SlideForge includes a production MCP server (`apps/mcp-server`) with strict revision guards and visual inspection support.
+
+### 1. Stdio Mode (Codex / Claude / Desktop Hosts)
+
+Build the workspace first (`pnpm build`), then register `apps/mcp-server/dist/index.js`:
+
+```bash
+codex mcp add slideforge \
+  --env SLIDEFORGE_MCP_EXPORT_DIR=/absolute/path/to/exports \
+  -- /absolute/path/to/node /absolute/path/to/SlideForge/apps/mcp-server/dist/index.js
+```
+
+> [!NOTE]
+> - Set `SLIDEFORGE_DB` if your Studio uses a custom SQLite database path.
+> - For visual review of a slide, call `export_deck` or `render_slide` with `format: "png"`, a single `slideIds` entry, and `inlinePreview: true`. See [docs/MCP.md](docs/MCP.md) for preview limits.
+
+### 2. Loopback Streamable HTTP Mode
+
+```bash
+export SLIDEFORGE_MCP_TOKEN="your-local-secret-token"
+pnpm mcp:http
+```
+
+### 3. Standalone Host CLI
+
+```bash
+# List allowlisted tools
+pnpm mcp:host <settings.json>
+
+# Invoke an allowed tool (add --approve for approval-required operations)
+pnpm mcp:host <settings.json> <tool-name> '<arguments-json>'
+```
+
+---
+
+## Architecture
+
+SlideForge is organized as a strict-boundary TypeScript monorepo (`apps/*` and `packages/*`). Domain logic is decoupled from UI, storage, MCP transport, and optional AI providers.
+
+```mermaid
+flowchart LR
+  UI["apps/studio (React UI & Presenter)"] --> Service
+  MCP["apps/mcp-server (Stdio / HTTP)"] --> Service
+  CLI["apps/cli (Backup / Import / Export)"] --> Service
+  Server["apps/server (Loopback API)"] --> Service
+
+  subgraph Core["Deterministic Engine"]
+    Service["@slideforge/service"] --> Model["model + contracts"]
+    Service --> Layout["templates + layout + design-tokens"]
+    Service --> Visuals["visuals + motion + i18n"]
+    Layout --> Scene["@slideforge/scene"]
+    Visuals --> Scene
+    Scene --> Renderer["@slideforge/renderer"]
+    Scene --> Exporter["@slideforge/exporter (PPTX/PDF/PNG/SVG/HTML)"]
+  end
+
+  Service --> Storage["@slideforge/storage (SQLite + Blobs)"]
+  Service --> Quality["@slideforge/quality (Critique & Preflight)"]
+  Service --> Agent["@slideforge/agent (Offline + Optional Provider)"]
+```
+
+### Workspace Layout
+
+| Directory | Purpose |
+|---|---|
+| `apps/studio` | Interactive editor, searchable template gallery, theme switcher, command palette, and dual-window presenter |
+| `apps/server` | Localhost HTTP API, service composition, and job runner |
+| `apps/mcp-server` | MCP stdio and loopback Streamable HTTP server + host CLI |
+| `apps/cli` | Local database backup/restore, `.slideforge` roundtrip, and RAW archive CLI |
+| `packages/*` | 18 modular packages (`contracts`, `model`, `design-tokens`, `assets`, `templates`, `layout`, `scene`, `visuals`, `motion`, `renderer`, `quality`, `storage`, `importer`, `exporter`, `i18n`, `service`, `agent`, `mcp`) |
+| `spec/` | Machine-readable capability registry (`requirements.json`), `templates.json`, `motion-presets.json`, `mcp-tools.json`, `action-parity.json`, `tokens.json`, `layout-rules.json` |
+| `docs/` | Architecture, design system, MCP parity, ADRs, and verification guides ([Documentation Hub](docs/README.md)) |
+| `tests/` | Unit, integration, Playwright E2E, visual, motion, i18n, MCP protocol, export, security, and benchmark suites |
+| `harness/` | Gate ledger (`state.json`: **G0–G9 verified**) and slice review evidence |
+
+---
+
+## Verification & Quality Gates
+
+All **49 mandatory requirements** across gates **G0–G9** are tracked in `spec/requirements.json` and `harness/state.json`.
+
+```bash
+# Starter-kit & contract preflight
+pnpm doctor
+
+# Static analysis & dependency boundary enforcement
+pnpm lint
+pnpm typecheck
+pnpm test:architecture
+pnpm test:release-hygiene
+
+# Unit & integration suite
+pnpm test
+
+# Browser E2E, visual, MCP, export, i18n & accessibility suites
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm test:mcp
+pnpm test:export
+pnpm test:visual
+pnpm test:i18n
+pnpm test:a11y
+
+# Full verification & clean-checkout release gate
+pnpm verify
+pnpm release:verify
+```
+
+---
+
+## Documentation & Contributing
+
+- **Documentation Hub**: [docs/README.md](docs/README.md)
+- **Contributing Guide**: [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Repository Contract**: [AGENTS.md](AGENTS.md)
+- **Security & Trust Boundaries**: [docs/SECURITY.md](docs/SECURITY.md)
