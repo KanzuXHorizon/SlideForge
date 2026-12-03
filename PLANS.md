@@ -86,4 +86,4 @@ The initial PowerPoint baseline and controlled geometry repair are recorded in h
 
 The DES-01 geometry follow-up clips mark bounds to the slide before scoring coverage and bottom void. Layout tests, the EN/VI browser catalog render and the 308-case variant audit pass. Full release verification is tracked in the build log.
 
-The design refinement pass starts with legend hierarchy and plot spacing. Next inspect statement eyebrows and dense table and diagram type at presentation size, using the same EN/VI content in scene and PowerPoint.
+The design refinement pass covers legend hierarchy, plot spacing, and measured statement eyebrows. Next inspect dense table and diagram type at presentation size, using the same EN/VI content in scene and PowerPoint, and review the scientific benchmark warning.

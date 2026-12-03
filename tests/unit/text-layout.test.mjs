@@ -844,6 +844,20 @@ test('Studio.searchIcons exposes Lucide icons across EN and VI concept queries',
   }
 });
 
+test('statement eyebrows preserve Vietnamese accents and reserve room for wrapped labels', () => {
+  const label = 'Đánh giá kết quả triển khai tại các điểm nghiên cứu và đối chiếu với số liệu tổng hợp từ kỳ đo trước';
+  for (const layout of ['light', 'manifesto', undefined]) {
+    const slide = { title: 'Kết quả đã được xác nhận', body: '', rows: [], template: { id: 'headline2' },
+      layout, visualData: { subtitle: label } };
+    const plan = planSlide(slide);
+    assert.ok(plan.subtitle.length > 1, layout);
+    assert.equal(plan.subtitle.map(({ text }) => text).join(' '), label.toUpperCase());
+    const bottom = Math.max(...plan.subtitle.map(({ bounds }) => bounds.y + bounds.height));
+    assert.ok(plan.title[0].bounds.y - bottom >= 20, layout);
+    assert.equal(plan.canFit, true, layout);
+  }
+});
+
 test('semantic icon-grid, stackDiagram before-after/compare-neutral, headline2 light, and icon-above flow render cleanly', () => {
   const iconSlide = {
     title: 'Too much. Too fast.',

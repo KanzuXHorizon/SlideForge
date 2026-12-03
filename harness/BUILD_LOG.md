@@ -319,3 +319,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - Reproduced a redundant single-series key and an ignored explicit column visibility setting. Column and trend charts now use series count for the default and honor explicit visibility. Column plots gain 36 scene units above the data region when the legend is hidden.
 - Build, targeted scene and PPTX tests (54/54), lint, dependency check, layout variant audit (308/308) and browser visual suite (3/3) exited 0. Inspected the English contact sheet for chart hierarchy and spacing. Reviewed the code diff in a separate pass.
+
+## 3 December 2026 · Statement eyebrows
+
+- DES-01 statement variants measure uppercase Vietnamese and English with the eyebrow size, line height, and weight tokens. A bounded text measure and the last eyebrow baseline determine the headline placement for wrapped labels. Existing short labels keep their headline position.
+- Build, lint, architecture, `pnpm test:visual` (58 layout/token, 17 template, and 3 browser tests), and 308 variant cases passed. The six-deck `eyebrow-refinement` corpus rendered in PowerPoint 16.0. Inspected the English editorial comparison and Vietnamese keynote slide 4 at full resolution. The scientific corpus recorded one advisory. A separate self-review covered the diff and artifacts.

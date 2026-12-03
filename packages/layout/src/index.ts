@@ -1,6 +1,7 @@
 import type { Slide } from '@slideforge/contracts';
 import { stackItemRange } from '@slideforge/contracts';
 import type { FontFamily } from '@slideforge/design-tokens';
+import { typographyRoles } from '@slideforge/design-tokens';
 import { describeTemplate } from '@slideforge/templates';
 import { layoutText } from './text.js';
 import { planGroups, usesGroupLayout } from './groups.js';
@@ -41,13 +42,12 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
     ? titleSize + 16
     : cover || isStatement || isFullBleedPhoto ? 88 : (splitMode === 'default' && !isPhotoSplit ? 66 : 56);
   const rawSubtitle = slide.visualData?.subtitle?.trim() ?? '';
-  const hasEyebrow = isStatement && Boolean(rawSubtitle);
-  const titleY = isManifesto
-    ? (hasEyebrow ? 420 : 390)
+  const defaultTitleY = isManifesto
+    ? 390
     : isFullBleedPhoto
       ? 520
       : isStatement
-        ? (hasEyebrow ? 320 : 280)
+        ? 280
         : cover
           ? 360
           : sideVisual
@@ -72,6 +72,13 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
             ? 1760
             : 580;
 
+  const eyebrowStyle = typographyRoles.eyebrow;
+  const eyebrow = isStatement && rawSubtitle
+    ? layoutText(rawSubtitle.toUpperCase(), textX, isManifesto ? 304 : 224, Math.min(1120, textMaxW),
+        eyebrowStyle.size, eyebrowStyle.lineHeight, eyebrowStyle.weight)
+    : [];
+  const eyebrowBaseline = eyebrow.at(-1)?.y;
+  const titleY = eyebrowBaseline === undefined ? defaultTitleY : eyebrowBaseline + (isManifesto ? 116 : 96);
   const title = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
   const bodyTop = (title.at(-1)?.y ?? titleY - titleLineHeight) + (isManifesto ? 74 : splitMode === 'default' ? 64 : 56);
   const rendersBodyInWidget = template.id === 'user_testimonial';
@@ -81,7 +88,7 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
 
   const subtitle = rawSubtitle && template.id !== 'section'
     ? isStatement
-      ? layoutText(rawSubtitle, textX, isManifesto ? 304 : 224, textMaxW, 24, 32, 700)
+      ? eyebrow
       : layoutText(
           rawSubtitle,
           textX,
