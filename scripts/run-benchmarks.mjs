@@ -743,24 +743,24 @@ async function main() {
           },
           {
             template: { id: 'big-numbers' },
-            title: 'Headline grant summary',
-            body: 'Synthetic illustrative metrics for quarterly review.',
+            title: 'The grant has $50k left after Q3',
+            body: 'Synthetic portfolio figures through the end of Q3.',
             visualData: {
               metrics: [
                 { label: 'Opening Grant', value: 240, unit: 'k USD', context: 'Approved annual allocation' },
-                { label: 'Net Utilization', value: 190, unit: 'k USD', delta: '-50k net', context: 'Equipment & fieldwork' },
-                { label: 'Remaining Reserve', value: 79, unit: '%', context: 'Available for Q4' },
+                { label: 'Spent through Q3', value: 190, unit: 'k USD', context: '79% of the annual grant' },
+                { label: 'Available for Q4', value: 50, unit: 'k USD', emphasis: 'hero' },
               ],
             },
-            notes: 'Review top-line numbers.',
+            notes: 'The portfolio table reconciles 240 thousand USD allocated, 190 spent and 50 remaining. Spending is 79% of the allocation, rounded to a whole percent.',
           },
           {
             template: { id: 'chart_waterfall' },
             title: 'Grant allocation bridge',
-            body: 'Opening balance, equipment spend, partner match, subtotal, and closing balance.',
+            body: 'Separate synthetic example with a partner contribution.',
             visualData: {
               valueUnit: 'k USD',
-              sourceLabel: 'Synthetic budget bridge',
+              sourceLabel: 'Synthetic partner-funded scenario',
               waterfall: [
                 { kind: 'opening', label: 'Opening', value: 240 },
                 { kind: 'change', label: 'Equipment', value: -65 },
@@ -777,7 +777,7 @@ async function main() {
             title: 'Department variance summary',
             body: '',
             visualData: {
-              sourceLabel: 'Synthetic Fiscal Table Q3',
+              sourceLabel: 'Synthetic Q3 portfolio · USD thousands',
               table: {
                 headers: ['Division', 'Allocated', 'Spent', 'Remaining'],
                 rows: [
