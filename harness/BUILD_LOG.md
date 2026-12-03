@@ -280,3 +280,12 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - Removed leftover `Z:/SlideForge-verify-038bea0` worktree and `scripts/__pycache__`; added `__pycache__/` to `.gitignore`.
 - Verified `node scripts/preflight.mjs`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture` (1/1), targeted export/skill/import suite (`office-fonts`, `chevron-geometry`, `formats`, `skill-contracts`, `pptx-import`: 16/16), and `pnpm test:mcp` (6/6) all exited 0 before committing the accumulated baseline (office font embedding, MCP delivery, PPTX reverse/copywriting skills, and design-audit reviews).
+
+## 3 December 2026 · Phase 1 root-cause typography, layout, and PowerPoint parity fixes
+
+- Reproduced canonical vs PowerPoint 16.0 COM renders and `office-metrics.json` across 6 decks into `artifacts/intent-design-phase1/before/`, then fixed:
+  - Baseline-anchored `valign: 'top'` text placement (`packages/exporter/src/pptx.ts`), eliminating the `+10 px` Lora serif cover drift (`dy_top: 0 px, dy_bot: 0 px`) and centering `"A"`/`"B"` badges.
+  - Table font/size parity (`SlideForge Sans` `13 pt`/`12 pt` via `TableGrid.headerSize`/`bodySize` in `packages/scene`, `packages/visuals/src/tables.ts`, `packages/exporter/src/pptx.ts`), and `opacity` preservation on `line` / 3–4-point `polygon` marks.
+  - `user_testimonial` quote deduplication and side-visual `standard` split composition (`packages/layout/src/index.ts`), plus proportional `step_chevrons` sizing and notch clearance (`packages/visuals/src/diagrams.ts`).
+- Added regression tests (`tests/export/phase1-fidelity.test.mjs`, `tests/unit/text-layout.test.mjs`), re-rendered `artifacts/intent-design-phase1/after/` with PowerPoint 16.0 COM, and completed an independent fresh-context visual critique in `harness/reviews/intent-design-phase1-fixes.md`.
+- Verified `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm test:architecture`, `pnpm test`, `pnpm test:visual`, and `pnpm test:export` all exited 0.

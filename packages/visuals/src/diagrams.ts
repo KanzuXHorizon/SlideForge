@@ -328,13 +328,23 @@ function compileTarget(slide: Slide, slot: Rect, locale: LocaleTag, theme: Slide
 function compileChevrons(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
   const items = itemsOf(slide, 3, locale).slice(0, 6);
   const marks: Mark[] = [];
-  const gap = 12;
+  const gap = 14;
   const w = (slot.width - gap * (items.length - 1)) / items.length;
-  const h = Math.min(340, slot.height - 40);
-  const y = slot.y + (slot.height - h) / 2;
-  items.forEach((item, idx) => {
+  const tip = 26;
+  const layouts = items.map((item, idx) => {
+    const padL = idx === 0 ? 32 : tip + 24;
+    const textW = Math.max(80, w - padL - tip - 16);
+    const titleText = `${idx + 1}. ${item.title}`;
+    const bodyLines = item.body.trim() ? wrapMeasuredText(item.body, textW, 22, 400).slice(0, 3) : [];
+    const iconH = item.icon ? 42 : 0;
+    const contentH = iconH + 34 + (bodyLines.length ? 16 + bodyLines.length * 30 : 0);
+    return { item, padL, textW, titleText, bodyLines, iconH, contentH };
+  });
+  const maxContentH = Math.max(...layouts.map((l) => l.contentH));
+  const h = Math.min(280, Math.min(slot.height - 32, Math.max(192, maxContentH + 64)));
+  const y = slot.y + Math.min(56, Math.max(16, Math.round((slot.height - h) * 0.25)));
+  layouts.forEach(({ item, padL, textW, titleText, bodyLines, iconH, contentH }, idx) => {
     const x = slot.x + idx * (w + gap);
-    const tip = 26;
     const fill = theme.series[idx % theme.series.length]!;
     const txtFill = contrastTextFor(fill);
     marks.push({
@@ -344,11 +354,15 @@ function compileChevrons(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
         : [[x, y], [x + w - tip, y], [x + w, y + h / 2], [x + w - tip, y + h], [x, y + h], [x + tip, y + h / 2]],
       fill, targetId: 'diagram',
     });
-    marks.push(makeText(`${idx + 1}. ${item.title}`, x + 36, y + 84, 24, { weight: 700, fill: txtFill, maxWidth: w - 64, backgroundFill: fill, targetId: 'diagram' }));
+    const topPad = Math.max(24, Math.round((h - contentH) / 2));
     if (item.icon) {
-      marks.push(...iconMarks(item.icon, x + 36, y + 26, 28, { color: txtFill, strokeWidth: 2, targetId: 'diagram', allowOverlapGroup: 'icon' }));
+      marks.push(...iconMarks(item.icon, x + padL, y + topPad, 28, { color: txtFill, strokeWidth: 2, targetId: 'diagram', allowOverlapGroup: 'icon' }));
     }
-    marks.push(...wrapTextLines(item.body, x + 36, y + 132, w - 64, 22, 30, 3, { fill: txtFill, backgroundFill: fill, targetId: 'diagram' }));
+    const titleY = y + topPad + iconH + 24;
+    marks.push(makeText(titleText, x + padL, titleY, 24, { weight: 700, fill: txtFill, maxWidth: textW, backgroundFill: fill, targetId: 'diagram' }));
+    if (bodyLines.length) {
+      marks.push(...wrapTextLines(item.body, x + padL, titleY + 42, textW, 22, 30, 3, { fill: txtFill, backgroundFill: fill, targetId: 'diagram' }));
+    }
   });
   return marks;
 }

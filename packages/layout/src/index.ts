@@ -24,6 +24,12 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
   const isFullBleedPhoto = template.id === 'image' && slide.layout === 'photo-full-bleed';
   const isPhotoSplit = template.id === 'image' && (slide.layout === 'photo-split-left' || slide.layout === 'photo-split-right');
   const isGroup = usesGroupLayout(template.id);
+  const sideVisual = template.id === 'standard' && !(slide.items?.length) && !slide.rows.length
+    ? slide.shapes?.find((s) => s.shape === 'image' && s.geometry.width >= 480 && s.geometry.height >= 300 &&
+      (s.geometry.x >= 900 || s.geometry.x + s.geometry.width <= 980))
+    : undefined;
+  const sideVisualOnRight = Boolean(sideVisual && sideVisual.geometry.x >= 900);
+  const sideVisualOnLeft = Boolean(sideVisual && sideVisual.geometry.x + sideVisual.geometry.width <= 980);
   const splitMode = !cover && !isStatement && !isGroup && !isFullBleedPhoto && !isPhotoSplit && template.id !== 'standard'
     ? (slide.layout === 'split-left' ? 'split-left' : slide.layout === 'split-right' ? 'split-right' : 'default')
     : 'default';
@@ -44,13 +50,32 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
         ? (hasEyebrow ? 320 : 280)
         : cover
           ? 360
-          : (splitMode === 'default' && !isPhotoSplit ? 152 : 168);
-  const textX = slide.layout === 'photo-split-right' ? 1020 : splitMode === 'split-right' ? 1260 : 80;
-  const textMaxW = isPhotoSplit ? 820 : isFullBleedPhoto ? 960 : splitMode === 'default' ? 1760 : 580;
+          : sideVisual
+            ? Math.max(220, Math.round(sideVisual.geometry.y + sideVisual.geometry.height * 0.24))
+            : (splitMode === 'default' && !isPhotoSplit ? 152 : 168);
+  const textX = slide.layout === 'photo-split-right'
+    ? 1020
+    : sideVisualOnLeft && sideVisual
+      ? sideVisual.geometry.x + sideVisual.geometry.width + 60
+      : splitMode === 'split-right'
+        ? 1260
+        : 80;
+  const textMaxW = isPhotoSplit
+    ? 820
+    : isFullBleedPhoto
+      ? 960
+      : sideVisualOnRight && sideVisual
+        ? Math.max(480, sideVisual.geometry.x - 140)
+        : sideVisualOnLeft
+          ? Math.max(480, 1840 - textX)
+          : splitMode === 'default'
+            ? 1760
+            : 580;
 
   const title = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
   const bodyTop = (title.at(-1)?.y ?? titleY - titleLineHeight) + (isManifesto ? 74 : splitMode === 'default' ? 64 : 56);
-  const body = slide.body
+  const rendersBodyInWidget = template.id === 'user_testimonial';
+  const body = slide.body && !rendersBodyInWidget
     ? layoutText(slide.body, textX, bodyTop, textMaxW, isManifesto ? 36 : (cover || isStatement || isFullBleedPhoto ? 34 : splitMode === 'default' ? 31 : 28), splitMode === 'default' ? 48 : 42, 400)
     : [];
 

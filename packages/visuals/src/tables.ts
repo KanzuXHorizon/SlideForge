@@ -16,6 +16,7 @@ function computeProportionalColWidths(
   rows: Array<Array<string | number | null>>,
   locale: LocaleTag,
   availW: number,
+  headerSize: number,
   bodySize: number,
 ): number[] {
   const cols = Math.max(1, headers.length);
@@ -24,7 +25,7 @@ function computeProportionalColWidths(
   const minW = Math.min(Math.max(115, availW * 0.13), Math.floor(availW / cols));
   const maxW = Math.max(availW / cols, availW * 0.6);
   const desired = headers.map((header, ci) => {
-    const headerW = measureText(header.normalize('NFC'), 22, 700).width + pad;
+    const headerW = measureText(header.normalize('NFC'), headerSize, 700).width + pad;
     let maxCellW = headerW;
     for (const row of rows) {
       const cell = row[ci];
@@ -121,11 +122,12 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
   const x0 = slot.x + 24;
   const y0 = slot.y + 24;
 
-  const headerSize = 22;
-  const headerLineH = 29;
-  const bodySize = rows.length >= 6 ? 20 : 21;
+  const compactSpacious = rows.length <= 4 && availH >= 420;
+  const headerSize = compactSpacious ? 26 : 22;
+  const headerLineH = Math.round(headerSize * 1.32);
+  const bodySize = compactSpacious ? 24 : rows.length >= 6 ? 20 : 21;
   const bodyLineH = Math.round(bodySize * 1.35);
-  const colWidths = computeProportionalColWidths(table.headers, rows, locale, availW, bodySize);
+  const colWidths = computeProportionalColWidths(table.headers, rows, locale, availW, headerSize, bodySize);
   const colStarts: number[] = [];
   let cursorX = x0;
   for (const w of colWidths) {
@@ -167,8 +169,9 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
     const bodySum = naturalRowHeights.reduce((sum, h) => sum + h, 0) || 1;
     rowHeights = naturalRowHeights.map((h) => Math.max(38, Math.floor((h / bodySum) * remH)));
   } else {
-    // Gently distribute modest breathing room without stretching a 3-row table over excessive whitespace.
-    const extraPerRow = Math.min(14, Math.floor((availH - totalNaturalH) / (rows.length + 1)));
+    // Distribute comfortable breathing room without stretching a compact table over the entire slide.
+    const maxExtra = rows.length <= 4 ? 26 : 14;
+    const extraPerRow = Math.min(maxExtra, Math.floor((availH - totalNaturalH) / (rows.length + 1)));
     headerH += extraPerRow;
     rowHeights = rowHeights.map((h) => h + extraPerRow);
   }
@@ -181,6 +184,7 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
   const grid: TableGrid = {
     x: x0, y: y0, width: availW, height: gridHeight,
     rowHeight: avgRowH, colWidths, rowHeights: allRowHeights,
+    headerSize, bodySize,
     omittedRows, border: theme.border, rows: [],
   };
   const marks: Mark[] = [{ ...surfaceBox({ ...slot, height: tableBoxH }, theme, 'table'), tableGrid: grid }];

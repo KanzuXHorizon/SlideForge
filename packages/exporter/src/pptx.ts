@@ -45,11 +45,14 @@ function addTableGrid(page: ReturnType<Writer['addSlide']>, table: TableGrid) {
   const rowH = table.rowHeights?.length
     ? table.rowHeights.map(inch)
     : inch(table.rowHeight);
+  const headerFontSize = (table.headerSize ?? 24) / 2;
+  const bodyFontSize = (table.bodySize ?? 22) / 2;
   page.addTable(table.rows.map((row, index) => row.map((cell) => ({
     text: cell.text,
     options: {
       align: cell.align, color: hex(cell.color), fill: { color: hex(cell.fill) }, bold: cell.bold,
-      fontSize: index === 0 ? 12 : 11,
+      fontFace: 'SlideForge Sans',
+      fontSize: index === 0 ? headerFontSize : bodyFontSize,
     },
   }))), {
     x: inch(table.x), y: inch(table.y), w: inch(table.width),
@@ -171,12 +174,18 @@ function addMark(
       const face = officeFace(mark);
       const align = mark.align === 'middle' ? 'center' : mark.align === 'end' ? 'right' : 'left';
       const padX = align === 'center' ? 12 : align === 'right' ? 24 : 0;
+      // PowerPoint places the first baseline at ascentRatio * fontSize below shapeTop when valign='top' and margin=0.
+      const ascentRatio = mark.fontFamily === 'serif' || mark.fontFamily === 'mono' ? 0.934 : 0.947;
+      const topY = mark.y - mark.size * ascentRatio;
+      const boxH = Math.max(mark.size * 1.3, bounds.y + bounds.height - topY + 8);
+      const transparency = mark.opacity !== undefined && mark.opacity < 1 ? Math.round(100 * (1 - mark.opacity)) : undefined;
       page.addText(mark.text, {
         objectName,
-        x: inch(bounds.x - padX), y: inch(bounds.y - 4), w: inch(bounds.width + 24),
-        h: inch(Math.max(bounds.height + 12, mark.size * 1.2)), margin: 0,
+        x: inch(bounds.x - padX), y: inch(topY), w: inch(bounds.width + 24),
+        h: inch(boxH), margin: 0,
         fontFace: face.family, fontSize: mark.size / 2, bold: face.style === 'bold',
-        color: hex(mark.fill), align, valign: 'middle',
+        color: hex(mark.fill), ...(transparency !== undefined ? { transparency } : {}),
+        align, valign: 'top',
       });
       break;
     }
@@ -187,16 +196,18 @@ function addMark(
         ...shapePaint(mark),
       });
       break;
-    case 'line':
+    case 'line': {
+      const transparency = Math.round(100 * (1 - (mark.opacity ?? 1)));
       page.addShape(pptx.ShapeType.line, {
         objectName,
         x: inch(Math.min(mark.x1, mark.x2)), y: inch(Math.min(mark.y1, mark.y2)),
         w: inch(Math.abs(mark.x2 - mark.x1)), h: inch(Math.abs(mark.y2 - mark.y1)),
         flipV: (mark.x2 - mark.x1) * (mark.y2 - mark.y1) < 0,
-        line: { color: hex(mark.stroke), width: Math.max(1, (mark.strokeWidth ?? 2) / 2),
+        line: { color: hex(mark.stroke), width: Math.max(1, (mark.strokeWidth ?? 2) / 2), transparency,
           ...(mark.targetId === 'diagram' && mark.strokeDasharray ? { dashType: 'dash' as const } : {}) },
       });
       break;
+    }
     case 'image': {
       const image = resolve(mark.assetSha256);
       if (!image) throw new Error('PPTX image could not be resolved.');
@@ -255,7 +266,7 @@ function addMark(
         page.addShape(pptx.ShapeType.triangle, {
           objectName,
           x: inch(x), y: inch(y), w: inch(Math.max(4, width)), h: inch(Math.max(4, height)),
-          rotate, line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+          rotate, ...shapePaint(mark),
         });
       } else {
         const isDiamond = mark.points.length === 4 && (() => {
@@ -268,7 +279,7 @@ function addMark(
         if (isDiamond) {
           page.addShape(pptx.ShapeType.diamond, {
             objectName,
-            x: inch(x), y: inch(y), w: inch(width), h: inch(height), line: { transparency: 100 }, fill: { color: hex(mark.fill) },
+            x: inch(x), y: inch(y), w: inch(width), h: inch(height), ...shapePaint(mark),
           });
         } else if (mark.points.length === 4) {
           addIconCluster(page, [mark], rasterizedSvgs, objectName);

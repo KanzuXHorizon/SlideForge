@@ -5,6 +5,8 @@ export type TableGrid = Rect & {
   rowHeight: number;
   colWidths?: number[];
   rowHeights?: number[];
+  headerSize?: number;
+  bodySize?: number;
   omittedRows: number;
   border: string;
   rows: Array<Array<{

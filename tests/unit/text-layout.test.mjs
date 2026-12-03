@@ -1273,3 +1273,102 @@ test('true-scale Gantt renders week domain ticks W1..W8, proportional bars, and 
   const polygons = scene.marks.filter((m) => m.kind === 'polygon' && m.targetId === 'diagram');
   assert.equal(polygons.length, 1, 'Expected 1 milestone diamond polygon for Launch');
 });
+
+test('user_testimonial renders body quote once inside quote card without subtitle duplication', () => {
+  const slide = {
+    id: 'quote-nodup',
+    title: 'Editorial principle',
+    body: 'Perfection is achieved, not when there is nothing more to add, but when there is nothing left to take away.',
+    rows: [],
+    template: { id: 'user_testimonial' },
+    visualData: { sourceLabel: 'Antoine de Saint-Exupéry' },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US', { id: 'editorial-premium' });
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const textMarks = scene.marks.filter((m) => m.kind === 'text');
+  const bodyMarks = textMarks.filter((m) => m.targetId === 'body');
+  const quoteMarks = textMarks.filter((m) => m.targetId === 'quote');
+  assert.equal(bodyMarks.length, 0, 'user_testimonial should not emit slide.body above the quote card');
+  assert.ok(quoteMarks.some((m) => m.text.includes('Perfection is achieved')), 'Expected quote inside quote card');
+  assert.ok(quoteMarks.some((m) => m.text.includes('Saint-Exupéry')), 'Expected attribution inside quote card');
+});
+
+test('standard slide with side-placed image shape composes title and body in opposite column', () => {
+  const slide = {
+    id: 'editorial-split-shape',
+    title: 'Pair editorial prose with clear geometry',
+    body: 'A single structured visual anchors the reader without competing with the headline.',
+    rows: [],
+    template: { id: 'standard' },
+    shapes: [{
+      id: '00000000-0000-4000-8000-00000000e102',
+      shape: 'image',
+      geometry: { x: 1020, y: 240, width: 820, height: 540 },
+      fill: '#FFFFFF',
+      assetSha256: 'a'.repeat(64),
+    }],
+  };
+  const scene = compileSlide(slide, undefined, 'en-US', { id: 'editorial-premium' });
+  const headingAndBody = scene.marks.filter((m) => m.kind === 'text' && (m.targetId === 'title' || m.targetId === 'body'));
+  assert.ok(headingAndBody.length >= 2);
+  for (const m of headingAndBody) {
+    assert.ok(m.bounds.x + m.bounds.width <= 960, `Expected text left of side visual, got right=${m.bounds.x + m.bounds.width}`);
+    assert.ok(m.bounds.y >= 240, `Expected vertically balanced title/body beside artwork, got y=${m.bounds.y}`);
+  }
+});
+
+test('step_chevrons scales height proportionally and indents non-first step text clear of notch', () => {
+  const slide = {
+    id: 'chevron-prop',
+    title: 'Ba bước kiểm tra nhanh',
+    body: 'Tránh cắt chữ trên đầu mũi tên khi xuất.',
+    rows: [],
+    template: { id: 'step_chevrons' },
+    items: [
+      { id: '1', title: 'Hỏi mục tiêu', body: 'Xác định một quyết định.' },
+      { id: '2', title: 'So sánh phương án', body: 'Đặt hai lựa chọn cạnh nhau.' },
+      { id: '3', title: 'Phân công việc', body: 'Chốt người phụ trách.' },
+    ],
+  };
+  const scene = compileSlide(slide, undefined, 'vi-VN');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const polys = scene.marks.filter((m) => m.kind === 'polygon' && m.targetId === 'diagram');
+  assert.equal(polys.length, 3);
+  for (const p of polys) {
+    const ys = p.points.map(([, y]) => y);
+    const height = Math.max(...ys) - Math.min(...ys);
+    assert.ok(height <= 280 && height >= 180, `Expected proportional chevron height 180..280, got ${height}`);
+  }
+  const secondStepLeft = Math.min(...polys[1].points.map(([x]) => x));
+  const secondStepTexts = scene.marks.filter((m) => m.kind === 'text' && m.targetId === 'diagram' && m.bounds.x > secondStepLeft && m.bounds.x < secondStepLeft + 200);
+  assert.ok(secondStepTexts.length >= 2);
+  for (const t of secondStepTexts) {
+    assert.ok(t.bounds.x >= secondStepLeft + 48, `Expected >=48px notch clearance on step 2, got ${t.bounds.x - secondStepLeft}`);
+  }
+});
+
+test('compact table-v2 uses larger legible typography and stores sizes on TableGrid', () => {
+  const slide = {
+    id: 'compact-table',
+    title: 'Department variance summary',
+    body: '',
+    rows: [],
+    template: { id: 'table-v2' },
+    visualData: {
+      table: {
+        headers: ['Division', 'Allocated', 'Spent', 'Remaining'],
+        rows: [
+          ['Compute', 110, 92, 18],
+          ['Fieldwork', 80, 58, 22],
+          ['Total Portfolio', 190, 150, 40],
+        ],
+        summaryRow: true,
+      },
+    },
+  };
+  const scene = compileSlide(slide, undefined, 'en-US');
+  assert.deepEqual(inspectSceneQuality(scene), []);
+  const grid = scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid;
+  assert.ok(grid?.headerSize && grid.headerSize >= 26, `Expected compact headerSize >= 26, got ${grid?.headerSize}`);
+  assert.ok(grid?.bodySize && grid.bodySize >= 24, `Expected compact bodySize >= 24, got ${grid?.bodySize}`);
+});
