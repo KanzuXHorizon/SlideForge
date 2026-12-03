@@ -149,14 +149,16 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
   const sources = series.length <= 3 ? sourceAttributionMarks(slide, slot, theme, bg) : [];
   const source = sources[0];
   const legendWidth = source?.kind === 'text' ? source.bounds.x - slot.x - 60 : slot.width - 72;
-  const legend = legendMarks(series, slot.x + 36, slot.y + 42, theme, bg, { width: legendWidth });
+  const showLegend = slide.chartStyle?.showLegend ?? series.length > 1;
+  const legend = legendMarks(showLegend ? series : [], slot.x + 36, slot.y + 42, theme, bg, { width: legendWidth });
   marks.push(...legend.marks, ...sources);
   const allVals = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   const min = Math.min(0, ...allVals);
   const max = Math.max(0, ...allVals);
   // Reserve headroom above top bar & below lowest negative bar so value labels never intersect bars.
-  const axis = verticalValueAxis(slot, slot.y + 124 + legend.extraHeight,
-    Math.max(80, slot.height - (min < 0 ? 232 : 196) - legend.extraHeight), min, max, locale, theme, bg);
+  const legendSpace = showLegend ? 36 + legend.extraHeight : 0;
+  const axis = verticalValueAxis(slot, slot.y + 88 + legendSpace,
+    Math.max(80, slot.height - (min < 0 ? 196 : 160) - legendSpace), min, max, locale, theme, bg);
   const zeroY = axis.position(0);
   marks.push(...axis.marks);
   const colGroupW = axis.width / Math.max(1, categories.length);
@@ -325,7 +327,7 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
   const reference = style?.referenceLine;
   const unit = slide.visualData?.valueUnit;
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
-  const showLegend = style?.showLegend !== false;
+  const showLegend = style?.showLegend ?? series.length > 1;
   const coloredSeries = series.map((item, index) => ({
     ...item,
     color: item.color ?? (index === 0 ? style?.accent : undefined) ?? seriesRoleColor(theme, index, style?.focusSeriesIndex ?? undefined),

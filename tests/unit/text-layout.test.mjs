@@ -256,6 +256,21 @@ test('dense trend charts keep observations and use spaced category labels', () =
   assert.equal(marks.filter(({ kind }) => kind === 'ellipse').length, 64);
 });
 
+test('column and trend legends follow series count and explicit visibility', () => {
+  for (const id of ['chart_column', 'chart_line', 'chart_area']) {
+    for (const [count, showLegend, expected] of [[1, undefined, false], [1, true, true], [2, false, false], [2, undefined, true]]) {
+      const scene = compileSlide({
+        title: 'Dữ liệu theo quý', body: '', rows: [], template: { id },
+        chartStyle: { showLegend },
+        visualData: { categories: ['Q1', 'Q2'], series: [
+          { name: 'Số đo thực tế', values: [1, 3] }, { name: 'Mức chuẩn', values: [2, 4] },
+        ].slice(0, count) },
+      }, undefined, 'vi-VN');
+      assert.equal(scene.marks.some((mark) => mark.kind === 'text' && mark.text === 'Số đo thực tế'), expected, id);
+    }
+  }
+});
+
 test('trend and column legends wrap all 12 supported series on a narrow slide', () => {
   const series = Array.from({ length: 12 }, (_, index) => ({ name: `Đợt ${index + 1}`, values: [index, index + 1] }));
   for (const id of ['chart_line', 'chart_column']) {

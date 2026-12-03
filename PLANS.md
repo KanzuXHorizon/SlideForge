@@ -85,3 +85,5 @@ First usable slice spanning G0–G2/G4 (without marking later gates complete): b
 The initial PowerPoint baseline and controlled geometry repair are recorded in harness/reviews/intent-design-baseline.md. Next, isolate the Vietnamese title width discrepancy and serif baseline offset, then verify content-aware composition against original independently reviewed genre references.
 
 The DES-01 geometry follow-up clips mark bounds to the slide before scoring coverage and bottom void. Layout tests, the EN/VI browser catalog render and the 308-case variant audit pass. Full release verification is tracked in the build log.
+
+The design refinement pass starts with legend hierarchy and plot spacing. Next inspect statement eyebrows and dense table and diagram type at presentation size, using the same EN/VI content in scene and PowerPoint.

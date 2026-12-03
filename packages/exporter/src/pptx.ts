@@ -597,7 +597,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         x: inch(plot.x), y: inch(plot.y), w: inch(plot.width), h: inch(plot.height),
         barDir: slide.template?.id === 'chart_column' ? 'col' : 'bar',
         barGrouping: 'clustered', displayBlanksAs: 'gap',
-        showLegend: trend ? slide.chartStyle?.showLegend !== false : Boolean(grouped),
+        showLegend: themedChart && (slide.chartStyle?.showLegend ?? workbookSeries.length > 1),
         legendPos: 't',
         showValue: !trend, dataLabelFormatCode: 'General',
         ...(trend === 'line' ? { lineDataSymbol: 'circle' as const, lineDataSymbolSize: 5, lineSize: 2 } : {}),

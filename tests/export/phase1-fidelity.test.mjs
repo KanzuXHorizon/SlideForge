@@ -126,6 +126,7 @@ test('PPTX column chart uses top legend, preserves container and source note, an
             series: [{ name: 'Compile p50', values: [4.2, 5.1, 6.4] }],
           },
         },
+        { operation: 'updateChartStyle', slideId: s1, style: { showLegend: true } },
         { operation: 'addSlide', slideId: s2, template: { id: 'chart_waterfall' } },
         { operation: 'updateSlide', slideId: s2, title: 'Bridge', body: '' },
         {

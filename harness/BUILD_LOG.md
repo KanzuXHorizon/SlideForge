@@ -314,3 +314,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 - Reproduced a false density score for off-slide and narrow edge marks. The shared quality evaluator now intersects bounds with the slide and uses half-open grid ranges.
 - Verified build, text/layout tests (56/56), visual suite (17 template tests and 3 browser tests, alongside text/layout tests), and 308 layout variants. Inspected the Vietnamese catalog. Reviewed the diff in a separate implementation and review pass.
 - Restart release validation with `pnpm release:verify` from the clean checkpoint.
+
+## 3 December 2026 · Chart legend hierarchy
+
+- Reproduced a redundant single-series key and an ignored explicit column visibility setting. Column and trend charts now use series count for the default and honor explicit visibility. Column plots gain 36 scene units above the data region when the legend is hidden.
+- Build, targeted scene and PPTX tests (54/54), lint, dependency check, layout variant audit (308/308) and browser visual suite (3/3) exited 0. Inspected the English contact sheet for chart hierarchy and spacing. Reviewed the code diff in a separate pass.
