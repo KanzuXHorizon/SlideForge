@@ -55,5 +55,4 @@ Welcome to the SlideForge documentation index. All architectural contracts, desi
 | [SECURITY.md](./SECURITY.md) | Local-first trust boundaries, asset sanitization, and privacy rules |
 | [REVIEW_CHECKLIST.md](./REVIEW_CHECKLIST.md) | Independent code and visual review checklist |
 | [FINAL_AUDIT_V3.md](./FINAL_AUDIT_V3.md) | V3 audit additions, measured limits, and evidence summary |
-| [PRODUCT_POLISH_PLAN.md](./PRODUCT_POLISH_PLAN.md) | Product polish & design engineering roadmap and phase checkpoints |
 | [RESEARCH.md](./RESEARCH.md) | Technical research notes |

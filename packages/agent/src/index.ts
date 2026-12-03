@@ -400,7 +400,12 @@ function scoreThinkingAlignment(
   return bonus;
 }
 
-export function generateOffline(studio: Studio, input: unknown, options?: { signal?: { cancelled: boolean } }): GenerationResult {
+export type GenerateOfflineOptions = {
+  signal?: { cancelled: boolean };
+  onProgress?: (progress: { completed: number; total: number; slideTitle: string }) => void;
+};
+
+export function generateOffline(studio: Studio, input: unknown, options?: GenerateOfflineOptions): GenerationResult {
   const parsed = generationRequestSchema.safeParse(input);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
@@ -433,7 +438,13 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
       template: { id: 'cover' },
     };
     const verdict = studio.evaluateDraftSlide(cover, outline.locale, deck.theme);
-    trace.push({ slide: 1, attempts: ['cover'], renderSha256: verdict.renderSha256 });
+    trace.push({
+      slide: 1,
+      attempts: ['cover'],
+      selected: 'cover',
+      rationale: 'Opening cover slide.',
+      renderSha256: verdict.renderSha256,
+    });
     if (!verdict.ok || !verdict.renderSha256) return { status: 'quality-failed' as const, trace, issue: verdict.issue };
     deck.slides.push(cover);
   }
@@ -443,6 +454,7 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
     if (options?.signal?.cancelled) {
       return { status: 'cancelled', trace, issue: 'CANCELLED' };
     }
+    options?.onProgress?.({ completed: index, total: outline.slides.length, slideTitle: section.title });
     const visualData = deriveVisualData(section, outline.locale);
     const draft: Slide = {
       id: stable(hash, 'slide:' + index), title: section.title, body: section.body,
@@ -452,8 +464,9 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
       ...(section.notes !== undefined ? { notes: section.notes } : {}),
     };
     const attempts: string[] = [];
+    const evaluatedCandidates: Array<{ key: string; score: number; reason: string }> = [];
     const optionsList = ranked(section, index, outline.slides.length, recent, visualData, outline.presentationMode);
-    let best: { candidate: Slide; key: string; renderSha256: string; visualWeight: string; score: number } | undefined;
+    let best: { candidate: Slide; key: string; renderSha256: string; visualWeight: string; score: number; reason: string } | undefined;
     let firstIssue: string | undefined;
     for (const option of optionsList) {
       const key = candidateKey(option);
@@ -485,8 +498,10 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
         : 0;
       const thinkingBonus = scoreThinkingAlignment(section, option, recent, outline.presentationMode, outline.exportTarget);
       const score = evaluation.candidateScore + thinkingBonus - rhythmPenalty;
+      const reason = `scene=${evaluation.candidateScore.toFixed(1)}, align=${thinkingBonus >= 0 ? '+' : ''}${thinkingBonus}, rhythm=-${rhythmPenalty}`;
+      evaluatedCandidates.push({ key, score: Number(score.toFixed(2)), reason });
       if (!best || score > best.score + 0.25) {
-        best = { candidate, key, renderSha256: evaluation.renderSha256, visualWeight: evaluation.visualWeight, score };
+        best = { candidate, key, renderSha256: evaluation.renderSha256, visualWeight: evaluation.visualWeight, score, reason };
       }
       // Compare up to 5 candidates so multi-layout selection genuinely weighs alternatives.
       if (attempts.length >= 5 || optionsList.length === 1) break;
@@ -494,8 +509,17 @@ export function generateOffline(studio: Studio, input: unknown, options?: { sign
     if (!best) return { status: 'quality-failed' as const, trace: [...trace, { slide: deck.slides.length + 1, attempts }], issue: firstIssue };
     deck.slides.push(best.candidate);
     recent.push({ key: best.key, visualWeight: best.visualWeight });
-    trace.push({ slide: deck.slides.length, attempts, renderSha256: best.renderSha256 });
+    const topCandidates = [...evaluatedCandidates].sort((a, b) => b.score - a.score).slice(0, 3);
+    trace.push({
+      slide: deck.slides.length,
+      attempts,
+      selected: best.key,
+      rationale: best.reason,
+      candidates: topCandidates,
+      renderSha256: best.renderSha256,
+    });
   }
+  options?.onProgress?.({ completed: outline.slides.length, total: outline.slides.length, slideTitle: outline.title });
 
   return { status: 'created' as const, deck: studio.saveGenerated(deck, outline.requestId, hash), trace };
 }

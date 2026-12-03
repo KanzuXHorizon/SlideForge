@@ -238,6 +238,8 @@ export const repairSlideRequestSchema = z.strictObject({
   expectedRevision: z.number().int().positive(),
   slideId: entityId,
   requestId,
+  dryRun: z.boolean().optional(),
+  scope: z.enum(['auto', 'layout', 'template']).optional(),
 });
 
 export const commandSchema = z.discriminatedUnion('operation', [

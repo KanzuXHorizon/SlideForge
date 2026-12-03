@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ArchiveError, localeTagSchema, maxArchiveBytes, maxImageBytes, Studio, StudioError } from '@slideforge/service';
-import { generateOffline } from '@slideforge/agent';
+import { analyzeBrief, briefToGenerationRequest, generateOffline } from '@slideforge/agent';
 
 const dbPath = process.env.SLIDEFORGE_DB ?? join(
   process.env.LOCALAPPDATA ?? process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'),
@@ -139,6 +139,16 @@ async function route(request: IncomingMessage, response: ServerResponse) {
       { operation: 'batch_commands', ...batch },
       { renderSlideId: slideIdParam, locale: locale?.data, scope },
     ));
+  }
+  if (method === 'POST' && path === '/api/generate/plan') {
+    const plan = analyzeBrief(await parseRequest(request));
+    return json(response, 200, {
+      request: briefToGenerationRequest(plan),
+      unknowns: plan.unknowns,
+      verifiedFacts: plan.verifiedFacts,
+      storyArc: plan.chosenArc.name,
+      presentationMode: plan.presentationMode,
+    });
   }
   if (method === 'POST' && path === '/api/generate') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });

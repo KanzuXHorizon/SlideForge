@@ -226,7 +226,15 @@ export const generationRequestSchema = z.strictObject({
   })).min(1).max(20),
 });
 export type GenerationRequest = z.infer<typeof generationRequestSchema>;
-export type GenerationTrace = Array<{ slide: number; attempts: string[]; renderSha256?: string }>;
+export type GenerationCandidateInfo = { key: string; score: number; reason: string };
+export type GenerationTrace = Array<{
+  slide: number;
+  attempts: string[];
+  selected?: string;
+  rationale?: string;
+  candidates?: GenerationCandidateInfo[];
+  renderSha256?: string;
+}>;
 export type GenerationResult =
   | { status: 'created'; deck: Deck; trace: GenerationTrace }
   | { status: 'quality-failed' | 'cancelled'; trace: GenerationTrace; issue?: string };

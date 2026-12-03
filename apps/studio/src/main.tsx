@@ -7,6 +7,7 @@ import { Editor } from './editor';
 import { AudienceView, PresenterView } from './presentation';
 import { LocaleProvider, LocaleSwitcher, useLocale } from './locale';
 import { OutlineForm } from './outline-form';
+import { BriefForm } from './brief-form';
 import { ImportPanel } from './import-panel';
 import './studio.css';
 
@@ -75,6 +76,7 @@ function Library() {
         <button className="primary" disabled={busy || !title.trim()}>{t("New presentation")}</button>
       </form>
       <OutlineForm title={title} language={sourceLocale ?? locale} />
+      <BriefForm language={sourceLocale ?? locale} />
       <ImportPanel />
       {error && <p role="alert">{error}</p>}
       {decks === undefined && !error && <p role="status">{t("Loading presentations…")}</p>}

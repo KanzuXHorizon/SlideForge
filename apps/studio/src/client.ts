@@ -1,4 +1,4 @@
-import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
+import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, RawBriefRequest, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
 import type { AssetDescriptor, ExportRequest, LocalExport, ReportRefresh } from '@slideforge/contracts';
 
 export type IconListing = {
@@ -132,6 +132,17 @@ export function getSlideCritique(deck: string, slide: string, locale?: LocaleTag
   return request<CritiqueData>(`/api/decks/${deck}/slides/${slide}/critique${qs}`);
 }
 export function getPresentation(id: string) { return request<string[]>(`/api/present/${id}`); }
+export type BriefPlanReview = {
+  request: GenerationRequest;
+  unknowns: string[];
+  verifiedFacts: string[];
+  storyArc: string;
+  presentationMode: 'live_talk' | 'self_reading';
+};
+
+export function reviewBrief(brief: RawBriefRequest) {
+  return request<BriefPlanReview>('/api/generate/plan', brief);
+}
 export function generateOutline(outline: GenerationRequest) { return request<GenerationResult>('/api/generate', outline); }
 export function requestExport(options: ExportRequest) {
   return request<Omit<LocalExport, 'bytes'> & { base64: string }>('/api/export', options);

@@ -151,10 +151,23 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
   tool('generate_deck', 'Build a reviewed local deck from an explicit outline using the deterministic offline planner.',
     generationRequestSchema, changeHints, (input) => {
       const job = studio.jobs.create('generate_deck', input.requestId);
-      const output = generateOffline(studio, input, { signal: { cancelled: job.status === 'cancelled' } });
+      const output = generateOffline(studio, input, {
+        signal: {
+          get cancelled() {
+            return studio.jobs.isCancelled(job.id);
+          },
+        },
+        onProgress: (progress) => {
+          studio.jobs.updateProgress(job.id, progress);
+        },
+      });
       if (output.status === 'created') {
         studio.jobs.complete(job.id, { deckId: output.deck.id });
         return ok('Deck created from the outline.', { ...output, jobId: job.id });
+      }
+      if (output.status === 'cancelled') {
+        studio.jobs.cancel(job.id);
+        return { ...ok('Deck generation was cancelled.', { ...output, jobId: job.id }), isError: true };
       }
       studio.jobs.fail(job.id, output.issue ?? 'QUALITY_FAILED');
       return { ...ok('The outline exceeded the supported layout.', { ...output, jobId: job.id }), isError: true };

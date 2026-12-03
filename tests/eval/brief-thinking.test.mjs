@@ -47,6 +47,24 @@ test('qualitative comparison keeps named alternatives without assigning unsuppor
   assert.match(comparison?.notes ?? '', /single-cause blame and systems mapping/u);
 });
 
+test('brief review preserves uncertainty, unique closing locks, and Vietnamese calendar order', () => {
+  const uncertain = analyzeBrief({ requestId: 'uncertain-forecast', slideCount: 6,
+    brief: 'Prepare a quarterly report. Expected savings are 30%, but no measurements have been collected. Compare the result with last quarter.' });
+  assert.ok(uncertain.unknowns.some((text) => text.includes('30%')));
+  assert.ok(!uncertain.verifiedFacts.some((text) => text.includes('30%')));
+  const talk = analyzeBrief({ requestId: 'one-closing-lock', slideCount: 5,
+    brief: 'Give a lightning talk on document review. We do not have a rollout process yet. Compare the drafts when they are ready.',
+    lockedTitles: ['A habit to try tomorrow'] });
+  assert.deepEqual(talk.slides.filter(({ exactTitleLocked }) => exactTitleLocked).map(({ purpose }) => purpose), ['closing']);
+  const process = talk.slides.find(({ purpose }) => purpose === 'process');
+  assert.match(process?.body ?? '', /proposed/i);
+  const series = analyzeBrief({ requestId: 'vi-calendar', locale: 'vi-VN',
+    brief: 'Báo cáo số liệu theo ngày thu thập.', data: { rows: [
+      { label: '01/12/2026', value: 1 }, { label: '02/12/2026', value: 2 }, { label: '03/12/2026', value: 3 },
+    ] } });
+  assert.equal(series.slides.find(({ rows }) => rows.length)?.evidenceType, 'trend');
+});
+
 test('row evidence states only what the endpoints show and formats numbers for the locale', () => {
   const cases = [
     ['vi-VN', [1.5, 7, 1.5], 'Mục đầu và cuối đều ở mức 1,5'],

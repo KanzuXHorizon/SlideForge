@@ -1,5 +1,7 @@
 # Living execution plan — G0–G9
 
+> **Status**: G0–G9 are **verified complete** (`harness/state.json`). Retained as the historical gate specification and checkpoint log.
+
 The initial manual path now runs in a real browser with SQLite persistence and a single SVG scene path. See `harness/tasks/manual-slice.md` and `harness/reviews/manual-slice.md` for the exact scope and remaining validation.
 
 Storage recovery now exercises version migration, revision guard, persistent undo/redo and restore, and validated snapshots to a new file. Next is safe native and RAW archive intake.

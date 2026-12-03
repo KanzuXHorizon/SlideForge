@@ -66,7 +66,23 @@ export type DeckThinkingPlan = {
 
 const PROMPT_PREFIX_RE = /^(?:(?:give|deliver|prepare|create|write|build|make|draft|turn|explain)\s+(?:a|an|the|these)?\s*(?:\d+[-\s]*(?:minute|min|slide|slides)\s+)?(?:(?:lightning\s+)?talk|presentation|deck|(?:self[-\s]?read(?:ing)?\s+)?(?:data\s+|technical\s+)?brief|report|proposal|(?:dense\s+workshop\s+)?notes|overview)\s*(?:for|to|on|about|into)?\s*(?:[^:.,]{0,60}?\s+(?:on|about|for|to)\s+)?|(?:viết|tạo|chuẩn\s+bị|trình\s+bày|giải\s+thích|chuyển)\s+(?:bài\s+nói|báo\s+cáo(?:\s+tự\s+đọc|\s+dữ\s+liệu)?|deck|slide|đề\s+xuất|kiến\s+trúc|ghi\s+chú(?:\s+dài\s+sau)?)\s*(?:\d+\s*(?:slide|phút)\s*)?(?:trình\s+bày\s+|về\s+|cho\s+|thành\s+[^:.,]{0,50}?(?:về|cho)\s+)?)/iu;
 
-const UNKNOWN_RE = /(?:^|[\s,.;:(])(?:pending|not\s+yet|has\s+not\s+started|no\s+[\w\s-]{1,25}\s+(?:metrics|data|roi)|not\s+finalized|tbd|survey\s+closes|chưa\s+có|chưa\s+thu\s+thập|chưa\s+chạy\s+thử|chưa\s+chốt|đang\s+thu\s+thập|thiếu\s+số\s+liệu)(?=$|[\s,.;:)])/iu;
+const UNKNOWN_RE = /(?:^|[\s,.;:(])(?:pending|not\s+yet|has\s+not\s+started|no\s+(?:(?:measurements|observations)\s+(?:have\s+been|were)\s+collected|[\w\s-]{1,25}\s+(?:metrics|data|roi))|not\s+finalized|tbd|survey\s+closes|chưa\s+có|chưa\s+thu\s+thập|chưa\s+chạy\s+thử|chưa\s+chốt|đang\s+thu\s+thập|thiếu\s+số\s+liệu)(?=$|[\s,.;:)])/iu;
+
+function isUnconfirmed(text: string): boolean {
+  return UNKNOWN_RE.test(text) ||
+    /\b(?:expected|projected|estimated|forecast)\b[^.!?]*\d/iu.test(text) ||
+    /(?:d\u1ef1 ki\u1ebfn|\u01b0\u1edbc t\u00ednh|d\u1ef1 b\u00e1o)[^.!?]*\d/iu.test(text);
+}
+
+function calendarDate(label: string, locale: LocaleTag): number | undefined {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(label);
+  const local = locale === 'vi-VN' ? /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u.exec(label) : null;
+  if (!iso && !local) return undefined;
+  const [year, month, day] = iso ? iso.slice(1).map(Number) : local!.slice(1).reverse().map(Number);
+  const time = Date.UTC(year!, month! - 1, day!);
+  const date = new Date(time);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day ? time : undefined;
+}
 
 const METRIC_PAIR_RE = /(\d+(?:\.\d+)?\s*(?:ms|s|h|%|phút|tuần|weeks?|hours?|lượt)?)\s*(?:->|→|to|xuống|từ)\s*(\d+(?:\.\d+)?\s*(?:ms|s|h|%|phút|tuần|weeks?|hours?|lượt)?)/giu;
 
@@ -281,7 +297,7 @@ function extractVerifiedFactsAndUnknowns(brief: string, data?: RawBriefRequest['
   const unknowns: string[] = [];
 
   for (const s of clauses) {
-    if (UNKNOWN_RE.test(s)) {
+    if (isUnconfirmed(s)) {
       unknowns.push(s);
     } else if (/\d+(?:\.\d+)?/u.test(s) || METRIC_PAIR_RE.test(s)) {
       facts.push(s);
@@ -333,7 +349,8 @@ function parseNumericWithUnit(raw: string): { num: number; unit?: string } | und
 
 function extractInlineMetrics(brief: string): NonNullable<VisualData['metrics']> {
   const metrics: NonNullable<VisualData['metrics']> = [];
-  const matches = [...brief.matchAll(/([^.;,]{4,40}?)\s+(?:improved|dropped|reduced|tăng|giảm)\s+(?:from|từ)\s+(\d+(?:\.\d+)?)\s*(ms|s|h|%|phút|tuần|weeks?|hours?)?\s+(?:to|xuống|lên)\s+(\d+(?:\.\d+)?)\s*(ms|s|h|%|phút|tuần|weeks?|hours?)?/giu)];
+  const confirmedCopy = splitSentences(brief).filter((sentence) => !isUnconfirmed(sentence)).join('. ');
+  const matches = [...confirmedCopy.matchAll(/([^.;,]{4,40}?)\s+(?:improved|dropped|reduced|tăng|giảm)\s+(?:from|từ)\s+(\d+(?:\.\d+)?)\s*(ms|s|h|%|phút|tuần|weeks?|hours?)?\s+(?:to|xuống|lên)\s+(\d+(?:\.\d+)?)\s*(ms|s|h|%|phút|tuần|weeks?|hours?)?/giu)];
   for (const m of matches.slice(0, 2)) {
     const label = capitalizeFirst(cleanPromptFraming(m[1] ?? '').slice(0, 36));
     const baseVal = Number(m[2]);
@@ -455,7 +472,7 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
   for (let i = 0; i < targetBodyCount; i++) {
     const purpose = chosenArc.beats[i] ?? (i === targetBodyCount - 1 ? 'closing' : 'evidence');
     const isLast = i === targetBodyCount - 1;
-    const lockedTitle = isLast && req.lockedTitles?.[0] ? req.lockedTitles[0] : (!isLast && req.lockedTitles?.[i] ? req.lockedTitles[i] : undefined);
+    const lockedTitle = req.lockedTitles?.[isLast ? 0 : i + 1];
 
     let evidenceType: EvidenceType = 'qualitative';
     let focalPoint: FocalPoint = 'headline';
@@ -518,6 +535,7 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
       focalPoint = 'diagram';
       items = extractItemsFromSentence(sentence, 4);
       if (items.length < 3) {
+        body = vi ? 'Các bước đề xuất để thảo luận.' : 'Proposed steps for discussion.';
         items = vi
           ? [
               { title: 'Bước 1: Khoanh vùng', body: 'Xác định câu hỏi hoặc phạm vi ưu tiên.' },
@@ -534,8 +552,10 @@ export function analyzeBrief(input: unknown): DeckThinkingPlan {
     } else if (purpose === 'evidence') {
       if (hasRows && !slides.some((s) => s.rows.length > 0)) {
         rows = req.data!.rows!;
-        const periodLabel = /^(?:(?:Q|T|HK|quý\s+|tháng\s+|week\s+)\d{1,2}(?:\s+\d{4})?|(?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/iu;
-        evidenceType = rows.length > 1 && rows.every(({ label }) => periodLabel.test(label.trim())) ? 'trend' : 'comparison';
+        const periodLabel = /^(?:(?:Q|T|HK|quý\s+|tháng\s+|week\s+)\d{1,2}(?:\s+\d{4})?|(?:19|20)\d{2}(?:-\d{2})?)$/iu;
+        const dates = rows.map(({ label }) => calendarDate(label.trim(), req.locale));
+        const orderedDates = dates.every((time, index) => time !== undefined && (index === 0 || time > (dates[index - 1] ?? Infinity)));
+        evidenceType = rows.length > 1 && (orderedDates || rows.every(({ label }) => periodLabel.test(label.trim()))) ? 'trend' : 'comparison';
         focalPoint = 'chart';
         layout = presentationMode === 'self_reading' ? 'split-left' : 'default';
         const first = rows[0]!;
