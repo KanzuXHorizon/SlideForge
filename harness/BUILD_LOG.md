@@ -385,3 +385,8 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 - DES-01 quality coverage now includes all 90 templates in both locales and all six themes. Chromium generated and decoded 180 default slide renders in ten review sheets. Reviewed the EN and VI sheets and documented remaining spacing, overlap in template purpose, and empty-media coverage in [the catalog review](reviews/template-catalog-coverage.md).
 - Reproduced the implicit Gantt 100-to-16 tick conversion and removed it. The 16-week sample now uses week values with equivalent proportions and localized labels. Added data to the standard preview, matching its stated chart purpose.
 - Build, lint, 308 variants, 160 theme audit cases and visual suite (66 layout/token tests, 17 template tests, five browser tests) passed. Reviewed the diff separately.
+
+## 4 December 2026 · Illustration authoring guidance
+
+- Added an Illustrated Explainer style-selection rule and an SVG/media/motion workflow to both slide-authoring mirrors. The guide keeps editable text separate, distinguishes an imported SVG asset from independently editable scene parts, and requires explicit PowerPoint fidelity evidence before claiming native animation. No engine/template implementation was needed for the illustrated reference direction.
+- `node scripts/audit-kit.mjs` PASS (starter contracts only); `node scripts/preflight.mjs` PASS (starter-kit preflight only); `pnpm test:architecture` PASS (1/1). No rendered-slide or product-level export check was run for this documentation-only slice.

@@ -95,3 +95,5 @@ The published-deck comparison now includes rendered follow-ups for title-only ma
 The custom-background palette and native PowerPoint data labels have cross-theme evidence in the layout audit and the paired Vietnamese chart renders. Release verification passed 49/49 on the clean `892f3ad` product checkpoint. The published-deck review also compares a same-content chart authored directly from shapes in PowerPoint.
 
 The [full catalog review](harness/reviews/template-catalog-coverage.md) records coverage for all 90 default templates in EN and VI, the Gantt and standard fixes, remaining spacing advisories, related template pairs, and media samples requiring attached assets.
+
+The 4 December 2026 illustration pass adds an agent-selectable Illustrated Explainer direction and asset/motion/export guardrails to both authoring skill mirrors. The engine remains unchanged: existing media, sanitized SVG, scene motion, and export-fidelity reporting cover this initial direction; do not advertise a dedicated illustration template. Revisit engine scope if a concrete need for editable semantic illustration parts is unmet.

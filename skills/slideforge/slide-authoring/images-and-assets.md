@@ -29,3 +29,12 @@ All `mediaMeta.mask` and per-item `items[].imageMask` support **7 masks**: `none
 - Do not use stock illustrations or fake static images to represent quantitative chart data—use `chart_*` templates.
 - Respect aspect ratios (`fit: "cover"` for editorial frames or `preserveAspectRatio="xMidYMid meet"` for contained diagrams) and specify `mediaMeta.alt` / `mediaMeta.caption` for accessibility and attribution.
 - If no authorized image asset is available locally, prefer typographic, icon-led (`textgrid_vertical_icons`), or conceptual diagram compositions rather than emitting ungrounded placeholder boxes in final deliverables.
+
+## 4. Editorial Illustrations & Vector Motion
+Choose an illustrated-explainer direction when a human scenario, classroom situation, or abstract role is the clearest way to make the message concrete. Keep the illustration tied to the slide's claim; use a real chart for quantitative evidence and a semantic diagram when relationships or sequence carry the meaning. Do not add a character or illustration just to fill whitespace.
+
+- Use one dominant illustration with a small number of supporting cards or labels. Keep copy as editable text and retain the established deck theme; a navy/teal/mint palette is an optional treatment, not a required theme.
+- Use a user-provided or licensed local illustration. Import SVG through the normal sanitized asset flow and keep its source/license and alt text. Treat an imported SVG as one placed asset unless the document explicitly models its parts as separate scene elements; do not promise that individual paths remain editable in Studio or PowerPoint.
+- If parts need to animate independently, model those meaningful parts as separate scene elements with stable IDs and use supported motion presets. Do not rely on embedded SVG scripts, SMIL, external references, or CSS animation. Prefer a brief entrance or reveal that explains reading order; keep the static composition understandable and honor reduced motion.
+- Before claiming animated PowerPoint support, inspect the generated PPTX fidelity report and verify the specific asset and motion combination in the supported export path. Unsupported tracks must stay explicitly static or use a verified native effect; never imply parity from the Studio/HTML preview alone.
+- Prefer existing image/media, split, and card compositions. If the current template cannot express the needed relationship, use a semantic diagram or request a missing engine capability instead of flattening all slide content into a screenshot.

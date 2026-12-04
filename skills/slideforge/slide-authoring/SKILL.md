@@ -150,6 +150,7 @@ Pass `validate_deck` cleanly on the first pass by respecting these exact engine 
 | `quick-reference` | You need the full auto-generated 90-template inventory, schema limits, or theme color hexes |
 | `charts` | Building multi-series `chart_*`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`, or `compare_horizontal_bars` |
 | `diagrams-and-flows` | Building `flow_chart`, `architecture`, `timeline`, `vennDiagram`, `cycle_diagram`, `gears`, `puzzle`, or `hub_and_spoke` |
+| `design-principles` + `images-and-assets` + `export-fidelity` | Choosing an editorial illustration direction, placing vector artwork, animating its semantic parts, or checking PowerPoint fidelity |
 | `brand-and-masters` + `images-and-assets` + `export-fidelity` | Configuring `primaryLogoSha256`/`darkLogoSha256`, cropping photos, or checking PPTX/PDF/HTML fidelity limits |
 | `slide-editing` | Modifying an existing deck with `locked` elements or `slidePlaceholder` drafts |
 | `presentation-planning` + `copywriting` + `speaker-notes` + `design-principles` + `typography` + `themes-and-colors` + `layout-selection` + `component-catalog` + `icons` + `visual-quality` + `anti-patterns` + `examples` | Optional detailed explanations, anti-yapping copy budgets, and 14 golden JSON recipes (`slideforge://skills/example-<slug>`) |
