@@ -12,10 +12,18 @@ const fidelityLabels = {
   PPTX_WATERFALL_EDITABLE_SHAPES: 'Waterfall bars and labels stay editable as shapes and text in PowerPoint.',
   PPTX_TABLE_VISIBLE_ROWS_ONLY: 'PowerPoint includes the visible table rows.',
   PPTX_ANIMATED_TABLE_AS_SHAPES: 'Animated tables use slide shapes in PowerPoint.',
-  PPTX_TRACKS_STATIC: 'Slide effects use a static frame in PowerPoint.',
+  PPTX_TRACKS_STATIC: 'Some slide effects use a static frame in PowerPoint.',
+  PPTX_NATIVE_FADE: 'Supported fade builds export as native PowerPoint animations.',
+  PPTX_FADE_EASING_APPROXIMATED: 'PowerPoint fades use standard easing.',
+  PPTX_ICONS_EMBEDDED_SVG: 'Icons embed SVG vectors with PNG fallback.',
+  PPTX_TREND_CHART_AS_SHAPES: 'Some trend charts use slide objects to preserve annotations or area chart gaps.',
   PPTX_TRANSITION_SPEED_APPROXIMATED: 'PowerPoint transitions use the closest standard speed.',
   PPTX_ADVANCED_TRANSITION_OMITTED: 'This PowerPoint export omits advanced transitions.',
+  PPTX_NATIVE_MORPH: 'Morph transitions export as native PowerPoint Morph.',
   HTML_CLICK_STAGE_SNAPSHOTS: 'Click builds play through their stable frames.',
+  HTML_SAMPLED_STAGE_PLAYBACK: 'Complex effects play as sampled SVG frames in offline HTML.',
+  HTML_SAMPLED_TRANSITIONS: 'Slide transitions play via Web Animations API.',
+  HTML_MORPH_CROSSFADE_FALLBACK: 'Morph transitions fall back to crossfade in offline HTML.',
   HTML_TRANSITIONS_OMITTED: 'This HTML export omits slide transitions.',
   STATIC_SCENE: 'This format exports static slide visuals.',
   NOTES_OMITTED: 'This format does not include speaker notes.',
@@ -92,7 +100,18 @@ export function ExportPanel({ deck, current, language, disabled, onReportReview 
       <p role="status">{t('Export ready.')}</p>
       <ul className="fidelity-list">{fidelity.diagnostics.map((code) => <li key={code}>{code === 'PPTX_TREND_CHART_AS_SHAPES'
         ? t('Some trend charts use slide objects to preserve annotations or area chart gaps and series.')
-        : fidelityLabels[code as keyof typeof fidelityLabels] ?? code}</li>)}</ul>
+        : code === 'PPTX_NATIVE_MORPH'
+          ? t('Morph transitions export as native PowerPoint Morph.')
+          : fidelityLabels[code as keyof typeof fidelityLabels] ?? code}</li>)}</ul>
+      {Boolean(fidelity.tracks?.length) && <details className="track-fidelity">
+        <summary>{t('Track fidelity ({count})', { count: fidelity.tracks!.length })}</summary>
+        <ul className="fidelity-list">{fidelity.tracks!.map((track) => {
+          const idx = deck.slides.findIndex((s) => s.id === track.slideId);
+          return <li key={`${track.slideId}:${track.trackId}`}>
+            <strong>{idx >= 0 ? `#${idx + 1}` : track.slideId.slice(0, 6)} · {track.stageId} · {track.targetId} ({track.property})</strong>: {track.status}{track.reason ? ` — ${track.reason}` : ''}
+          </li>;
+        })}</ul>
+      </details>}
       <button className="secondary" type="button" onClick={() =>
         saveFile(new TextEncoder().encode(JSON.stringify(fidelity, null, 2)), 'application/json', 'slideforge-fidelity.json')}>
         {t('Download fidelity report')}

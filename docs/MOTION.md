@@ -22,3 +22,11 @@ Use fixed time `0`, keyframe boundaries, midpoints and `end`, plus 60fps samples
 - MOT-04: UI timeline E2E keyboard and pointer edits, playhead, duration/easing/path controls, stage reorder, selected item, undo/save/reload, mobile view-only. Check focus, no overlapping controls at 1280x720, 1920x1080.
 - MOT-05: presenter + offline package full click build/replay/reset/pause/reduced-motion without network; frame parity native/HTML; slides with no motion unaffected.
 - MOT-06: PPTX timing/transition XML validity, native object targets, editable content, supported subset sample plus unsupported effect manifest; static final frame exports, no silent downgrade. Optional installed viewer/video separately recorded.
+
+### Shared-element transitions
+
+Author the same shape ID on both slides and set the incoming slide's transition with `type: "morph"` and `sharedKeys: ["shape:<id>"]`. Use the existing `setTransition` batch command or the transition parameter of `update_motion`. On Presenter and offline HTML, a single foreground rectangle or ellipse can move, resize and change its solid fill. Eligible uncropped images can move at a fixed size when their asset and appearance match. Composite targets or shapes with unsafe stacking fade with the slide content. Slides with build timelines and pairs with no eligible targets use the whole-slide crossfade. Reduce Motion shows the incoming slide immediately.
+
+Linked KPI text has its own transition identity, `linked-stat:<stat-id>:value`, independent of its normal motion target. The renderer matches a single line with identical displayed text and typography, moves it between glyph bounds and scales it with the measured font size. A changed number or unit stays unmatched. PowerPoint matches the editable names through its own native Morph.
+
+Editorial photo Morph interpolates the viewport behind the outgoing and incoming copy. The same asset remains centered, and fit recalculates against its original pixel ratio. This also keeps the scrim independent of the photograph. Native PowerPoint reads a crop relative to the asset ratio, so the exporter supplies source dimensions separately from the output frame. The verified photo case uses the same unmasked asset and fit on both slides.

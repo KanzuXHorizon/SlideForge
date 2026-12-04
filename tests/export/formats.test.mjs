@@ -3,6 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
+import { chromium } from 'playwright';
+import { buildLayeredFlowTimeline, buildTransitionPreset } from '../../packages/motion/dist/index.js';
 import { Studio } from '../../packages/service/dist/index.js';
 
 test('PPTX encodes a click-triggered native exit fade and hides its editable title at the end', async () => {
@@ -153,15 +155,41 @@ test('editable PPTX, ordered PDF, SVG, PNG and offline HTML from an immutable re
     assert.match(await workbook.file('xl/worksheets/sheet1.xml').async('string'), /<v>-7.5<\/v>/);
     assert.ok(pptx.fidelity.diagnostics.includes('PPTX_NATIVE_FADE'));
     assert.ok(!pptx.fidelity.diagnostics.includes('PPTX_TRACKS_STATIC'));
+    assert.deepEqual(pptx.fidelity.tracks, [
+      {
+        slideId: first,
+        stageId: 'build',
+        trackId: 'title',
+        targetId: 'title',
+        presetId: 'custom',
+        property: 'opacity',
+        status: 'native',
+      },
+    ]);
     await write('field-editable', pptx);
 
     const html = await studio.exportDeck({ ...options, format: 'html' });
     assert.equal(html.extension, 'html');
     assert.deepEqual(html.fidelity.slides.map(({ frames }) => frames), [2, 1]);
     assert.ok(html.fidelity.diagnostics.includes('HTML_SAMPLED_TRANSITIONS'));
+    assert.ok(!html.fidelity.diagnostics.includes('HTML_SAMPLED_STAGE_PLAYBACK'));
+    assert.deepEqual(html.fidelity.tracks, [
+      {
+        slideId: first,
+        stageId: 'build',
+        trackId: 'title',
+        targetId: 'title',
+        presetId: 'custom',
+        property: 'opacity',
+        status: 'native',
+      },
+    ]);
     const markup = Buffer.from(html.bytes).toString('utf8');
     assert.doesNotMatch(markup, /Private speaker cue|https?:\/\//);
     assert.match(markup, /lang="vi-VN"/);
+    const svgMatch = markup.match(/waapiSvgs=\["([^"]+)"/);
+    assert.ok(svgMatch, 'Expected base64 WAAPI inline SVG');
+    assert.match(Buffer.from(svgMatch[1], 'base64').toString('utf8'), /data-sf-target="title"/);
     await write('field-offline', html);
   } finally {
     studio.close();
@@ -440,6 +468,222 @@ test('PPTX icons embed valid PNG primary blips for Google Slides alongside asvg:
     for (const rid of svgEmbeds) {
       const target = relTargets.get(rid);
       assert.ok(target && target.endsWith('.svg'), `svgBlip ${rid} must point to .svg, got ${target}`);
+    }
+  } finally {
+    studio.close();
+  }
+});
+
+test('Slice E: PPTX exporter rasterizes arch and hexagon image masks into PNGs', { timeout: 30_000 }, async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const base = studio.execute({ operation: 'createDeck', title: 'Masked Image Specimen', requestId: 'mask-create' });
+    const slideId = base.slides[0].id;
+    const png1x1 = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZ0AAAAASUVORK5CYII=',
+      'base64',
+    );
+    const asset = studio.importLocalAsset(png1x1);
+    const deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: base.id,
+      expectedRevision: 1,
+      requestId: 'mask-seed',
+      commands: [
+        { operation: 'updateText', slideId, title: 'Ảnh đã cắt theo khuôn hình', body: 'Kiểm thử mặt nạ arch khi xuất PPTX.' },
+        { operation: 'switchTemplate', slideId, template: { id: 'image' } },
+        {
+          operation: 'updateVisualData',
+          slideId,
+          visualData: {
+            mediaMeta: { assetSha256: asset.sha256, mask: 'arch', fit: 'cover' },
+          },
+        },
+      ],
+    });
+    const pptx = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    const zip = await JSZip.loadAsync(pptx.bytes);
+    const slideXml = await zip.file('ppt/slides/slide1.xml').async('string');
+    const rels = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string');
+    const pngMedia = [...rels.matchAll(/Target="\.\.\/media\/(image-[^"]+\.png)"/gu)].map((m) => m[1]);
+    assert.ok(pngMedia.length >= 1, 'Expected rasterized arch-masked PNG in PPTX media');
+    const pngBytes = await zip.file(`ppt/media/${pngMedia[0]}`).async('nodebuffer');
+    assert.equal(pngBytes.subarray(0, 4).toString('hex'), '89504e47');
+    assert.ok(pngBytes.readUInt32BE(16) >= 100 && pngBytes.readUInt32BE(20) >= 100, 'Masked PNG should render at full shape dimensions');
+    assert.match(slideXml, /<p:pic>/);
+  } finally {
+    studio.close();
+  }
+});
+
+test('Gói 3: PPTX exports native p159:morph, !!sharedKey, animMotion signal packets, wipe edges/bars, animScale, and HTML playback', { timeout: 30_000 }, async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const start = studio.execute({ operation: 'createDeck', title: 'Cinema Motion Specimen', requestId: 'cin-1' });
+    const s1 = start.slides[0].id;
+    const s2 = '00000000-0000-4000-8000-000000000088';
+    const deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: start.id,
+      expectedRevision: 1,
+      requestId: 'cin-2',
+      commands: [
+        { operation: 'updateText', slideId: s1, title: 'Edge Grid Flows', body: 'Hub coordinates solar and EV fleet.' },
+        { operation: 'switchTemplate', slideId: s1, template: { id: 'hub_and_spoke' } },
+        {
+          operation: 'updateVisualData',
+          slideId: s1,
+          visualData: {
+            diagram: {
+              nodes: [
+                { id: 'hub', label: 'Core', icon: 'cpu', role: 'hub' },
+                { id: 'pv', label: 'Solar PV', icon: 'sun', role: 'spoke' },
+                { id: 'ev', label: 'EV Chargers', icon: 'zap', role: 'spoke' },
+              ],
+              edges: [
+                { from: 'hub', to: 'pv', label: 'Telemetry' },
+                { from: 'hub', to: 'ev', label: 'Dispatch' },
+              ],
+            },
+          },
+        },
+        {
+          operation: 'updateMotion',
+          slideId: s1,
+          motion: buildLayeredFlowTimeline({
+            nodes: [
+              { targetId: 'diagram:container', role: 'container' },
+              { targetId: 'diagram:node:hub', role: 'hub' },
+              { targetId: 'diagram:node:pv', role: 'spoke' },
+              { targetId: 'diagram:node:ev', role: 'spoke' },
+            ],
+            edges: [
+              { targetId: 'diagram:edge:hub_pv', packetTargetId: 'diagram:packet:hub_pv', pathPoints: [{ x: 0, y: 0 }, { x: -240, y: 0 }] },
+              { targetId: 'diagram:edge:hub_ev', packetTargetId: 'diagram:packet:hub_ev', pathPoints: [{ x: 0, y: 0 }, { x: 240, y: 0 }] },
+            ],
+            packetRepeat: 3,
+          }),
+        },
+        { operation: 'addSlide', slideId: s2, afterId: s1 },
+        { operation: 'updateText', slideId: s2, title: 'Edge Grid Flows', body: 'Staggered chart telemetry bars.' },
+        { operation: 'switchTemplate', slideId: s2, template: { id: 'chart_bar' } },
+        { operation: 'updateDataset', slideId: s2, rows: [{ label: 'Solar PV', value: 92 }, { label: 'EV Fleet', value: 78 }] },
+        {
+          operation: 'setTransition',
+          slideId: s2,
+          transition: buildTransitionPreset('shared-element-morph', { durationMs: 900, sharedKeys: ['title'] }),
+        },
+        {
+          operation: 'updateMotion',
+          slideId: s2,
+          motion: buildLayeredFlowTimeline({
+            nodes: [
+              { targetId: 'chart:bar:0', role: 'bar' },
+              { targetId: 'chart:bar:1', role: 'bar' },
+            ],
+          }),
+        },
+      ],
+    });
+
+    const pptx = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    assert.ok(pptx.fidelity.diagnostics.includes('PPTX_NATIVE_MORPH'));
+    assert.ok(!pptx.fidelity.diagnostics.includes('PPTX_ADVANCED_TRANSITION_OMITTED'));
+    assert.ok(!pptx.fidelity.diagnostics.includes('PPTX_TRACKS_STATIC'));
+    const zip = await JSZip.loadAsync(pptx.bytes);
+    const xml1 = await zip.file('ppt/slides/slide1.xml').async('string');
+    const xml2 = await zip.file('ppt/slides/slide2.xml').async('string');
+    assert.match(xml1, /name="!!title"/);
+    assert.match(xml1, /<p:animMotion path="M 0 0 L -0\.1250 0\.0000 E" pathEditMode="relative" origin="layout"/);
+    assert.match(xml1, /repeatCount="3000"/);
+    assert.match(xml1, /decel="80000"/);
+    assert.match(xml1, /<p:animEffect transition="in" filter="wipe\(right\)"/);
+    assert.match(xml1, /<p:animEffect transition="in" filter="wipe\(left\)"/);
+    assert.match(xml1, /<p:animScale>/);
+    assert.match(xml2, /<p159:morph option="byObject"\/>/);
+    assert.match(xml2, /name="!!title"/);
+    assert.match(xml2, /<p:animEffect transition="in" filter="wipe\(right\)"/);
+
+    const html = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'html' });
+    assert.equal(html.extension, 'html');
+    assert.ok(!html.fidelity.diagnostics.includes('HTML_SAMPLED_STAGE_PLAYBACK'), 'HTML should play all cinema tracks with 60fps WAAPI');
+    assert.ok(html.fidelity.tracks?.every((t) => t.status === 'native'));
+    const htmlStr = Buffer.from(html.bytes).toString('utf8');
+    assert.match(htmlStr, /"strokeDashoffset":0/);
+    assert.match(htmlStr, /"clipPath":"inset\(0 0% 0 0\)"/);
+    assert.ok(html.bytes.byteLength > 10_000);
+  } finally {
+    studio.close();
+  }
+});
+
+test('explicit shared shapes use one moving object in presenter and offline HTML', { timeout: 20000 }, async () => {
+  const studio = new Studio(':memory:');
+  try {
+    const initial = studio.execute({ operation: 'createDeck', title: 'Continuity', requestId: 'continuity-create' });
+    const first = initial.slides[0].id;
+    const next = '00000000-0000-4000-8000-000000000019';
+    const id = '00000000-0000-4000-8000-000000000020';
+    const key = 'shape:' + id;
+    const element = (x, width, height, fill) => ({ id, shape: 'rectangle', fill, geometry: { x, y: 380, width, height } });
+    const deck = studio.execute({ operation: 'batch_commands', deckId: initial.id, expectedRevision: 1, requestId: 'continuity-edit', commands: [
+      { operation: 'updateText', slideId: first, title: 'Overview', body: '' },
+      { operation: 'insertElement', slideId: first, element: element(200, 220, 140, '#A83C08') },
+      { operation: 'addSlide', slideId: next, afterId: first },
+      { operation: 'updateText', slideId: next, title: 'Evidence', body: '' },
+      { operation: 'insertElement', slideId: next, element: element(940, 300, 180, '#155B98') },
+      { operation: 'setTransition', slideId: next, transition: { type: 'morph', durationMs: 600, easing: 'linear', sharedKeys: [key] } },
+    ] });
+    const session = studio.startPresentation({ deckId: deck.id, expectedRevision: deck.revision });
+    studio.presentations.dispatch(session.sessionId, { action: 'next', expectedSeq: session.seq });
+    const frame = studio.presentationSvg(session.audienceToken, true);
+    assert.equal([...frame.matchAll(/data-sf-shared=/gu)].length, 1);
+    assert.match(frame, /fill:#5f4c50/iu);
+    const html = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'html' });
+    assert.ok(html.fidelity.diagnostics.includes('HTML_SHARED_ELEMENT_TRANSITIONS'));
+    assert.ok(!html.fidelity.diagnostics.includes('HTML_MORPH_CROSSFADE_FALLBACK'));
+    const onlyCurrent = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'html', slideIds: [next] });
+    assert.ok(!onlyCurrent.fidelity.diagnostics.includes('HTML_SHARED_ELEMENT_TRANSITIONS'));
+
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 960, height: 604 }, offline: true });
+      await page.setContent(Buffer.from(html.bytes).toString('utf8'));
+      const sample = await page.evaluate(() => {
+        globalThis.document.querySelector('#next').click();
+        const mark = globalThis.document.querySelector('#shared-transition [data-sf-shared]');
+        if (!mark) return;
+        for (const animation of globalThis.document.getAnimations()) {
+          animation.pause();
+          animation.currentTime = 300;
+        }
+        const svg = mark.ownerSVGElement;
+        return {
+          left: mark.getBoundingClientRect().left,
+          width: mark.getBoundingClientRect().width,
+          fill: globalThis.getComputedStyle(mark.firstElementChild).fill,
+          height: svg.getBoundingClientRect().height,
+          top: mark.getBoundingClientRect().top,
+        };
+      });
+      assert.equal(sample.height, 540);
+      assert.ok(Math.abs(sample.left - 285) < 0.1);
+      assert.ok(Math.abs(sample.top - 190) < 0.1);
+      assert.ok(Math.abs(sample.width - 130) < 0.1);
+      assert.equal(sample.fill, 'rgb(95, 76, 80)');
+      const root = 'artifacts/cinematic-review';
+      await mkdir(root, { recursive: true });
+      await page.screenshot({ path: root + '/shared-offline-mid.png' });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.evaluate(() => {
+        globalThis.document.querySelector('#prev').click();
+        globalThis.document.querySelector('#next').click();
+      });
+      assert.equal(await page.locator('#shared-transition [data-sf-shared]').count(), 0);
+      assert.equal(await page.locator('output').textContent(), '2 / 2 · 0 / 0');
+      await page.screenshot({ path: root + '/shared-offline-reduced.png' });
+    } finally {
+      await browser.close();
     }
   } finally {
     studio.close();

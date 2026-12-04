@@ -169,6 +169,20 @@ export function planArtDirection(
   };
 }
 
+function choreographyStyleForGenre(genre: PresentationGenre): 'cinema' | 'subtle' | 'energetic' {
+  switch (genre) {
+    case 'keynote-launch':
+      return 'energetic';
+    case 'scientific-academic':
+    case 'executive-finance':
+      return 'subtle';
+    default:
+      return 'cinema';
+  }
+}
+
+const MORPH_TECH_TEMPLATES = new Set(['flow_chart', 'architecture', 'hub_and_spoke', 'process', 'cycle_diagram']);
+
 function choreographedTransition(
   genre: PresentationGenre,
   slideIndex: number,
@@ -177,15 +191,17 @@ function choreographedTransition(
   if (slideIndex === 0 && (templateId === 'cover' || templateId === 'title')) return undefined;
   switch (genre) {
     case 'editorial-story':
-      return { type: 'fade', easing: 'ease-out', durationMs: 420 };
+      return slideIndex >= 2
+        ? { type: 'morph', easing: 'ease-in-out', durationMs: 650 }
+        : { type: 'fade', easing: 'ease-out', durationMs: 420 };
     case 'keynote-launch':
       return templateId === 'headline2' || templateId === 'section'
         ? { type: 'fade', easing: 'ease-in-out', durationMs: 480 }
-        : { type: 'push', direction: 'left', easing: 'ease-out', durationMs: 380 };
+        : { type: 'morph', easing: 'ease-in-out', durationMs: 650 };
     case 'technical-architecture':
-      return templateId === 'flow_chart' || templateId === 'process'
-        ? { type: 'wipe', direction: 'right', easing: 'ease-out', durationMs: 340 }
-        : { type: 'fade', easing: 'ease-out', durationMs: 280 };
+      return MORPH_TECH_TEMPLATES.has(templateId)
+        ? { type: 'morph', easing: 'ease-in-out', durationMs: 600 }
+        : { type: 'fade', easing: 'ease-out', durationMs: 320 };
     case 'classroom-workshop':
       return { type: 'fade', easing: 'linear', durationMs: 260 };
     case 'executive-finance':
@@ -418,25 +434,38 @@ export function generateOffline(studio: Studio, input: unknown, options?: Genera
   const outline = parsed.data;
   const hash = createHash('sha256').update(JSON.stringify(outline)).digest('hex');
   const planned = planArtDirection(outline, studio);
-  const resolvedTheme = outline.theme ?? { id: planned.defaultThemeId, name: planned.defaultThemeName };
+  const resolvedTheme: NonNullable<Deck['theme']> = outline.theme ?? { id: planned.defaultThemeId, name: planned.defaultThemeName };
   const deck: Deck = {
     version: 1,
     id: stable(hash, 'deck'),
     revision: 1,
     title: outline.title,
     sourceLocale: outline.locale,
-    theme: resolvedTheme,
+    theme: {
+      ...resolvedTheme,
+      master: {
+        ...resolvedTheme.master,
+        footer: { showSlideNumber: true, showTotalSlides: true, ...resolvedTheme.master?.footer },
+      },
+    },
     artDirection: planned.artDirection,
     slides: [],
   };
   const trace: GenerationTrace = [];
 
   if (outline.includeCover ?? true) {
-    const cover: Slide = {
+    const coverBase: Slide = {
       id: stable(hash, 'cover'), title: outline.title, body: outline.subtitle, rows: [],
       notes: outline.subtitle ? `${outline.title} — ${outline.subtitle}` : outline.title,
       template: { id: 'cover' },
     };
+    let cover = coverBase;
+    try {
+      const motion = studio.choreographDraftSlide(coverBase, outline.locale, deck.theme, {}, { style: 'subtle' });
+      if (motion.tracks.length > 0) cover = { ...coverBase, motion };
+    } catch {
+      // Fall back to static cover if choreography rejects any minimal target.
+    }
     const verdict = studio.evaluateDraftSlide(cover, outline.locale, deck.theme);
     trace.push({
       slide: 1,
@@ -507,7 +536,22 @@ export function generateOffline(studio: Studio, input: unknown, options?: Genera
       if (attempts.length >= 12 || optionsList.length === 1) break;
     }
     if (!best) return { status: 'quality-failed' as const, trace: [...trace, { slide: deck.slides.length + 1, attempts }], issue: firstIssue };
-    deck.slides.push(best.candidate);
+    let finalSlide = best.candidate;
+    if (!finalSlide.motion) {
+      try {
+        const motion = studio.choreographDraftSlide(
+          finalSlide,
+          outline.locale,
+          deck.theme,
+          {},
+          { style: choreographyStyleForGenre(planned.artDirection.genre) },
+        );
+        if (motion.tracks.length > 0) finalSlide = { ...finalSlide, motion };
+      } catch {
+        // Keep slide static if an exotic template has no compatible motion target.
+      }
+    }
+    deck.slides.push(finalSlide);
     recent.push({ key: best.key, visualWeight: best.visualWeight });
     const topCandidates = [...evaluatedCandidates].sort((a, b) => b.score - a.score).slice(0, 3);
     trace.push({

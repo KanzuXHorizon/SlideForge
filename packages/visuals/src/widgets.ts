@@ -1,6 +1,6 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
 import { mixHex, wrapMeasuredText } from '@slideforge/design-tokens';
-import type { Mark, Rect } from '@slideforge/scene';
+import { editorialPhotoKey, type Mark, type Rect } from '@slideforge/scene';
 import { compileKpiGrid } from './kpi.js';
 import { compileBilingual } from './bilingual.js';
 import {
@@ -371,10 +371,10 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
     const ink = light ? theme.ink : theme.coverInk;
     const muted = light ? theme.muted : theme.coverMuted;
     const bg = manifesto ? theme.background : light ? theme.background : theme.coverBg;
-    const marks: Mark[] = [
-      { kind: 'rect', x: slot.x, y: slot.y + (manifesto ? 12 : 0), width: manifesto ? 140 : 180, height: manifesto ? 5 : 6, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 3, fill: accent, targetId: 'title' },
-    ];
     const items = slide.items?.slice(0, 3) ?? [];
+    const marks: Mark[] = manifesto && items.length > 0
+      ? []
+      : [{ kind: 'rect', x: slot.x, y: slot.y + (manifesto ? 12 : 0), width: manifesto ? 140 : 180, height: manifesto ? 5 : 6, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 3, fill: accent, targetId: 'title' }];
     if (items.length) {
       const top = slot.y + (manifesto ? 52 : 44);
       const gap = 36;
@@ -463,7 +463,9 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
       marks.push({
         kind: 'image',
         targetId: 'artwork',
+        sharedKey: editorialPhotoKey,
         assetSha256: sha,
+        alt: meta?.alt,
         x: imgX,
         y: imgY,
         width: imgW,
@@ -590,12 +592,13 @@ export function compileWidgetOrAcademicTemplate(
   slot: Rect,
   locale: LocaleTag,
   theme: SlideThemeSpec = resolveSlideTheme(),
+  sharedKpiValueKey?: string,
 ): Mark[] | undefined {
   switch (slide.template?.id) {
     case 'big-numbers':
       return compileKpiGrid(slide, slot, locale, false, theme);
     case 'action-number':
-      return compileKpiGrid(slide, slot, locale, true, theme);
+      return compileKpiGrid(slide, slot, locale, true, theme, sharedKpiValueKey);
     case 'thermometer':
     case 'countdown':
     case 'timer':

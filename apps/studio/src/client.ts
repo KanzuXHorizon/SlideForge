@@ -1,4 +1,4 @@
-import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, RawBriefRequest, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
+import type { AudienceSnapshot, Command, Deck, DeckSummary, GenerationRequest, GenerationResult, HistoryState, LocaleTag, MotionTimeline, RawBriefRequest, PresentationAction, PresenterSnapshot, SlideCommand, TemplateListing, TranslationStatus } from '@slideforge/contracts';
 import type { AssetDescriptor, ExportRequest, LocalExport, ReportRefresh } from '@slideforge/contracts';
 
 export type IconListing = {
@@ -69,6 +69,11 @@ export type PreflightData = {
     notesCoverage: number;
     slidesAudited: number;
   };
+  rubric?: {
+    total: number;
+    hardFailures: string[];
+    dimensions: Record<string, number>;
+  };
   slideCritiques: Array<{ slideId: string; title: string; templateId: string; critique: CritiqueData }>;
   deckFindings: Array<AuditIssue & { slideIds?: string[] }>;
 };
@@ -88,6 +93,9 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export function execute(command: Command) { return request<Deck>('/api/commands', command); }
+export function purgeDeck(deckId: string, expectedRevision: number) {
+  return request<{ id: string; purged: true }>(`/api/decks/${deckId}/purge`, { expectedRevision });
+}
 export async function importLocalImage(file: File): Promise<AssetDescriptor> {
   const response = await fetch('/api/assets/import', {
     method: 'POST',
@@ -130,6 +138,13 @@ export function getDeckPreflight(deck: string, locale?: LocaleTag) {
 export function getSlideCritique(deck: string, slide: string, locale?: LocaleTag) {
   const qs = locale ? `?locale=${locale}` : '';
   return request<CritiqueData>(`/api/decks/${deck}/slides/${slide}/critique${qs}`);
+}
+export function choreographSlide(
+  deckId: string,
+  slideId: string,
+  options: { style?: 'cinema' | 'subtle' | 'energetic'; trigger?: 'onEnter' | 'onClick' } = {},
+) {
+  return request<MotionTimeline>(`/api/decks/${deckId}/slides/${slideId}/choreograph`, options);
 }
 export function getPresentation(id: string) { return request<string[]>(`/api/present/${id}`); }
 export type BriefPlanReview = {

@@ -208,3 +208,167 @@ export function buildTransitionPreset(
     ...(options.sharedKeys ? { sharedKeys: options.sharedKeys } : {}),
   };
 }
+
+export type LayeredFlowNode = {
+  targetId: string;
+  role?: 'container' | 'hub' | 'spoke' | 'bar';
+};
+
+export type LayeredFlowEdge = {
+  targetId: string;
+  packetTargetId?: string;
+  pathPoints?: Array<{ x: number; y: number }>;
+};
+
+/** Build a synchronized multi-layer choreography timeline for topologies and charts. */
+export function buildLayeredFlowTimeline(config: {
+  stageId?: string;
+  trigger?: 'onEnter' | 'onClick';
+  nodes: LayeredFlowNode[];
+  edges?: LayeredFlowEdge[];
+  staggerMs?: number;
+  packetRepeat?: number;
+}) {
+  const stageId = config.stageId ?? 'cinema_flow';
+  const stageTrigger = config.trigger ?? 'onEnter';
+  const staggerMs = Math.max(40, config.staggerMs ?? 120);
+  const packetRepeat = Math.max(1, Math.min(5, Math.round(config.packetRepeat ?? 3)));
+  const tracks: MotionTrack[] = [];
+
+  const containers = config.nodes.filter((n) => n.role === 'container');
+  const hubs = config.nodes.filter((n) => n.role === 'hub');
+  const spokes = config.nodes.filter((n) => (n.role ?? 'spoke') === 'spoke');
+  const bars = config.nodes.filter((n) => n.role === 'bar');
+  const edges = config.edges ?? [];
+
+  containers.forEach((node, idx) => {
+    tracks.push({
+      id: `layer-bg-${idx}`,
+      targetId: node.targetId,
+      stageId,
+      presetId: 'fade-in',
+      property: 'opacity',
+      trigger: stageTrigger,
+      durationMs: 360,
+      delayMs: 0,
+      fill: 'both',
+      easing: 'ease-out',
+      keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+    });
+  });
+
+  hubs.forEach((node, idx) => {
+    tracks.push({
+      id: `layer-hub-op-${idx}`,
+      targetId: node.targetId,
+      stageId,
+      presetId: 'fade-in',
+      property: 'opacity',
+      trigger: stageTrigger,
+      durationMs: 420,
+      delayMs: 80,
+      fill: 'both',
+      easing: 'ease-out',
+      keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+    });
+    for (const axis of ['scaleX', 'scaleY'] as const) {
+      tracks.push({
+        id: `layer-hub-${axis}-${idx}`,
+        targetId: node.targetId,
+        stageId,
+        presetId: 'zoom-in',
+        property: axis,
+        trigger: stageTrigger,
+        durationMs: 440,
+        delayMs: 80,
+        fill: 'both',
+        easing: 'ease-out',
+        keyframes: [{ offset: 0, value: 0.84 }, { offset: 1, value: 1 }],
+      });
+    }
+  });
+
+  edges.forEach((edge, idx) => {
+    tracks.push({
+      id: `layer-edge-draw-${idx}`,
+      targetId: edge.targetId,
+      stageId,
+      presetId: 'connector-draw',
+      property: 'strokeProgress',
+      trigger: stageTrigger,
+      durationMs: 480,
+      delayMs: 320 + idx * 90,
+      fill: 'both',
+      easing: 'ease-out',
+      keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+    });
+    if (edge.packetTargetId && edge.pathPoints && edge.pathPoints.length >= 2) {
+      tracks.push({
+        id: `layer-packet-flow-${idx}`,
+        targetId: edge.packetTargetId,
+        stageId,
+        presetId: 'motion-path',
+        property: 'progress',
+        trigger: stageTrigger,
+        durationMs: 1100,
+        delayMs: 740 + idx * staggerMs,
+        repeat: packetRepeat,
+        fill: 'both',
+        easing: 'linear',
+        pathPoints: edge.pathPoints,
+        keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+      });
+    }
+  });
+
+  spokes.forEach((node, idx) => {
+    const delayMs = 520 + idx * staggerMs;
+    tracks.push({
+      id: `layer-spoke-op-${idx}`,
+      targetId: node.targetId,
+      stageId,
+      presetId: 'fade-in',
+      property: 'opacity',
+      trigger: stageTrigger,
+      durationMs: 380,
+      delayMs,
+      fill: 'both',
+      easing: 'ease-out',
+      keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+    });
+    tracks.push({
+      id: `layer-spoke-y-${idx}`,
+      targetId: node.targetId,
+      stageId,
+      presetId: 'slide-in-up',
+      property: 'translateY',
+      trigger: stageTrigger,
+      durationMs: 380,
+      delayMs,
+      fill: 'both',
+      easing: 'ease-out',
+      keyframes: [{ offset: 0, value: 24 }, { offset: 1, value: 0 }],
+    });
+  });
+
+  bars.forEach((node, idx) => {
+    tracks.push({
+      id: `layer-bar-grow-${idx}`,
+      targetId: node.targetId,
+      stageId,
+      presetId: 'bar-grow',
+      property: 'progress',
+      trigger: stageTrigger,
+      durationMs: 520,
+      delayMs: 220 + idx * staggerMs,
+      fill: 'both',
+      easing: 'ease-out',
+      keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+    });
+  });
+
+  return {
+    stages: [{ id: stageId, trigger: stageTrigger }],
+    tracks,
+  };
+}

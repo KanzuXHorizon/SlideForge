@@ -73,6 +73,7 @@ function compileHeroSingleKpi(
   slot: Rect,
   locale: LocaleTag,
   theme: SlideThemeSpec,
+  sharedValueKey?: string,
 ): Mark[] {
   const value = formatMetricValue(locale, metric);
   const bg = surfaceFill(theme);
@@ -100,9 +101,9 @@ function compileHeroSingleKpi(
       marks.push(makeText(line, slot.x + 36, ly, 26, { weight: 700, fill: theme.muted, backgroundFill: bg, targetId: 'kpi' }));
       ly += 32;
     }
-    marks.push(makeText(value, slot.x + 36, ly + numSize + 4, numSize, {
+    marks.push({ ...makeText(value, slot.x + 36, ly + numSize + 4, numSize, {
       weight: 700, tabularNums: true, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'kpi',
-    }));
+    }), ...(sharedValueKey && { sharedKey: sharedValueKey }) });
 
     if (metric.kind) {
       const badge = kindBadgeLabel(metric.kind, locale);
@@ -162,9 +163,9 @@ function compileHeroSingleKpi(
   marks.push(makeText(metric.label, cx + cardW / 2, y + 72, 26, {
     align: 'middle', weight: 700, maxWidth: cardW - 72, fill: theme.muted, backgroundFill: bg, targetId: 'kpi',
   }));
-  marks.push(makeText(value, cx + cardW / 2, y + 72 + numSize + 24, numSize, {
+  marks.push({ ...makeText(value, cx + cardW / 2, y + 72 + numSize + 24, numSize, {
     align: 'middle', weight: 700, tabularNums: true, fill: theme.accentAccessible, backgroundFill: bg, targetId: 'kpi',
-  }));
+  }), ...(sharedValueKey && { sharedKey: sharedValueKey }) });
   if (metric.kind) {
     marks.push(makeText(kindBadgeLabel(metric.kind, locale), cx + cardW / 2, y + 72 + numSize + 64, 22, {
       align: 'middle', weight: 700, fill: theme.ink, backgroundFill: bg, targetId: 'kpi',
@@ -173,13 +174,28 @@ function compileHeroSingleKpi(
   return marks;
 }
 
-export function compileKpiGrid(slide: Slide, slot: Rect, locale: LocaleTag, single: boolean, theme: SlideThemeSpec): Mark[] {
-  const metrics = slide.visualData?.metrics ?? slide.rows;
-  if (!metrics.length) return [];
+const COMPARATOR_INFER_RE = /(?:^|\s)(<=|>=|≤|≥|≈|<|>)\s*(?=\d)/u;
+const COMPARATOR_CHAR_MAP: Record<string, NonNullable<Metric['comparator']>> = { '≤': '<=', '≥': '>=' };
+
+function enrichMetricComparator(slide: Slide, idx: number, metric: Metric): Metric {
+  if (metric.comparator) return metric;
+  const src = slide.items?.[idx];
+  const matched = `${src?.badge ?? ''} ${src?.title ?? ''} ${src?.body ?? ''}`.match(COMPARATOR_INFER_RE);
+  if (!matched) return metric;
+  const raw = matched[1]!;
+  return { ...metric, comparator: COMPARATOR_CHAR_MAP[raw] ?? (raw as NonNullable<Metric['comparator']>) };
+}
+
+export function compileKpiGrid(
+  slide: Slide, slot: Rect, locale: LocaleTag, single: boolean, theme: SlideThemeSpec, sharedValueKey?: string,
+): Mark[] {
+  const rawMetrics = slide.visualData?.metrics ?? slide.rows;
+  if (!rawMetrics.length) return [];
+  const metrics = rawMetrics.map((m, idx) => enrichMetricComparator(slide, idx, m as Metric));
   const hasTable = Boolean(slide.visualData?.table && slide.visualData.table.headers.length && slide.visualData.table.rows.length);
   const hero = single && metrics.length === 1;
-  if (hero && !hasTable && (slot.width >= 960 || !hasMetricDetail(metrics[0] as Metric))) {
-    return compileHeroSingleKpi(metrics[0] as Metric, slot, locale, theme);
+  if (hero && !hasTable && (slot.width >= 960 || !hasMetricDetail(metrics[0]!))) {
+    return compileHeroSingleKpi(metrics[0]!, slot, locale, theme, sharedValueKey);
   }
   const columnLimit = slot.width >= 1320 && metrics.length > 6 ? 4 : slot.width >= 900 ? 3 : 2;
   const columns = Math.min(metrics.length, columnLimit);

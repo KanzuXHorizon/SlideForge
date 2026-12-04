@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import JSZip from 'jszip';
+import { chromium } from 'playwright';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { once } from 'node:events';
@@ -275,7 +277,7 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     const iconsRes = await client.callTool({ name: 'search_icons', arguments: { query: 'check' } });
     assert.deepEqual(parseToolText(iconsRes), iconsRes.structuredContent);
     assert.ok(iconsRes.structuredContent.icons.length >= 1);
-    assert.ok((await call('list_capabilities', {})).tools.length === 49);
+    assert.ok((await call('list_capabilities', {})).tools.length === 52);
 
     // 1. createDeck
     let deck = (await call('create_deck', { title: 'Parity Deck', requestId: req() })).deck;
@@ -293,11 +295,20 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
       { operation: 'renameDeck', title: 'Parity Deck Renamed' },
       { operation: 'moveDeck', folder: 'Research' },
       { operation: 'updateDeckTags', tags: ['v3', 'parity'] },
-      { operation: 'trashDeck' },
-      { operation: 'restoreDeck' },
       { operation: 'createTheme', theme: { id: 'custom-1', name: 'Custom Theme', accent: '#155B98', background: '#F8F9FA' } },
       { operation: 'updateTheme', theme: { id: 'custom-1', name: 'Custom Theme 2', accent: '#A83C08', background: '#F8F9FA' } },
     ]);
+    const purgeReject = await client.callTool({
+      name: 'purge_deck',
+      arguments: { deckId, expectedRevision: deck.revision, requestId: req() },
+    });
+    assert.equal(purgeReject.isError, true);
+    deck = (await call('trash_deck', { deckId, expectedRevision: deck.revision, requestId: req() })).deck;
+    seenOps.add('trashDeck');
+    assert.equal(deck.trashed, true);
+    deck = (await call('restore_deck', { deckId, expectedRevision: deck.revision, requestId: req() })).deck;
+    seenOps.add('restoreDeck');
+    assert.equal(deck.trashed, false);
     deck = (await call('apply_theme', { deckId, expectedRevision: deck.revision, requestId: req(), theme: { id: 'custom-1', name: 'Custom Theme 2', accent: '#A83C08', background: '#F8F9FA' } })).deck;
     seenOps.add('applyTheme');
 
@@ -645,6 +656,13 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     seenOps.add('controlPresenter');
     assert.equal(ctrl.state.seq, state.state.seq + 1);
 
+    const disposable = (await call('create_deck', { title: 'Disposable Deck', requestId: req() })).deck;
+    const trashedDisposable = (await call('trash_deck', { deckId: disposable.id, expectedRevision: disposable.revision, requestId: req() })).deck;
+    const purged = await call('purge_deck', { deckId: disposable.id, expectedRevision: trashedDisposable.revision, requestId: req() });
+    seenOps.add('purgeDeck');
+    assert.equal(purged.purged, true);
+    assert.equal(studio.list({ includeTrashed: true }).some((d) => d.id === disposable.id), false);
+
     // Every operation in the parity matrix must be exercised.
     const expectedOps = paritySpec.operations.map((o) => o.operation);
     assert.deepEqual([...seenOps].sort(), expectedOps.sort());
@@ -793,5 +811,396 @@ test('MCP tools return self-correcting recovery hints on conflicts, missing IDs,
     }
   } finally {
     await client.close();
+  }
+});
+
+test('MCP compares KPI-led and endpoint-annotated chart drafts without saving either preview', { timeout: 45000 }, async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'slideforge-chart-composition-'));
+  const database = join(folder, 'studio.sqlite');
+  const client = new Client({ name: 'chart-composition-test', version: '1.0.0' });
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'], env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  });
+  t.after(async () => {
+    await client.close();
+    await rm(folder, { recursive: true });
+  });
+  await client.connect(transport);
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+    return result;
+  };
+  const { deck } = (await call('create_deck', {
+    title: 'Vận hành dịch vụ', locale: 'vi-VN', requestId: 'chart-kpi-create',
+  })).structuredContent;
+  const slideId = deck.slides[0].id;
+  const command = (operation, fields) => ({ operation, slideId, ...fields });
+  const setup = {
+    deckId: deck.id, expectedRevision: deck.revision, requestId: 'chart-kpi-data', commands: [
+      command('switchTemplate', { template: { id: 'chart_line' } }),
+      command('updateSlide', { title: 'Đội hỗ trợ giải quyết yêu cầu nhanh hơn', body: 'So với tháng 1, thời gian trung bình giảm 17 giờ.' }),
+      command('updateVisualData', { visualData: {
+        categories: ['Tháng 1', 'Tháng 2', 'Tháng 3'], valueUnit: 'giờ', sourceLabel: 'Nguồn: Dữ liệu mô phỏng',
+        series: [{ name: 'Thực tế', values: [48, 42, 31] }, { name: 'Đường chuẩn', values: [49, 47, 48] }],
+      } }),
+      command('linkStatistic', { statId: 'actual', label: 'Thời gian xử lý trung bình tháng 3',
+        mode: 'value', source: { kind: 'series', name: 'Thực tế', category: 'Tháng 3' } }),
+    ],
+  };
+  const { deck: edited } = (await call('batch_commands', setup)).structuredContent;
+  const options = ['chart-kpi-lead', 'chart-kpi-endpoint'];
+  const results = [];
+  for (const layout of options) {
+    const write = { deckId: deck.id, expectedRevision: edited.revision, requestId: layout,
+      commands: [command('setSlideLayout', { layout })] };
+    const preview = await call('preview_commands', { ...write, renderSlideId: slideId, previewFormat: 'png' });
+    const { artifact, slides } = preview.structuredContent;
+    assert.equal(artifact.mimeType, 'image/png');
+    assert.equal(preview.content.some((item) => item.type === 'image' && item.mimeType === 'image/png'), true);
+    const svgPreview = await call('preview_commands', { ...write, renderSlideId: slideId });
+    const [resource] = (await client.readResource({ uri: svgPreview.structuredContent.artifact.uri })).contents;
+    const svg = Buffer.from(resource.blob, 'base64').toString('utf8');
+    assert.match(svg, /31 giờ/);
+    assert.match(svg, /Thời gian xử lý trung bình/);
+    assert.match(svg, /stroke-dasharray="10 7"/);
+    assert.equal(slides[0].quality.ok, true, JSON.stringify(slides[0].quality.diagnostics));
+    assert.ok(slides[0].critique.recommendedVariants.includes(layout));
+    assert.match(svg, /Nguồn: Dữ liệu mô phỏng/);
+    assert.doesNotMatch(svg, /Thời gian xử[^<]*…/);
+    results.push({ layout, hash: slides[0].renderSha256, write });
+  }
+  assert.notEqual(results[0].hash, results[1].hash);
+  const unchanged = JSON.parse((await client.readResource({ uri: `slideforge://decks/${deck.id}` })).contents[0].text);
+  assert.equal(unchanged.revision, edited.revision);
+  const fallback = (await call('preview_commands', {
+    ...results[1].write, requestId: 'chart-kpi-unlinked', renderSlideId: slideId,
+    commands: [...results[1].write.commands, command('unlinkStatistic', { statId: 'actual' })],
+  })).structuredContent;
+  assert.ok(fallback.slides[0].critique.issues.some(({ code }) => code === 'CHART_KPI_LAYOUT_INACTIVE'));
+  const { deck: saved } = (await call('batch_commands', results[0].write)).structuredContent;
+  assert.equal(saved.slides[0].layout, 'chart-kpi-lead');
+  const checked = await call('validate_slide', { deckId: deck.id, slideId, revision: saved.revision });
+  assert.equal(checked.structuredContent.ok, true, JSON.stringify(checked.structuredContent.diagnostics));
+
+  const { artifact } = (await call('export_deck', {
+    deckId: deck.id, expectedRevision: saved.revision, format: 'pptx',
+  })).structuredContent;
+  assert.ok(artifact.fidelity.diagnostics.includes('PPTX_TREND_CHART_AS_SHAPES'));
+  const [file] = (await client.readResource({ uri: artifact.uri })).contents;
+  const zip = await JSZip.loadAsync(Buffer.from(file.blob, 'base64'));
+  const xml = await zip.file('ppt/slides/slide1.xml').async('string');
+  assert.match(xml, /<a:bodyPr\b[^>]*\bwrap="none"/);
+  assert.match(xml, />31 giờ<\/a:t>/);
+  assert.match(xml, /Nguồn: Dữ liệu mô phỏng/);
+
+  const detailId = '00000000-0000-4000-8000-000000000197';
+  const { deck: narrative } = (await call('batch_commands', {
+    deckId: deck.id, expectedRevision: saved.revision, requestId: 'chart-kpi-story', commands: [
+      command('duplicateSlide', { newSlideId: detailId }),
+      command('switchTemplate', { template: { id: 'action-number' } }),
+      command('updateSlide', { layout: 'default', title: 'Nhanh hơn 17 giờ so với tháng 1',
+        body: 'Thời gian xử lý yêu cầu của nhóm hỗ trợ · Dữ liệu mô phỏng' }),
+      { operation: 'updateSlide', slideId: detailId, layout: 'chart-kpi-endpoint',
+        title: 'Mức giảm duy trì qua ba tháng', body: 'Nhóm thực tế giảm liên tục, trong khi đường chuẩn gần như đi ngang.' },
+      { operation: 'setTransition', slideId: detailId, transition: {
+        type: 'morph', durationMs: 600, easing: 'linear', sharedKeys: ['linked-stat:actual:value'],
+      } },
+    ],
+  })).structuredContent;
+  for (const id of [slideId, detailId]) {
+    const check = await call('validate_slide', { deckId: deck.id, slideId: id, revision: narrative.revision });
+    assert.equal(check.structuredContent.ok, true, JSON.stringify(check.structuredContent.diagnostics));
+    assert.equal(check.structuredContent.critique.metrics.contrastFailures, 0);
+  }
+  const readExport = async (format) => {
+    const { artifact } = (await call('export_deck', { deckId: deck.id, expectedRevision: narrative.revision, format })).structuredContent;
+    const [file] = (await client.readResource({ uri: artifact.uri })).contents;
+    return { bytes: Buffer.from(file.blob, 'base64'), fidelity: artifact.fidelity };
+  };
+  const html = await readExport('html');
+  assert.ok(html.fidelity.diagnostics.includes('HTML_SHARED_ELEMENT_TRANSITIONS'));
+  const storyPptx = await readExport('pptx');
+  const pptxZip = await JSZip.loadAsync(storyPptx.bytes);
+  for (const index of [1, 2]) {
+    const part = await pptxZip.file(`ppt/slides/slide${index}.xml`).async('string');
+    assert.match(part, /name="!!linked-stat:actual:value"/);
+  }
+
+  const root = 'artifacts/cinematic-review';
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, 'kpi-story.html'), html.bytes);
+  await writeFile(join(root, 'kpi-story.pptx'), storyPptx.bytes);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 784 } });
+    await page.setContent(html.bytes.toString('utf8'));
+    await page.locator('#slide').evaluate((image) => image.decode());
+    await page.screenshot({ path: join(root, 'kpi-story-start.png') });
+    const middle = await page.evaluate(() => {
+      globalThis.document.querySelector('#next').click();
+      for (const animation of globalThis.document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 300;
+      }
+      const mark = globalThis.document.querySelector('#shared-transition [data-sf-shared]');
+      return { text: mark?.textContent, bounds: mark?.getBoundingClientRect().toJSON(),
+        transform: mark && globalThis.getComputedStyle(mark).transform };
+    });
+    assert.equal(middle.text, '31 giờ');
+    assert.ok(middle.bounds.left > 300);
+    assert.notEqual(middle.transform, 'none');
+    await page.screenshot({ path: join(root, 'kpi-story-mid.png') });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await page.locator('#shared-transition').evaluate((node) => node.getAnimations({ subtree: true }).length), 0);
+    await page.locator('#slide').evaluate((image) => image.decode());
+    await page.screenshot({ path: join(root, 'kpi-story-reduced.png') });
+  } finally {
+    await browser.close();
+  }
+
+  const altered = structuredClone(narrative.slides.find(({ id }) => id === detailId).visualData);
+  altered.series[0].values[2] = 32;
+  const { deck: changed } = (await call('batch_commands', {
+    deckId: deck.id, expectedRevision: narrative.revision, requestId: 'chart-kpi-story-change', commands: [
+      { operation: 'updateVisualData', slideId: detailId, visualData: altered },
+    ],
+  })).structuredContent;
+  const changedHtml = (await call('export_deck', {
+    deckId: deck.id, expectedRevision: changed.revision, format: 'html',
+  })).structuredContent.artifact;
+  assert.ok(changedHtml.fidelity.diagnostics.includes('HTML_MORPH_CROSSFADE_FALLBACK'));
+  assert.ok(!changedHtml.fidelity.diagnostics.includes('HTML_SHARED_ELEMENT_TRANSITIONS'));
+});
+
+test('MCP update_motion autoChoreograph builds multi-layer cinema timeline in one call', { timeout: 25000 }, async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'slideforge-mcp-cinema-'));
+  const database = join(folder, 'studio.sqlite');
+  const client = new Client({ name: 'cinema-motion-test', version: '1.0.0' });
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'], env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  });
+  t.after(async () => {
+    await client.close();
+    await rm(folder, { recursive: true, maxRetries: 3, retryDelay: 100 });
+  });
+  await client.connect(transport);
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+    return result;
+  };
+  const created = (await call('create_deck', { title: 'MCP Cinema Test', requestId: 'mc-1' })).structuredContent;
+  const deckId = created.deck.id;
+  const slideId = created.deck.slides[0].id;
+  const tmpl = (await call('switch_template', {
+    deckId, expectedRevision: created.deck.revision, requestId: 'mc-2', slideId, template: { id: 'hub_and_spoke' },
+  })).structuredContent.deck;
+  const diag = (await call('update_diagram', {
+    deckId, expectedRevision: tmpl.revision, requestId: 'mc-3', slideId,
+    diagram: {
+      nodes: [
+        { id: 'hub', label: 'Core', icon: 'cpu', role: 'hub' },
+        { id: 'a', label: 'Node A', icon: 'sun', role: 'spoke' },
+        { id: 'b', label: 'Node B', icon: 'zap', role: 'spoke' },
+      ],
+      edges: [{ from: 'hub', to: 'a', label: 'Sync' }, { from: 'hub', to: 'b', label: 'Feed' }],
+    },
+  })).structuredContent.deck;
+  const motioned = (await call('update_motion', {
+    deckId, expectedRevision: diag.revision, requestId: 'mc-4', slideId, autoChoreograph: 'cinema',
+  })).structuredContent.deck;
+  const tracks = motioned.slides[0].motion.tracks;
+  assert.ok(tracks.some((tr) => tr.targetId.startsWith('diagram:packet:') && tr.pathPoints?.length >= 2));
+  assert.ok(tracks.some((tr) => tr.targetId.startsWith('diagram:edge:') && tr.property === 'strokeProgress'));
+});
+
+test('MCP photo cover reframes the same asset into an editorial split', { timeout: 30000 }, async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'slideforge-photo-story-'));
+  const database = join(folder, 'studio.sqlite');
+  const client = new Client({ name: 'photo-story-test', version: '1.0.0' });
+  t.after(async () => {
+    await client.close();
+    await rm(folder, { recursive: true, maxRetries: 3, retryDelay: 100 });
+  });
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'],
+    env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  }));
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+    return result.structuredContent;
+  };
+
+  const { deck } = await call('create_deck', { title: 'Đọc bờ biển từ quỹ đạo', locale: 'vi-VN', requestId: 'photo-new' });
+  const first = deck.slides[0].id;
+  const next = '00000000-0000-4000-8000-000000000208';
+  const image = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#173852"/><circle cx="320" cy="200" r="116" fill="#cf9f64"/></svg>';
+  const { asset } = await call('import_asset', { bytesBase64: Buffer.from(image).toString('base64'), requestId: 'photo-import' });
+  const { deck: story } = await call('batch_commands', { deckId: deck.id, expectedRevision: deck.revision, requestId: 'photo-story', commands: [
+    { operation: 'switchTemplate', slideId: first, template: { id: 'image' } },
+    { operation: 'updateSlide', slideId: first, layout: 'photo-full-bleed', title: 'Đọc bờ biển từ quỹ đạo', body: '' },
+    { operation: 'updateVisualData', slideId: first, visualData: {
+      mediaMeta: { assetSha256: asset.sha256, alt: 'Hình tròn mô phỏng nhìn từ quỹ đạo', overlay: 'gradient-left' },
+    } },
+    { operation: 'duplicateSlide', slideId: first, newSlideId: next },
+    { operation: 'updateSlide', slideId: next, layout: 'photo-split-right', title: 'Đất liền và màu nước', body: 'Đối chiếu hai vùng màu trong cùng một ảnh.' },
+    { operation: 'updateVisualData', slideId: next, visualData: {
+      mediaMeta: { assetSha256: asset.sha256, alt: 'Ảnh mô phỏng từ quỹ đạo', caption: 'Ảnh minh họa tổng hợp' },
+    } },
+    { operation: 'setTransition', slideId: next, transition: {
+      type: 'morph', easing: 'linear', durationMs: 600, sharedKeys: ['artwork:photo'],
+    } },
+  ] });
+  const { artifact } = await call('export_deck', { deckId: deck.id, expectedRevision: story.revision, format: 'html' });
+  assert.ok(artifact.fidelity.diagnostics.includes('HTML_SHARED_ELEMENT_TRANSITIONS'));
+  const [file] = (await client.readResource({ uri: artifact.uri })).contents;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ offline: true, viewport: { width: 960, height: 604 } });
+    await page.setContent(Buffer.from(file.blob, 'base64').toString('utf8'));
+    const frame = await page.evaluate(() => {
+      globalThis.document.querySelector('#next').click();
+      for (const animation of globalThis.document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 300;
+      }
+      const overlay = globalThis.document.querySelector('#shared-transition svg');
+      const layer = overlay.querySelector('[data-sf-shared="artwork:photo"]');
+      const photo = layer.querySelector('image');
+      const style = globalThis.getComputedStyle(photo);
+      return {
+        crop: photo.getAttribute('preserveAspectRatio'),
+        view: [style.x, style.y, style.width, style.height].map(Number.parseFloat),
+        behindCopy: Boolean(layer.compareDocumentPosition(overlay.querySelector('.sf-outgoing'))
+          & globalThis.Node.DOCUMENT_POSITION_FOLLOWING),
+      };
+    });
+    assert.equal(frame.crop, 'xMidYMid slice');
+    assert.ok(frame.behindCopy);
+    assert.deepEqual(frame.view, [40, 60, 1400, 924]);
+  } finally {
+    await browser.close();
+  }
+  const office = await call('export_deck', { deckId: deck.id, expectedRevision: story.revision, format: 'pptx' });
+  assert.ok(office.artifact.fidelity.diagnostics.includes('PPTX_NATIVE_MORPH'));
+  const [pptx] = (await client.readResource({ uri: office.artifact.uri })).contents;
+  const zip = await JSZip.loadAsync(Buffer.from(pptx.blob, 'base64'));
+  const incoming = await zip.file('ppt/slides/slide2.xml').async('string');
+  assert.match(incoming, /<p159:morph/);
+  assert.match(incoming, /name="!!artwork:photo"/);
+  const outgoing = await zip.file('ppt/slides/slide1.xml').async('string');
+  assert.match(outgoing, /name="!!artwork:photo"/);
+  assert.match(outgoing, /<a:srcRect l="0" r="0" t="5000" b="5000"/);
+  assert.match(incoming, /<a:srcRect l="14193" r="14193" t="0" b="0"/);
+
+  const { deck: masked } = await call('batch_commands', {
+    deckId: deck.id, expectedRevision: story.revision, requestId: 'photo-mask', commands: [
+      { operation: 'updateVisualData', slideId: next, visualData: {
+        mediaMeta: { assetSha256: asset.sha256, mask: 'circle' },
+      } },
+    ],
+  });
+  const changed = await call('export_deck', { deckId: deck.id, expectedRevision: masked.revision, format: 'html' });
+  assert.ok(changed.artifact.fidelity.diagnostics.includes('HTML_MORPH_CROSSFADE_FALLBACK'));
+  assert.ok(!changed.artifact.fidelity.diagnostics.includes('HTML_SHARED_ELEMENT_TRANSITIONS'));
+});
+
+test('MCP highlights a decision route with one click while other branches stay readable', { timeout: 30000 }, async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'slideforge-diagram-route-'));
+  const client = new Client({ name: 'decision-route-test', version: '1.0.0' });
+  t.after(async () => {
+    await client.close();
+    await rm(folder, { recursive: true, maxRetries: 3, retryDelay: 100 });
+  });
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'],
+    env: { SLIDEFORGE_DB: join(folder, 'studio.sqlite') }, stderr: 'ignore',
+  }));
+  const call = async (name, args) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+    return result.structuredContent;
+  };
+  const { deck } = await call('create_deck', { title: 'Kiểm tra chất lượng', locale: 'vi-VN', requestId: 'route-create' });
+  const slideId = deck.slides[0].id;
+  const graph = {
+    nodes: [
+      { id: 'review', label: 'Kiểm tra hồ sơ', role: 'start' },
+      { id: 'gate', label: 'Đủ chữ ký?', role: 'decision' },
+      { id: 'publish', label: 'Chuyển đi', role: 'end' },
+      { id: 'followup', label: 'Bổ sung', role: 'end' },
+    ],
+    edges: [
+      { from: 'review', to: 'gate' },
+      { id: 'ready', from: 'gate', to: 'publish', label: 'Đã ký', emphasis: 'primary' },
+      { id: 'pending', from: 'gate', to: 'followup', label: 'Thiếu ký' },
+    ],
+  };
+  const { deck: authored } = await call('batch_commands', {
+    deckId: deck.id, expectedRevision: deck.revision, requestId: 'route-author', commands: [
+      { operation: 'switchTemplate', slideId, template: { id: 'flow_chart' } },
+      { operation: 'updateSlide', slideId, title: 'Đủ chữ ký mới chuyển hồ sơ', body: 'Nếu thiếu chữ ký, trả hồ sơ để bổ sung.' },
+      { operation: 'updateDiagram', slideId, diagram: graph },
+    ],
+  });
+  const { deck: animated } = await call('update_motion', {
+    deckId: deck.id, slideId, expectedRevision: authored.revision, requestId: 'route-motion',
+    autoChoreograph: 'cinema', trigger: 'onClick',
+  });
+  assert.deepEqual(animated.slides[0].motion.tracks.map(({ targetId }) => targetId), ['diagram:route:ready']);
+  const { artifact: native } = await call('export_deck', {
+    deckId: deck.id, expectedRevision: animated.revision, format: 'pptx',
+  });
+  const track = native.fidelity.tracks.find(({ targetId }) => targetId === 'diagram:route:ready');
+  assert.equal(track.status, 'native');
+  const [nativeResource] = (await client.readResource({ uri: native.uri })).contents;
+  const root = 'artifacts/cinematic-review';
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, 'decision-route-vi.pptx'), Buffer.from(nativeResource.blob, 'base64'));
+  const checked = await call('validate_slide', { deckId: deck.id, slideId, revision: animated.revision });
+  assert.equal(checked.ok, true, JSON.stringify(checked.diagnostics));
+  const exported = await call('export_deck', { deckId: deck.id, expectedRevision: animated.revision, format: 'html' });
+  const [resource] = (await client.readResource({ uri: exported.artifact.uri })).contents;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 784 } });
+    const bytes = Buffer.from(resource.blob, 'base64');
+    await writeFile(join(root, 'decision-route-vi.html'), bytes);
+    await page.setContent(bytes.toString('utf8'));
+    await page.evaluate(() => globalThis.document.fonts.ready.then(() => undefined));
+    const before = await page.evaluate(() => {
+      const svg = globalThis.document.querySelector('#waapi-stage svg');
+      const chosen = svg.querySelector('[data-sf-target="diagram:route:ready"]');
+      const { height, top } = svg.getBoundingClientRect();
+      const strokes = [...svg.querySelectorAll('line')];
+      return { opacity: globalThis.getComputedStyle(chosen).opacity, labels: svg.textContent, height, top,
+        front: strokes.at(-1).parentElement.getAttribute('data-sf-target') };
+    });
+    assert.equal(before.opacity, '0');
+    assert.equal(before.height, 720);
+    assert.equal(before.top, 0);
+    assert.equal(before.front, 'diagram:route:ready');
+    assert.match(before.labels, /Thiếu ký/);
+    await page.screenshot({ path: join(root, 'decision-route-vi-before.png') });
+    const during = await page.evaluate(() => {
+      globalThis.document.querySelector('#next').click();
+      globalThis.document.getAnimations().forEach((animation) => {
+        animation.pause();
+        animation.currentTime = 190;
+      });
+      const selected = globalThis.document.querySelector('[data-sf-target="diagram:route:ready"]');
+      return Number(globalThis.getComputedStyle(selected).opacity);
+    });
+    assert.ok(during > 0 && during < 1);
+    await page.screenshot({ path: join(root, 'decision-route-vi-mid.png') });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => { globalThis.document.querySelector('#prev').click(); globalThis.document.querySelector('#next').click(); });
+    assert.equal(await page.locator('[data-sf-target="diagram:route:ready"]').first().evaluate((el) => globalThis.getComputedStyle(el).opacity), '1');
+    assert.equal(await page.evaluate(() => globalThis.document.getAnimations().length), 0);
+    await page.screenshot({ path: join(root, 'decision-route-vi.png') });
+  } finally {
+    await browser.close();
   }
 });

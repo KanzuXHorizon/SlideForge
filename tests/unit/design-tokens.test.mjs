@@ -163,3 +163,13 @@ test('deriveTonalRamp, seriesRoleColor, and artDirectionForGenre uphold WCAG con
     assert.ok(dir.accentBudget === 1 || dir.accentBudget === 2);
   }
 });
+
+test('all themes expose distinct series colors for series[0] vs series[1]', () => {
+  for (const theme of slideThemeList) {
+    assert.notEqual(
+      chartSeriesColor(theme, 0).toLowerCase(),
+      chartSeriesColor(theme, 1).toLowerCase(),
+      `${theme.id} series[0] and series[1] must be distinct`,
+    );
+  }
+});

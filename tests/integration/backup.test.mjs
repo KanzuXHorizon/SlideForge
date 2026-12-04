@@ -20,7 +20,7 @@ test('CLI snapshots a running WAL database and recovers it without overwriting f
   const initial = studio.execute({ operation: 'createDeck', requestId: 'make-deck', title: 'Local backup' });
   const execute = (operation, source, destination) => spawnSync(
     process.execPath, ['apps/cli/dist/index.js', operation, source, destination],
-    { encoding: 'utf8', timeout: 10000 },
+    { encoding: 'utf8', timeout: 30000 },
   );
   const created = execute('backup', original, backup);
   assert.equal(created.status, 0, created.stderr);

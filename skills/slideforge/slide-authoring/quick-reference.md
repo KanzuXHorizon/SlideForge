@@ -121,7 +121,7 @@ Generated directly from SlideForge contracts, design tokens, and template regist
 | `arrow_bars` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `rows`, `visualData.categories`, `visualData.series`, `chartStyle`, `visualData.sourceLabel` | title<=76 |
 | `radial_bar_chart` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `rows`, `visualData.chartMode`, `visualData.valueUnit`, `visualData.sourceLabel` | title<=76 |
 | `visual_percentage` | `default`, `split-left`, `split-right` | 4 | `title`, `body`, `rows`, `visualData.chartMode`, `visualData.valueUnit`, `visualData.sourceLabel` | title<=76 |
-| `chart_line` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `rows`, `visualData.categories`, `visualData.series`, `chartStyle`, `visualData.sourceLabel` | title<=76 |
+| `chart_line` | `default`, `split-left`, `split-right`, `chart-kpi-lead`, `chart-kpi-endpoint` | 6 | `title`, `body`, `rows`, `visualData.categories`, `visualData.series`, `chartStyle`, `visualData.sourceLabel`, `visualData.valueUnit`, `linkedStats` | title<=76 |
 | `chart_column` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `rows`, `visualData.categories`, `visualData.series`, `chartStyle`, `visualData.sourceLabel` | title<=76 |
 | `chart_bar` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `rows`, `visualData.categories`, `visualData.series`, `chartStyle`, `visualData.sourceLabel` | title<=76 |
 | `chart_waterfall` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `visualData.waterfall`, `visualData.sourceLabel` | visualData.waterfall must start with kind: "opening", end with kind: "total", and omit value on subtotal/total stages. |

@@ -96,4 +96,16 @@ The custom-background palette and native PowerPoint data labels have cross-theme
 
 The [full catalog review](harness/reviews/template-catalog-coverage.md) records coverage for all 90 default templates in EN and VI, the Gantt and standard fixes, remaining spacing advisories, related template pairs, and media samples requiring attached assets.
 
+The chart-and-KPI slice makes a linked number the focal point or attaches it to the final plotted category. Both layouts share named-series data and expose before-save PNG previews. The next composition cases are image and message, diagram and decision, and table and conclusion. Evaluate each on the same content in its alternatives before extending the catalog.
+
+## Cinematic motion and color
+
+The [cinematic transition review](harness/reviews/cinematic-transitions.md) records the repaired click build, instantaneous reduced-motion stage, and opaque crossfade. Next verify shared-element identity from the actual scene in native presenter and offline HTML. Use explicit matching for persistent content, then crossfade unmatched objects. Keep chart marks, labels and sources legible at both endpoints. Evaluate restrained genre timing and semantic color together through MCP before adding more presets.
+
+The [shared element review](harness/reviews/shared-element-transitions.md) verifies position, size and solid fill across Presenter and offline HTML. The next cinematic authoring test should use a full MCP-authored narrative pair with a persistent metric, image, or selected evidence. Measure distractors, contrast, and timing at presentation size.
+
+The [MCP KPI story review](harness/reviews/mcp-kpi-cinematic-story.md) follows the same linked value from an introduction to data evidence, with real offline and PowerPoint playback. Extend the same-content comparison to an image-led narrative and a diagram decision. Review brand color consistency across those uses and test when short movement helps the audience read the claim.
+
+The [MCP editorial photo review](harness/reviews/mcp-editorial-photo-story.md) verifies the same photo from a full-bleed cover to an editorial split in HTML and PowerPoint. It also documents the asset-aspect bug found in Office playback and its source-crop repair. Continue by following a selected decision through a real branching diagram and evaluating semantic color against its labels and context.
+
 The 4 December 2026 illustration pass adds an agent-selectable Illustrated Explainer direction and asset/motion/export guardrails to both authoring skill mirrors. The engine remains unchanged: existing media, sanitized SVG, scene motion, and export-fidelity reporting cover this initial direction; do not advertise a dedicated illustration template. Revisit engine scope if a concrete need for editable semantic illustration parts is unmet.

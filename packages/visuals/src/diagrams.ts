@@ -7,8 +7,10 @@ import { iconMarks } from './icons.js';
 import { compileVenn } from './venn.js';
 import {
   contrastTextFor,
+  hasPrefixedTarget,
   makeText,
   resolveSlideTheme,
+  slideMotionTargets,
   surfaceBox,
   surfaceFill,
   wrapTextLines,
@@ -370,18 +372,31 @@ function compileChevrons(slide: Slide, slot: Rect, locale: LocaleTag, theme: Sli
 
 function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cycle: boolean, theme: SlideThemeSpec): Mark[] {
   const items = itemsOf(slide, 3, locale).slice(0, 6);
+  const hasBody = items.some((it) => Boolean(it.body.trim()));
   const tones = tonalPalette(theme, items.length);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
+  const targets = slideMotionTargets(slide);
+  const granular = hasPrefixedTarget(targets, 'diagram:');
+  const marks: Mark[] = [surfaceBox(slot, theme, granular ? 'diagram:container' : 'diagram')];
   const cx = slot.x + slot.width / 2;
-  const cy = slot.y + slot.height / 2;
-  const bw = Math.min(264, Math.max(204, Math.round(slot.width * 0.21)));
-  const bh = Math.min(92, Math.max(82, Math.round(slot.height * 0.14)));
-  const rx = Math.max(130, Math.min(slot.width * 0.34, slot.width / 2 - bw / 2 - 42));
-  const ry = Math.max(108, Math.min(slot.height * 0.34, slot.height / 2 - bh / 2 - 36));
-  const nodePositions = items.map((_, idx) => {
-    const angle = -Math.PI / 2 + (idx * Math.PI * 2) / items.length;
-    return { angle, x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) };
-  });
+  const bw = hasBody
+    ? Math.min(340, Math.max(240, Math.round(slot.width * 0.25)))
+    : Math.min(280, Math.max(216, Math.round(slot.width * 0.22)));
+  const bh = hasBody
+    ? Math.min(144, Math.max(122, Math.round(slot.height * 0.21)))
+    : Math.min(100, Math.max(84, Math.round(slot.height * 0.15)));
+  const angles = items.map((_, idx) => -Math.PI / 2 + (idx * Math.PI * 2) / items.length);
+  const sins = angles.map((a) => Math.sin(a));
+  const minSin = Math.min(...sins);
+  const maxSin = Math.max(...sins);
+  const ySpan = Math.max(1, maxSin - minSin);
+  const rx = Math.max(140, Math.min(slot.width * 0.34, slot.width / 2 - bw / 2 - 32));
+  const ry = Math.max(100, Math.min(slot.height * 0.34, (slot.height - bh - 56) / ySpan));
+  const cy = slot.y + slot.height / 2 - ry * (minSin + maxSin) / 2;
+  const nodePositions = angles.map((angle) => ({
+    angle,
+    x: cx + rx * Math.cos(angle),
+    y: cy + ry * Math.sin(angle),
+  }));
 
   const insideBox = (px: number, py: number, nx: number, ny: number, padX: number, padY: number) =>
     Math.abs(px - nx) <= bw / 2 + padX && Math.abs(py - ny) <= bh / 2 + padY;
@@ -434,10 +449,11 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cyc
       const maxArcX = Math.max(...arcXs);
       const minArcY = Math.min(...arcYs);
       const maxArcY = Math.max(...arcYs);
+      const edgeTarget = granular ? `diagram:edge:${idx}` : 'diagram';
       marks.push({
         kind: 'path', d, stroke: arcColor, strokeWidth: 3.5, strokeLinecap: 'round',
         bounds: { x: minArcX - 6, y: minArcY - 6, width: Math.max(12, maxArcX - minArcX + 12), height: Math.max(12, maxArcY - minArcY + 12) },
-        targetId: 'diagram',
+        targetId: edgeTarget,
       });
       const tx = -rx * Math.sin(endA);
       const ty = ry * Math.cos(endA);
@@ -454,8 +470,15 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cyc
           [Number((ex + uy * 7.5).toFixed(1)), Number((ey - ux * 7.5).toFixed(1))],
         ],
         fill: arcColor,
-        targetId: 'diagram',
+        targetId: edgeTarget,
       });
+      if (granular && targets.has(`diagram:packet:${idx}`)) {
+        marks.push({
+          kind: 'ellipse', x: sx - 7, y: sy - 7, width: 14, height: 14,
+          fill: theme.accent, stroke: theme.background, strokeWidth: 2,
+          targetId: `diagram:packet:${idx}`, allowOverlapGroup: 'signal-packet',
+        });
+      }
     }
   }
 
@@ -464,13 +487,14 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cyc
     const pillW = Math.min(Math.max(150, rx * 0.72), 260);
     const pillH = 60;
     const pillFill = theme.surfaceAlt;
+    const centerTarget = granular ? 'diagram:container' : 'diagram';
     marks.push({
       kind: 'rect', x: cx - pillW / 2, y: cy - pillH / 2, width: pillW, height: pillH,
       radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 30,
-      fill: pillFill, stroke: theme.border, strokeWidth: 1.5, targetId: 'diagram',
+      fill: pillFill, stroke: theme.border, strokeWidth: 1.5, targetId: centerTarget,
     });
     marks.push(makeText(centerLabel, cx, cy + 8, 22, {
-      align: 'middle', weight: 700, fill: theme.ink, maxWidth: pillW - 28, backgroundFill: pillFill, targetId: 'diagram',
+      align: 'middle', weight: 700, fill: theme.ink, maxWidth: pillW - 28, backgroundFill: pillFill, targetId: centerTarget,
     }));
   }
 
@@ -478,62 +502,206 @@ function compileCircularOrCycle(slide: Slide, slot: Rect, locale: LocaleTag, cyc
   items.forEach((item, idx) => {
     const { x: nx, y: ny } = nodePositions[idx]!;
     const fill = tones[idx]!;
+    const bodyText = item.body.trim();
+    const nodeTarget = granular ? `diagram:node:${item.id}` : 'diagram';
     if (cycle) {
       const txtFill = contrastTextFor(fill);
-      marks.push({ kind: 'rect', x: nx - bw / 2, y: ny - bh / 2, width: bw, height: bh, radius: cardRadius, fill, targetId: 'diagram' });
+      marks.push({ kind: 'rect', x: nx - bw / 2, y: ny - bh / 2, width: bw, height: bh, radius: cardRadius, fill, targetId: nodeTarget });
       const label = `${idx + 1}. ${item.title}`;
-      const labelRows = Math.min(2, wrapMeasuredText(label, bw - 28, 22, 700).length);
-      marks.push(...wrapTextLines(label, nx, ny + 8 - (labelRows - 1) * 14, bw - 28, 22, 28, 2,
-        { align: 'middle', weight: 700, fill: txtFill, backgroundFill: fill, targetId: 'diagram' }));
+      const labelRows = Math.min(2, wrapMeasuredText(label, bw - 28, hasBody ? 20 : 22, 700).length);
+      if (bodyText) {
+        const bodyRows = Math.min(2, wrapMeasuredText(bodyText, bw - 28, 20, 400).length);
+        const totalH = labelRows * 25 + 6 + bodyRows * 25;
+        const startY = ny - totalH / 2 + 19;
+        marks.push(...wrapTextLines(label, nx, startY, bw - 28, 21, 25, 2,
+          { align: 'middle', weight: 700, fill: txtFill, backgroundFill: fill, targetId: nodeTarget }));
+        marks.push(...wrapTextLines(bodyText, nx, startY + labelRows * 25 + 4, bw - 28, 20, 25, 2,
+          { align: 'middle', weight: 400, fill: txtFill, backgroundFill: fill, targetId: nodeTarget }));
+      } else {
+        marks.push(...wrapTextLines(label, nx, ny + 8 - (labelRows - 1) * 14, bw - 28, 22, 28, 2,
+          { align: 'middle', weight: 700, fill: txtFill, backgroundFill: fill, targetId: nodeTarget }));
+      }
     } else {
       const cardFill = theme.background;
       marks.push({
         kind: 'rect', x: nx - bw / 2, y: ny - bh / 2, width: bw, height: bh, radius: cardRadius,
-        fill: cardFill, stroke: fill, strokeWidth: 2.25, targetId: 'diagram',
+        fill: cardFill, stroke: fill, strokeWidth: 2.25, targetId: nodeTarget,
       });
       const badgeR = 16;
       const bx = nx - bw / 2 + 24;
-      const by = ny;
+      const by = bodyText ? ny - bh / 2 + 30 : ny;
       marks.push({
         kind: 'ellipse', x: bx - badgeR, y: by - badgeR, width: badgeR * 2, height: badgeR * 2,
-        fill, targetId: 'diagram', allowOverlapGroup: 'step-badge',
+        fill, targetId: nodeTarget, allowOverlapGroup: 'step-badge',
       });
       marks.push(makeText(String(idx + 1), bx, by + 7, 20, {
         align: 'middle', weight: 700, fill: contrastTextFor(fill), backgroundFill: fill,
-        targetId: 'diagram', allowOverlapGroup: 'step-badge',
+        targetId: nodeTarget, allowOverlapGroup: 'step-badge',
       }));
       const textAvail = bw - 62;
-      const labelRows = Math.min(2, wrapMeasuredText(item.title, textAvail, 21, 700).length);
-      marks.push(...wrapTextLines(item.title, nx - bw / 2 + 50, ny + 7 - (labelRows - 1) * 13, textAvail, 21, 26, 2,
-        { weight: 700, fill: theme.ink, backgroundFill: cardFill, targetId: 'diagram' }));
+      const titleSize = bodyText ? 21 : 21;
+      const labelRows = Math.min(2, wrapMeasuredText(item.title, textAvail, titleSize, 700).length);
+      if (bodyText) {
+        const bodyRows = Math.min(2, wrapMeasuredText(bodyText, textAvail, 20, 400).length);
+        const totalH = labelRows * 25 + 4 + bodyRows * 25;
+        const startY = ny - totalH / 2 + 19;
+        marks.push(...wrapTextLines(item.title, nx - bw / 2 + 50, startY, textAvail, titleSize, 25, 2,
+          { weight: 700, fill: theme.ink, backgroundFill: cardFill, targetId: nodeTarget }));
+        marks.push(...wrapTextLines(bodyText, nx - bw / 2 + 50, startY + labelRows * 25 + 2, textAvail, 20, 25, 2,
+          { weight: 400, fill: theme.muted, backgroundFill: cardFill, targetId: nodeTarget }));
+      } else {
+        marks.push(...wrapTextLines(item.title, nx - bw / 2 + 50, ny + 7 - (labelRows - 1) * 13, textAvail, 21, 26, 2,
+          { weight: 700, fill: theme.ink, backgroundFill: cardFill, targetId: nodeTarget }));
+      }
     }
   });
   return marks;
 }
 
 function compileHubAndSpoke(slide: Slide, slot: Rect, locale: LocaleTag, theme: SlideThemeSpec): Mark[] {
-  const nodes = slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4, locale).map((item, i) => ({ id: item.id, label: item.title, role: i === 0 ? 'hub' as const : 'spoke' as const }));
-  const hub = nodes[0]!;
-  const spokes = nodes.slice(1, 7);
-  const marks: Mark[] = [surfaceBox(slot, theme, 'diagram')];
+  const nodes: Array<{ id: string; label: string; sublabel?: string; icon?: string; role?: string }> =
+    slide.visualData?.diagram?.nodes ?? itemsOf(slide, 4, locale).map((item, i) => ({
+      id: item.id,
+      label: item.title,
+      sublabel: item.body.trim() || undefined,
+      icon: item.icon,
+      role: i === 0 ? 'hub' as const : 'spoke' as const,
+    }));
+  const hub = nodes.find((n) => n.role === 'hub') ?? nodes[0]!;
+  const spokes = nodes.filter((n) => n !== hub).slice(0, 6);
+  const targets = slideMotionTargets(slide);
+  const granular = hasPrefixedTarget(targets, 'diagram:');
+  const marks: Mark[] = [surfaceBox(slot, theme, granular ? 'diagram:container' : 'diagram')];
   const cx = slot.x + slot.width / 2;
-  const cy = slot.y + slot.height / 2;
-  const rx = slot.width * 0.35;
-  const ry = slot.height * 0.34;
+  const twoSpokes = spokes.length === 2;
+  const spokeW = twoSpokes
+    ? Math.min(360, Math.max(220, Math.round(slot.width * 0.28)))
+    : Math.min(344, Math.max(230, Math.round(slot.width * 0.22)));
+  const preparedSpokes = spokes.map((sp) => {
+    const sub = sp.sublabel?.trim();
+    const iconPad = sp.icon ? 36 : 0;
+    const textW = spokeW - 36 - iconPad;
+    const labelRows = Math.min(2, wrapMeasuredText(sp.label, textW, 21, 700).length);
+    const subRows = sub ? Math.min(2, wrapMeasuredText(sub, textW, 20, 400).length) : 0;
+    const totalH = labelRows * 26 + (subRows ? 4 + subRows * 25 : 0);
+    return { sp, sub, iconPad, textW, labelRows, subRows, totalH };
+  });
+  const spokeH = preparedSpokes.length
+    ? Math.max(92, Math.min(132, Math.max(...preparedSpokes.map((p) => p.totalH)) + 44))
+    : 88;
+  const radialAngles = spokes.map((_, idx) => -Math.PI / 2 + (idx * Math.PI * 2) / Math.max(1, spokes.length));
+  const sins = twoSpokes ? [0] : radialAngles.map((a) => Math.sin(a));
+  const minSin = Math.min(...sins);
+  const maxSin = Math.max(...sins);
+  const ySpan = Math.max(1, maxSin - minSin);
+  const rx = twoSpokes
+    ? Math.max(200, Math.min(slot.width * 0.32, slot.width / 2 - spokeW / 2 - 24))
+    : Math.max(180, Math.min(slot.width * 0.35, slot.width / 2 - spokeW / 2 - 24));
+  const ry = twoSpokes
+    ? 0
+    : Math.max(110, Math.min(slot.height * 0.34, (slot.height - spokeH - 56) / ySpan));
+  const cy = twoSpokes
+    ? slot.y + slot.height / 2
+    : slot.y + slot.height / 2 - ry * (minSin + maxSin) / 2;
+
   const spokeFill = theme.series[1] ?? theme.accent;
   const spokeTxt = contrastTextFor(spokeFill);
   const hubFill = theme.accent;
   const hubTxt = contrastTextFor(hubFill);
-  spokes.forEach((sp, idx) => {
-    const angle = -Math.PI / 2 + (idx * Math.PI * 2) / Math.max(1, spokes.length);
-    const sx = cx + rx * Math.cos(angle);
-    const sy = cy + ry * Math.sin(angle);
-    marks.push({ kind: 'line', x1: cx, y1: cy, x2: sx, y2: sy, stroke: theme.muted, strokeWidth: 3, targetId: 'diagram' });
-    marks.push({ kind: 'rect', x: sx - 135, y: sy - 42, width: 270, height: 84, radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 12, fill: spokeFill, targetId: 'diagram' });
-    marks.push(makeText(sp.label, sx, sy + 8, 22, { align: 'middle', weight: 700, fill: spokeTxt, maxWidth: 240, backgroundFill: spokeFill, targetId: 'diagram' }));
+  const cardRadius = theme.surfaceStyle === 'swiss-sharp' ? 0 : 12;
+  const hubSub = hub.sublabel?.trim();
+  const hubHasIcon = Boolean(hub.icon);
+  const hubW = hubSub
+    ? Math.min(328, Math.max(220, Math.round(slot.width * 0.22)))
+    : Math.min(264, Math.max(210, Math.round(slot.width * 0.21)));
+  const hubH = hubSub ? (hubHasIcon ? 172 : 148) : (hubHasIcon ? 148 : 128);
+  const edges = slide.visualData?.diagram?.edges ?? [];
+  const edgeBadges: Array<{ x: number; y: number; text: string; targetId: string }> = [];
+  const packetDots: Array<{ x: number; y: number; targetId: string }> = [];
+
+  preparedSpokes.forEach(({ sp, sub, iconPad, textW, labelRows, totalH }, idx) => {
+    const angle = radialAngles[idx]!;
+    const sx = twoSpokes ? cx + (idx === 0 ? -rx : rx) : cx + rx * Math.cos(angle);
+    const sy = twoSpokes ? cy : cy + ry * Math.sin(angle);
+    const tx = sp.icon ? sx - spokeW / 2 + 18 + iconPad : sx;
+    const align = sp.icon ? 'start' as const : 'middle' as const;
+    const edgeTarget = granular ? `diagram:edge:${hub.id}_${sp.id}` : 'diagram';
+    const nodeTarget = granular ? `diagram:node:${sp.id}` : 'diagram';
+    const packetTarget = `diagram:packet:${hub.id}_${sp.id}`;
+    marks.push({ kind: 'line', x1: cx, y1: cy, x2: sx, y2: sy, stroke: theme.muted, strokeWidth: 3, targetId: edgeTarget });
+
+    const dx = sx - cx;
+    const dy = sy - cy;
+    const tHub = Math.min(1, 1 / Math.max(1e-6, Math.hypot(dx / (hubW / 2), dy / (hubH / 2))));
+    const tSpoke = Math.min(1, 1 / Math.max(1e-6, Math.max(Math.abs(dx) / (spokeW / 2), Math.abs(dy) / (spokeH / 2))));
+    const p1x = cx + dx * tHub;
+    const p1y = cy + dy * tHub;
+    const p2x = sx - dx * tSpoke;
+    const p2y = sy - dy * tSpoke;
+    if (granular && targets.has(packetTarget)) {
+      packetDots.push({ x: p1x, y: p1y, targetId: packetTarget });
+    }
+    const edge = edges.find((e) => ((e.from === hub.id && e.to === sp.id) || (e.to === hub.id && e.from === sp.id)) && Boolean(e.label?.trim()));
+    if (edge?.label?.trim() && Math.hypot(p2x - p1x, p2y - p1y) >= 72) {
+      edgeBadges.push({ x: (p1x + p2x) / 2, y: (p1y + p2y) / 2, text: edge.label.trim(), targetId: edgeTarget });
+    }
+
+    marks.push({ kind: 'rect', x: sx - spokeW / 2, y: sy - spokeH / 2, width: spokeW, height: spokeH, radius: cardRadius, fill: spokeFill, targetId: nodeTarget });
+    if (sub) {
+      const startY = sy - totalH / 2 + 19;
+      if (sp.icon) {
+        marks.push(...iconMarks(sp.icon, sx - spokeW / 2 + 18, sy - 13, 26, { color: spokeTxt, strokeWidth: 2, targetId: nodeTarget, allowOverlapGroup: 'icon' }));
+      }
+      marks.push(...wrapTextLines(sp.label, tx, startY, textW, 21, 26, 2, { align, weight: 700, fill: spokeTxt, backgroundFill: spokeFill, targetId: nodeTarget }));
+      marks.push(...wrapTextLines(sub, tx, startY + labelRows * 26 + 2, textW, 20, 25, 2, { align, weight: 400, fill: spokeTxt, backgroundFill: spokeFill, targetId: nodeTarget }));
+    } else {
+      if (sp.icon) {
+        marks.push(...iconMarks(sp.icon, sx - spokeW / 2 + 18, sy - 13, 26, { color: spokeTxt, strokeWidth: 2, targetId: nodeTarget, allowOverlapGroup: 'icon' }));
+      }
+      marks.push(...wrapTextLines(sp.label, tx, sy + 7 - (labelRows - 1) * 13, textW, 21, 26, 2, { align, weight: 700, fill: spokeTxt, backgroundFill: spokeFill, targetId: nodeTarget }));
+    }
   });
-  marks.push({ kind: 'ellipse', x: cx - 120, y: cy - 64, width: 240, height: 128, fill: hubFill, targetId: 'diagram' });
-  marks.push(makeText(hub.label, cx, cy + 8, 24, { align: 'middle', weight: 700, fill: hubTxt, maxWidth: 210, backgroundFill: hubFill, targetId: 'diagram' }));
+  for (const badge of edgeBadges) {
+    const bw = Math.min(180, Math.max(64, Math.ceil(measureText(badge.text, 20, 600).width) + 24));
+    const bh = 32;
+    const bFill = theme.background;
+    marks.push({
+      kind: 'rect', x: badge.x - bw / 2, y: badge.y - bh / 2, width: bw, height: bh, radius: cardRadius,
+      fill: bFill, stroke: theme.border, strokeWidth: 1.5, targetId: badge.targetId, allowOverlapGroup: 'edge-label',
+    });
+    marks.push(makeText(badge.text, badge.x, badge.y + 7, 20, {
+      align: 'middle', weight: 600, maxWidth: bw - 16, fill: theme.ink, backgroundFill: bFill,
+      targetId: badge.targetId, allowOverlapGroup: 'edge-label',
+    }));
+  }
+  const hubTarget = granular ? `diagram:node:${hub.id}` : 'diagram';
+  marks.push({ kind: 'ellipse', x: cx - hubW / 2, y: cy - hubH / 2, width: hubW, height: hubH, fill: hubFill, targetId: hubTarget });
+  const hubTextW = hubW - 36;
+  const hubLabelRows = Math.min(2, wrapMeasuredText(hub.label, hubTextW, 23, 700).length);
+  const hubTextCenterY = hub.icon ? cy + 16 : cy;
+  if (hubSub) {
+    const subRows = Math.min(2, wrapMeasuredText(hubSub, hubTextW - 12, 20, 400).length);
+    const totalH = hubLabelRows * 28 + 4 + subRows * 24;
+    const startY = hubTextCenterY - totalH / 2 + 22;
+    if (hub.icon) {
+      marks.push(...iconMarks(hub.icon, cx - 12, startY - 46, 24, { color: hubTxt, strokeWidth: 2, targetId: hubTarget, allowOverlapGroup: 'icon' }));
+    }
+    marks.push(...wrapTextLines(hub.label, cx, startY, hubTextW, 23, 28, 2, { align: 'middle', weight: 700, fill: hubTxt, backgroundFill: hubFill, targetId: hubTarget }));
+    marks.push(...wrapTextLines(hubSub, cx, startY + hubLabelRows * 28 + 2, hubTextW - 12, 20, 24, 2, { align: 'middle', weight: 400, fill: hubTxt, backgroundFill: hubFill, targetId: hubTarget }));
+  } else {
+    const startY = hubTextCenterY + 8 - (hubLabelRows - 1) * 14;
+    if (hub.icon) {
+      marks.push(...iconMarks(hub.icon, cx - 12, startY - 46, 24, { color: hubTxt, strokeWidth: 2, targetId: hubTarget, allowOverlapGroup: 'icon' }));
+    }
+    marks.push(...wrapTextLines(hub.label, cx, startY, hubTextW, 23, 28, 2, { align: 'middle', weight: 700, fill: hubTxt, backgroundFill: hubFill, targetId: hubTarget }));
+  }
+  for (const pkt of packetDots) {
+    marks.push({
+      kind: 'ellipse', x: pkt.x - 7, y: pkt.y - 7, width: 14, height: 14,
+      fill: theme.accent, stroke: theme.background, strokeWidth: 2,
+      targetId: pkt.targetId, allowOverlapGroup: 'signal-packet',
+    });
+  }
   return marks;
 }
 
@@ -639,7 +807,8 @@ function formatDur(value: number, unit: string): string {
   const rounded = Number.isInteger(value) ? String(value) : value.toFixed(1);
   if (/^phút$/iu.test(unit)) return `${rounded}p`;
   if (/^min/iu.test(unit)) return `${rounded}m`;
-  return unit ? `${rounded}${unit}` : rounded;
+  if (!unit) return rounded;
+  return /^[a-zA-ZÀ-ỹ]{2,}/u.test(unit) ? `${rounded} ${unit}` : `${rounded}${unit}`;
 }
 
 function compileProportionalTimeline(

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Deck, LocaleTag, Slide, SlideCommand } from '@slideforge/contracts';
-import { getDeckPreflight, getSlideCritique, type AuditIssue, type CritiqueData, type PreflightData } from './client';
+import { getDeckPreflight, getSlideCritique, repairSlide, type AuditIssue, type CritiqueData, type PreflightData } from './client';
 import { useLocale } from './locale';
 
 const categories = { structure: 'Structure', communication: 'Communication', design: 'Design' } as const;
@@ -15,17 +15,19 @@ function Finding({ issue }: { issue: AuditIssue }) {
   </>;
 }
 
-export function PreflightPanel({ deck, slide, previewLocale, disabled, selectSlide, submit }: {
+export function PreflightPanel({ deck, slide, previewLocale, disabled, selectSlide, submit, onDeckUpdated }: {
   deck: Deck;
   slide: Slide;
   previewLocale?: LocaleTag;
   disabled: boolean;
   selectSlide: (slideId: string) => void;
   submit: (commands: SlideCommand[]) => Promise<boolean>;
+  onDeckUpdated: (next: Deck) => void;
 }) {
   const { locale, t } = useLocale();
   const [open, setOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [repairing, setRepairing] = useState(false);
   const [result, setResult] = useState<{ key: string; audit?: { preflight: PreflightData; critique: CritiqueData } }>();
   const key = JSON.stringify([deck.id, deck.revision, slide.id, previewLocale, refresh]);
   const current = result?.key === key ? result : undefined;
@@ -84,6 +86,35 @@ export function PreflightPanel({ deck, slide, previewLocale, disabled, selectSli
                 <li key={idx}><Finding issue={issue} /></li>
               ))}
             </ul>
+          )}
+          {critique.technicalStatus === 'issues-found' && (
+            <div className="audit-badges">
+              <button
+                type="button"
+                className="secondary"
+                disabled={disabled || repairing}
+                onClick={async () => {
+                  if (disabled || repairing) return;
+                  setRepairing(true);
+                  try {
+                    const res = await repairSlide({
+                      deckId: deck.id,
+                      expectedRevision: deck.revision,
+                      slideId: slide.id,
+                      requestId: crypto.randomUUID(),
+                    });
+                    if (res.status === 'repaired' && res.deck) {
+                      onDeckUpdated(res.deck);
+                    }
+                    setRefresh((value) => value + 1);
+                  } finally {
+                    setRepairing(false);
+                  }
+                }}
+              >
+                {t(repairing ? 'Repairing…' : 'Auto-repair slide')}
+              </button>
+            </div>
           )}
           {critique.technicalStatus === 'issues-found' && critique.recommendedVariants.length > 1 && (
             <div className="layout-variants">

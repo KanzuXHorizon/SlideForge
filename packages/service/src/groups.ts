@@ -152,7 +152,7 @@ export function compileGroups(
           strokeWidth: 2,
           allowOverlapGroup: 'icon',
         }));
-      } else {
+      } else if (group.index < groups.length - 1) {
         marks.push({
           kind: 'polygon',
           points: [[x + width - 26, y + 28], [x + width - 14, y + 45], [x + width - 26, y + 62], [x + width - 36, y + 62], [x + width - 24, y + 45], [x + width - 36, y + 28]],

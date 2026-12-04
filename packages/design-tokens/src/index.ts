@@ -63,8 +63,7 @@ function loadFamilyFaces(family: FontFamily): FontFaceEntry[] {
   return loaded;
 }
 
-// Eagerly warm sans faces so startup behavior matches baseline.
-loadFamilyFaces('sans');
+// Fonts are loaded lazily on first measurement/embedding so CLI startup stays fast.
 
 const segmenter = new Intl.Segmenter('vi', { granularity: 'grapheme' });
 

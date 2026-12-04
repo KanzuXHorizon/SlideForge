@@ -31,10 +31,10 @@ export function registerReadTools(
         requiresVisualInspection: true,
         primaryGuide: 'slideforge://skills/slide-authoring',
         quickReference: 'slideforge://skills/quick-reference',
-        preferredWriteFlow: 'create_deck -> batch_commands / preview_commands -> validate_deck -> export_deck(format="png", inlinePreview=true) -> visual critique & semantic refinement',
+        preferredWriteFlow: 'create_deck -> preview_commands(previewFormat="png") -> compare & refine -> batch_commands -> validate_deck -> export_deck',
         heuristicFallbackTools: ['generate_deck', 'repair_slide'],
         guidance: 'Use full AI reasoning, domain research, bespoke copywriting, and preview_commands to author and refine slides directly. Treat generate_deck and repair_slide strictly as deterministic offline fallbacks, not primary authoring paths.',
-        visualInspection: 'After validate_deck, use export_deck with format="png", slideIds=[slideId], and inlinePreview=true for an image. For SVG, read the resource linked by render_slide.',
+        visualInspection: 'Inspect proposals with preview_commands using renderSlideId and previewFormat="png". Inspect saved slides with export_deck using format="png", slideIds=[slideId], and inlinePreview=true.',
         localExportFiles,
       },
       offlineMode: false,
@@ -115,24 +115,35 @@ export function registerReadTools(
         preflight: studio.preflightDeck(deckId, revision, locales?.[0]),
       }));
 
-  tool('preview_commands', 'Dry-run a typed command batch without changing the deck. Optionally return one rendered draft as an SVG artifact.',
+  tool('preview_commands', 'Dry-run a typed command batch without changing the deck. Supply renderSlideId and previewFormat="png" to inspect a proposal before committing.',
     batchCommandSchema.omit({ operation: true }).extend({
       renderSlideId: z.uuid().optional(),
       locale: localeTagSchema.optional(),
-    }), readHints, ({ renderSlideId, locale, ...input }) => {
+      previewFormat: z.enum(['svg', 'png']).optional(),
+    }), readHints, async ({ renderSlideId, locale, previewFormat = 'svg', ...input }) => {
       const { renderedPreview, ...dryRun } = studio.previewCommands(
         { operation: 'batch_commands', ...input }, { renderSlideId, locale },
       );
       if (!renderedPreview) return ok('Dry-run preview.', dryRun);
+      const png = previewFormat === 'png';
+      const bytes = png ? await studio.rasterizePreview(renderedPreview.svg) : Buffer.from(renderedPreview.svg, 'utf8');
+      const mimeType = png ? 'image/png' : 'image/svg+xml';
       const artifact = studio.artifacts.add({
-        bytes: Buffer.from(renderedPreview.svg, 'utf8'), mimeType: 'image/svg+xml', extension: 'svg',
+        bytes, mimeType, extension: previewFormat,
         fidelity: {
-          format: 'svg', revision: dryRun.expectedRevision, locale: renderedPreview.locale,
+          format: previewFormat, revision: dryRun.expectedRevision, locale: renderedPreview.locale,
           slides: [{ id: renderedPreview.slideId, frames: 1 }], notesIncluded: false,
           diagnostics: ['DRAFT_PREVIEW'],
         },
       });
-      return ok('Draft slide available as an SVG artifact.', { ...dryRun, artifact });
+      const inline = png && bytes.length <= 1024 * 1024;
+      const result = ok('Draft slide preview ready.', { ...dryRun, artifact,
+        ...(png && { preview: inline ? 'inline' : 'resource-only' }),
+      });
+      result.content.push({ type: 'resource_link', uri: artifact.uri, name: `preview.${previewFormat}`,
+        mimeType: artifact.mimeType, size: artifact.byteLength });
+      if (inline) result.content.push({ type: 'image', data: bytes.toString('base64'), mimeType: 'image/png' });
+      return result;
     });
 
   tool('get_job', 'Read background or export/generation job status.',

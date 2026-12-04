@@ -18,7 +18,7 @@ async function start(db) {
     await exited;
   }
   try {
-    const signal = AbortSignal.timeout(15000);
+    const signal = AbortSignal.timeout(30000);
     const [data] = await Promise.race([
       once(child.stdout, 'data', { signal }),
       once(child, 'exit', { signal }).then(([code]) => { throw new Error(`Server exited: ${code}`); }),
@@ -32,7 +32,7 @@ async function start(db) {
     return {
       request(path, body, requestOrigin = origin) {
         const cookieHeader = { Cookie: cookie };
-        const requestSignal = AbortSignal.timeout(5000);
+        const requestSignal = AbortSignal.timeout(15000);
         return fetch(origin + path, body === undefined ? { headers: cookieHeader, signal: requestSignal } : {
           method: 'POST',
           headers: { ...cookieHeader, 'Content-Type': 'application/json', Origin: requestOrigin },

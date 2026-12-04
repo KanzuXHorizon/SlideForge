@@ -53,7 +53,7 @@ export function formatMeasure(locale: LocaleTag, value: number, unit = ''): stri
     notation: value !== 0 && Math.abs(value) < 0.01 ? 'scientific' : 'standard',
   }).format(value);
   if (suffix === 'n') return `n = ${number}`;
-  if (suffix.startsWith(':') || suffix.startsWith('/')) return `${number}${suffix}`;
+  if (suffix.startsWith(':') || suffix.startsWith('/') || suffix.startsWith('%')) return `${number}${suffix}`;
   return suffix ? `${number} ${suffix}` : number;
 }
 
@@ -73,6 +73,20 @@ export function truncateToWidth(
     out += ch;
   }
   return (out.trimEnd() || chars[0] || '') + '…';
+}
+
+export function slideMotionTargets(slide: Slide): Set<string> {
+  const out = new Set<string>();
+  for (const track of slide.motion?.tracks ?? []) out.add(track.targetId);
+  for (const key of slide.transition?.sharedKeys ?? []) out.add(key);
+  return out;
+}
+
+export function hasPrefixedTarget(targets: ReadonlySet<string>, prefix: string): boolean {
+  for (const target of targets) {
+    if (target.startsWith(prefix)) return true;
+  }
+  return false;
 }
 
 export function makeText(

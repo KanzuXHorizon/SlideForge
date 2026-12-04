@@ -532,11 +532,13 @@ export function Editor({ initial, brand }: { initial: Deck; brand: ReactNode }) 
         </div>
         <div data-inspector-section="critique">
           <PreflightPanel deck={deck} slide={slide} previewLocale={previewLocale} disabled={busy || hasDraft}
-            selectSlide={(id) => { setSelected(id); setFrameTime(undefined); }} submit={submit} />
+            selectSlide={(id) => { setSelected(id); setFrameTime(undefined); }} submit={submit}
+            onDeckUpdated={(next) => setDeck(next)} />
         </div>
         <div data-inspector-section="motion">
-          <MotionPanel key={slideId} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
-            save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])} />
+          <MotionPanel key={slideId} deckId={deck.id} slide={slide} disabled={busy || hasDraft} time={frameTime} seek={setFrameTime}
+            save={(motion) => submit([{ operation: 'updateMotion', slideId, motion }])}
+            setTransition={(transition) => submit([{ operation: 'setTransition', slideId, transition }])} />
         </div>
         <TranslationPanel key={`translation:${slideId}:${deck.revision}`} deckId={deck.id} slide={slide}
           disabled={busy || dirty || templateDirty || shapeDirty} preview={previewLocale} setPreview={setPreviewLocale} onDirty={setTranslationDirty}

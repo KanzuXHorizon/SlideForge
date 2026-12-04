@@ -45,17 +45,24 @@
     },
     {
       "operation": "trashDeck",
-      "mcpTool": "batch_commands",
+      "mcpTool": "trash_deck",
       "uiSurface": "editor/library/presenter as applicable",
       "scope": "workspace",
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },
     {
       "operation": "restoreDeck",
-      "mcpTool": "batch_commands",
+      "mcpTool": "restore_deck",
       "uiSurface": "editor/library/presenter as applicable",
       "scope": "workspace",
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
+      "operation": "purgeDeck",
+      "mcpTool": "purge_deck",
+      "uiSurface": "Studio Presentation Trash permanent delete button",
+      "scope": "workspace",
+      "verification": "trash_deck -> purge_deck removes trashed deck from SQLite while rejecting non-trashed decks and revision mismatches"
     },
     {
       "operation": "updateDeckTags",

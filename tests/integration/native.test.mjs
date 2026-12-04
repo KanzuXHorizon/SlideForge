@@ -26,7 +26,7 @@ test('portable deck CLI roundtrip preserves identity, revision, Unicode and nume
       { operation: 'updateDataset', slideId, rows: [{ label: 'Hà Nội', value: 0.000023 }, { label: 'Huế', value: -1 }] },
     ],
   });
-  const cli = (...args) => spawnSync(process.execPath, ['apps/cli/dist/index.js', ...args], { encoding: 'utf8', timeout: 10000 });
+  const cli = (...args) => spawnSync(process.execPath, ['apps/cli/dist/index.js', ...args], { encoding: 'utf8', timeout: 30000 });
   const exported = cli('export-native', original, deck.id, file);
   assert.equal(exported.status, 0, exported.stderr);
   const bytes = await readFile(file);

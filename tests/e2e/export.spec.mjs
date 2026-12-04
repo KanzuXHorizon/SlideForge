@@ -10,11 +10,10 @@ test('offline HTML works from a local file without network and preserves build o
   await page.goto(pathToFileURL(resolve('artifacts/export-slice/field-offline.html')).href);
   const view = page.getByRole('img', { name: 'Trang chiếu 1' });
   await expect(view).toBeVisible();
-  const svg = async () => Buffer.from((await view.getAttribute('src')).split(',')[1], 'base64').toString('utf8');
-  expect(await svg()).toContain('opacity="0"');
+  const titleTarget = view.locator('[data-sf-target="title"]').first();
+  await expect(titleTarget).toHaveCSS('opacity', '0');
   await page.getByRole('button', { name: 'Tiếp theo' }).click();
-  await expect.poll(svg).toContain('opacity="1"');
-  expect(await svg()).toContain('@keyframes sf-target-');
+  await expect(titleTarget).toHaveCSS('opacity', '1');
   await page.getByRole('button', { name: 'Tiếp theo' }).click();
   const nextSlide = page.getByRole('img', { name: 'Trang chiếu 2' });
   await expect(nextSlide).toBeVisible();
@@ -27,7 +26,7 @@ test('offline HTML works from a local file without network and preserves build o
   })).toBe(0.5);
   await page.keyboard.press('Home');
   await expect(view).toBeVisible();
-  expect(await svg()).not.toContain('Private speaker cue');
+  expect(await page.content()).not.toContain('Private speaker cue');
   await page.screenshot({ path: 'artifacts/export-slice/offline-player.png' });
 });
 

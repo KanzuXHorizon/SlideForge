@@ -386,6 +386,32 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 - Reproduced the implicit Gantt 100-to-16 tick conversion and removed it. The 16-week sample now uses week values with equivalent proportions and localized labels. Added data to the standard preview, matching its stated chart purpose.
 - Build, lint, 308 variants, 160 theme audit cases and visual suite (66 layout/token tests, 17 template tests, five browser tests) passed. Reviewed the diff separately.
 
+## 4 December 2026 · MCP line chart and linked KPI composition
+
+- Added KPI-led and final-point-annotated line charts, matched color roles and a before-save PNG preview on the existing MCP command. Inspected Vietnamese light and English dark previews, and re-exported the Vietnamese sample with PowerPoint 16.0 after fixing double wrapping. See the [chart and KPI composition review](reviews/chart-kpi-composition.md) for hashes and remaining limits.
+- Local checkpoint on a working tree with existing changes. Build, lint, preflight and audit-kit passed. Final retests passed 101 unit and integration tests, 8 MCP protocol tests, 16 Studio browser tests, 17 security-suite tests, and a separate 31-test run covering architecture, skill contracts, motion, MCP, and office export. The package test opens exported PPTX and checks measured wrapping, unit and source text, and the editable shape fallback.
+- The initial full verifier returned exit 1 and did not mark clean release evidence. The failed build, unit, motion, Studio E2E and security checks passed in later runs. No clean release checkpoint was attempted on top of the existing working changes. To reproduce the slice, run `pnpm build` and then `node --test --test-name-pattern='MCP compares KPI-led' tests/mcp/protocol.test.mjs`.
+
+## 4 December 2026 · Cinematic motion foundations
+
+- Fixed invalid click-stage choreography, reduced-motion activation and the opacity dip in full-page blends. The MCP server TypeScript build, 9-test motion suite and two-window presenter E2E passed. Chromium frame samples and the remaining shared-element work are recorded in the [cinematic transition review](reviews/cinematic-transitions.md).
+
+## 4 December 2026 · Shared-element playback in Presenter and HTML
+
+- Explicitly shared scene primitives now move across pages, with resize and solid-fill interpolation for plain shapes. Unmatched content fades through and Reduce Motion shows the incoming slide. See the [shared-element transition review](reviews/shared-element-transitions.md).
+- Build, lint, dependency audit, export suite and two-window Presenter E2E passed. The focused export test also passed after the final accessibility and rewind changes. All 9 MCP protocol tests passed after the cinematic test fixture closed its stdio child before removing the database, correcting the Windows WAL cleanup failure.
+- Reproduce the slice with `pnpm build` and `node --test --test-name-pattern='explicit shared shapes' tests/export/formats.test.mjs`. Keep multi-mark visual matches, active build compatibility and independent PowerPoint playback review open.
+
+## 4 December 2026 · MCP-authored KPI transition and PowerPoint playback
+
+- Linked KPI text now persists from a single-metric introduction to a chart endpoint. The same dataset value and unit can move as one editable object, while unequal display values fall back to a crossfade. The [MCP cinematic story review](reviews/mcp-kpi-cinematic-story.md) records the synthetic Vietnamese slides, the browser midpoint, and the PowerPoint 16.0 video.
+- Build, lint, architecture, 9 MCP tests, 10 motion tests, 16 Node export tests and 5 export browser tests passed. This was a working-tree verification. Reproduce the focused check with `pnpm build` and `node --test --test-name-pattern='MCP compares KPI-led' tests/mcp/protocol.test.mjs`.
+
+## 4 December 2026 · Editorial photo reframing and native cover crop
+
+- MCP authored a Vietnamese Apollo 17 photo pair. Shared photo reframing in the player preserves source proportions, screen layering and attribution. Corrected editable PowerPoint cover sizing after an Office playback revealed that a full-width source was being stretched. Verified the native midpoint after repair with real PowerPoint 16.0 video and saved the comparison in the [editorial photo review](reviews/mcp-editorial-photo-story.md).
+- Build, lint, architecture, 10 MCP tests, visual suite, 16 Node export tests, 5 export browser tests and the two-window Presenter check passed. This was a working-tree verification. Run `pnpm build` and `node --test --test-name-pattern='MCP photo cover' tests/mcp/protocol.test.mjs` to reproduce the focused path.
+
 ## 4 December 2026 · Illustration authoring guidance
 
 - Added an Illustrated Explainer style-selection rule and an SVG/media/motion workflow to both slide-authoring mirrors. The guide keeps editable text separate, distinguishes an imported SVG asset from independently editable scene parts, and requires explicit PowerPoint fidelity evidence before claiming native animation. No engine/template implementation was needed for the illustrated reference direction.

@@ -1,6 +1,6 @@
-import { targetBounds } from '@slideforge/scene';
+import { editorialPhotoKey, markBounds, targetBounds } from '@slideforge/scene';
 import type { Mark, Rect, Scene } from '@slideforge/scene';
-import { embeddedTypography, fontStackCss, type FontFamily } from '@slideforge/design-tokens';
+import { embeddedTypography, fontStackCss, mixHex, type FontFamily } from '@slideforge/design-tokens';
 import { matrixFor } from '@slideforge/motion';
 import type { TargetValues, TransitionPlayback } from '@slideforge/motion';
 
@@ -212,13 +212,170 @@ export function renderSvg(scene: Scene, resolveImage: ImageResolver = () => unde
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${description}${fonts}${animation}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
 }
 
-export function renderTransitionSvg(previous: string, current: string, transition: TransitionPlayback) {
-  const rules = (key: 'incoming' | 'outgoing') => animateRules(
+export function renderInteractiveSvg(scene: Scene, resolveImage: ImageResolver = () => undefined): string {
+  const { width, height, background, title, marks } = scene;
+  const textMarks = marks.filter((mark): mark is Extract<Mark, { kind: 'text' }> => mark.kind === 'text');
+  const weights = new Set(textMarks.map((mark) => mark.weight ?? 400));
+  const families = new Set<FontFamily>(textMarks.map((mark) => mark.fontFamily ?? 'sans'));
+  const fonts = weights.size ? `<style>${embeddedTypography(weights, families)}</style>` : '';
+  const targets = targetBounds(scene);
+  const defs: string[] = [];
+  const content = marks.map((mark, index) => {
+    const rendered = svgMark(mark, resolveImage, undefined, index, defs);
+    if (!rendered || !mark.targetId) return rendered;
+    const bounds = targets.get(mark.targetId);
+    const origin = bounds
+      ? ` style="transform-box:view-box;transform-origin:${number(bounds.x + bounds.width / 2)}px ${number(bounds.y + bounds.height / 2)}px"`
+      : '';
+    return `<g data-sf-target="${escape(mark.targetId)}"${origin}>${rendered}</g>`;
+  }).join('');
+  const defsBlock = defs.length ? `<defs>${defs.join('')}</defs>` : '';
+  const descriptions = marks.flatMap((mark) => mark.kind === 'image' && mark.alt ? [escape(mark.alt)] : []);
+  const description = descriptions.length ? `<desc>${descriptions.join(' · ')}</desc>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="SlideForge Inter, Arial, sans-serif" role="img"><title>${escape(title)}</title>${description}${fonts}${defsBlock}<rect width="${width}" height="${height}" fill="${escape(background)}"/>${content}</svg>`;
+}
+
+function transitionRules(transition: TransitionPlayback) {
+  return (['outgoing', 'incoming'] as const).map((key) => animateRules(
     `sf-${key}`, `.sf-${key}`, transition.durationMs,
     transition[key].map(({ opacity, transform, clipPath }) => `opacity:${opacity};transform:${transform};clip-path:${clipPath}`),
+  )).join('');
+}
+
+function transitionLayer(svg: string, role: string, opacity: number) {
+  return `<image class="sf-${role}" opacity="${opacity}" width="1920" height="1080" href="data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}"/>`;
+}
+
+function transitionRoot(style: string, content: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" overflow="hidden" font-family="SlideForge Inter, Arial, sans-serif" role="img"><style>${style}</style>${content}</svg>`;
+}
+
+const transitionOrigins = '.sf-incoming,.sf-outgoing{transform-origin:center;transform-box:view-box}';
+
+export function renderTransitionSvg(previous: string, current: string, transition: TransitionPlayback) {
+  const style = `${transitionOrigins}@media(prefers-reduced-motion:no-preference){${transitionRules(transition)}}`;
+  return transitionRoot(style, transitionLayer(previous, 'outgoing', 0) + transitionLayer(current, 'incoming', 1));
+}
+
+const morphIdentity = (mark: Mark) => mark.sharedKey ?? mark.targetId;
+
+function isEditorialPhoto(mark: Mark): mark is Extract<Mark, { kind: 'image' }> {
+  return mark.kind === 'image' && mark.sharedKey === editorialPhotoKey;
+}
+
+function sharedPrimitive(scene: Scene, key: string) {
+  const matches = scene.marks.filter((mark) => morphIdentity(mark) === key);
+  const mark = matches[0];
+  if (matches.length !== 1 || !mark || (mark.opacity ?? 1) !== 1) return;
+  if (mark.kind !== 'rect' && mark.kind !== 'ellipse' && mark.kind !== 'image' && mark.kind !== 'text') return;
+  if (mark.kind === 'text' && (!mark.sharedKey || mark.truncated)) return;
+  if (mark.kind === 'image' && mark.crop) return;
+  if (isEditorialPhoto(mark) && (mark.maskRadius || mark.maskCircle || mark.maskShape)) return;
+  const bounds = markBounds(mark);
+  if (bounds.width <= 0 || bounds.height <= 0) return;
+  const place = scene.marks.indexOf(mark);
+  const potentialOccluders = isEditorialPhoto(mark) ? scene.marks.slice(0, place) : scene.marks.slice(place + 1);
+  if (potentialOccluders.some((item) => {
+    const box = markBounds(item);
+    return box.x < bounds.x + bounds.width && box.x + box.width > bounds.x
+      && box.y < bounds.y + bounds.height && box.y + box.height > bounds.y;
+  })) return;
+  return mark;
+}
+
+function morphGeometry(mark: NonNullable<ReturnType<typeof sharedPrimitive>>) {
+  if (mark.kind === 'text') {
+    const { bounds, y, size, text, weight, fontFamily, fill, letterSpacing, tabularNums } = mark;
+    return { x: bounds.x, y, width: size, height: size, style: { kind: mark.kind, text, weight, fontFamily, fill, letterSpacing, tabularNums } };
+  }
+  const { x, y, width, height, ...style } = mark;
+  return {
+    x, y, width, height, style: isEditorialPhoto(mark)
+      ? { kind: mark.kind, assetSha256: mark.assetSha256, fit: mark.fit ?? 'contain' } : style,
+  };
+}
+
+function flatFill(mark: Mark) {
+  if (mark.kind !== 'rect' && mark.kind !== 'ellipse') return undefined;
+  if (mark.stroke || (mark.kind === 'rect' && (mark.radius || mark.gradient))) return undefined;
+  return /^#[0-9a-f]{6}$/iu.test(mark.fill) ? mark.fill : undefined;
+}
+
+/** Match single primitives with explicit scene identities. */
+export function renderSharedTransitionSvg(
+  previous: Scene, current: Scene, keys: readonly string[],
+  transition: TransitionPlayback, resolveImage: ImageResolver,
+) {
+  const defs: string[] = [];
+  const styles: string[] = [];
+  const matched = new Set<string>();
+  const objects: string[] = [];
+  const media: string[] = [];
+  const weights = new Set<number>();
+  const families = new Set<FontFamily>();
+  for (const key of new Set(keys)) {
+    const from = sharedPrimitive(previous, key);
+    const to = sharedPrimitive(current, key);
+    if (!from || !to) continue;
+    const { x: fx, y: fy, width: fw, height: fh, style: fromAppearance } = morphGeometry(from);
+    const { x: tx, y: ty, width: tw, height: th, style: toAppearance } = morphGeometry(to);
+    const fromFill = flatFill(from);
+    const toFill = flatFill(to);
+    const flat = fromFill !== undefined && toFill !== undefined;
+    const photo = isEditorialPhoto(from) && isEditorialPhoto(to);
+    if (!flat && !photo && from.kind !== 'text' && (fw !== tw || fh !== th)) continue;
+    const appearance = (style: typeof fromAppearance) => JSON.stringify(flat ? { ...style, fill: '' } : style);
+    if (appearance(fromAppearance) !== appearance(toAppearance)) continue;
+    const index = matched.size;
+    const object = svgMark(to, resolveImage, undefined, index, defs);
+    if (!object) continue;
+    if (to.kind === 'text') {
+      weights.add(to.weight ?? 400);
+      families.add(to.fontFamily ?? 'sans');
+    }
+    const label = 'sf-morph-' + index;
+    if (photo) {
+      // Resize the image viewport so SVG recalculates the crop with the original pixel ratio.
+      const frames = transition.incoming.map(({ opacity }) => {
+        const lerp = (start: number, end: number) => number(start + (end - start) * opacity);
+        return `x:${lerp(fx, tx)}px;y:${lerp(fy, ty)}px;width:${lerp(fw, tw)}px;height:${lerp(fh, th)}px`;
+      });
+      styles.push(animateRules(label, '.' + label + ' > image', transition.durationMs, frames));
+    } else styles.push(animateRules(label, '.' + label, transition.durationMs,
+      transition.incoming.map(({ opacity }) => {
+        const rest = 1 - opacity;
+        const sx = 1 + (fw / tw - 1) * rest;
+        const sy = 1 + (fh / th - 1) * rest;
+        const x = fx * rest + tx * opacity - tx * sx;
+        const y = fy * rest + ty * opacity - ty * sy;
+        return `transform:translate(${number(x)}px,${number(y)}px) scale(${number(sx)},${number(sy)})`;
+      })));
+    if (flat && fromFill !== toFill) {
+      styles.push(animateRules(label + '-fill', '.' + label + ' > :is(rect,ellipse)', transition.durationMs,
+        transition.incoming.map(({ opacity }) => `fill:${mixHex(toFill, fromFill, opacity)}`)));
+    }
+    const layer = photo ? media : objects;
+    layer.push(`<g class="sf-shared ${label}" opacity="0" data-sf-shared="${escape(key)}">${object}</g>`);
+    matched.add(key);
+  }
+  if (!matched.size) return undefined;
+  const withoutShared = (scene: Scene) => renderSvg({
+    ...scene, background: 'transparent', marks: scene.marks.filter((mark) => !matched.has(morphIdentity(mark) ?? '')),
+  }, resolveImage);
+  const fadeRules = (role: string, opacityFor: (progress: number) => number) => animateRules(
+    `sf-morph-${role}`, `.sf-${role}`, transition.durationMs,
+    transition.incoming.map(({ opacity }) => `opacity:${number(opacityFor(opacity))}`),
   );
-  const layer = (svg: string, role: 'incoming' | 'outgoing', opacity: number) =>
-    `<image class="sf-${role}" opacity="${opacity}" width="1920" height="1080" href="data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}"/>`;
-  const style = `.sf-incoming,.sf-outgoing{transform-origin:center;transform-box:view-box}@media(prefers-reduced-motion:no-preference){${rules('outgoing')}${rules('incoming')}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" overflow="hidden" role="img"><style>${style}</style>${layer(previous, 'outgoing', 0)}${layer(current, 'incoming', 1)}</svg>`;
+  const style = (weights.size ? embeddedTypography(weights, families) : '') + '@media(prefers-reduced-motion:no-preference){'
+    + fadeRules('morph-background', (progress) => progress)
+    + fadeRules('outgoing', (progress) => Math.max(0, 1 - 2 * progress))
+    + fadeRules('incoming', (progress) => Math.max(0, 2 * progress - 1))
+    + `.sf-shared{opacity:1;transform-box:view-box;transform-origin:0 0}${styles.join('')}`
+    + `@keyframes sf-morph-final{from{opacity:0}to{opacity:1}}.sf-final{animation:sf-morph-final ${transition.durationMs}ms steps(1,end) both}}`;
+  const content = `<title>${escape(current.title)}</title><defs>${defs.join('')}</defs><rect width="1920" height="1080" fill="${escape(previous.background)}"/>`
+    + `<rect class="sf-morph-background" opacity="0" width="1920" height="1080" fill="${escape(current.background)}"/>`
+    + media.join('')
+    + `${transitionLayer(withoutShared(previous), 'outgoing', 0)}${transitionLayer(withoutShared(current), 'incoming', 0)}`
+    + objects.join('') + transitionLayer(renderSvg(current, resolveImage), 'final', 1);
+  return transitionRoot(style, content);
 }

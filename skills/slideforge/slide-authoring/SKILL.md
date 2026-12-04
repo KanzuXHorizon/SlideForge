@@ -31,7 +31,7 @@ Run this thinking pass first:
 ### 2. Narrative Arc & Multi-Candidate Layout Choreography
 - **Consider 2–3 arcs, choose 1 with rationale**: Tailor the progression to the brief (e.g., *Hook → Contrast → Process → Concrete Habit* for live talks; *Progress → Measured Outcomes → Risks/Unknowns → Sign-off* for reports; *Context → Flow/Decision Gate → Trade-offs → Summary* for technical explainers).
 - **One job, one takeaway per slide**: Define each slide's `purpose`, single `takeaway`, `evidenceType`, `focalPoint`, `density`, and relation to the previous/next slide.
-- **Compare before committing**: When real layout choices exist, compare at least 2–3 distinct archetypes/layouts (e.g. `open-metaphor` vs `bento` vs `priority-focus`, or `chart_line:split-left` vs `chart_column:default`) via `preview_commands` rather than stopping at the first valid option. Ensure no 3 consecutive slides share the same template or composition fingerprint.
+- **Compare before committing**: When real layout choices exist, compare at least 2–3 distinct archetypes/layouts (e.g. `open-metaphor` vs `bento` vs `priority-focus`, or `chart_line:split-left` vs `chart_column:default`) via `preview_commands` with `renderSlideId` and `previewFormat: "png"` rather than stopping at the first valid option. For a line chart with one statistic linked to a named series, compare `chart-kpi-lead` (statistic first, chart alongside) with `chart-kpi-endpoint` (chart first, annotate the final category using `mode: "value"`). Set the chart's `visualData.valueUnit` and `visualData.sourceLabel`. Choose the layout that makes the takeaway easiest to read at presentation size. Ensure no 3 consecutive slides share the same template or composition fingerprint.
 
 ## Fast 5-Turn Execution Protocol
 
@@ -142,6 +142,12 @@ Pass `validate_deck` cleanly on the first pass by respecting these exact engine 
   ]
 }
 ```
+
+## Cinema Motion Choreography (Default for Rich Decks)
+
+After visual inspection passes, elevate static decks into synchronized multi-layer cinema presentations (PowerPoint native Morph/MotionPath/Wipe + 60fps HTML WAAPI) in 1 MCP call per content slide:
+- Call `update_motion` with `autoChoreograph: "cinema"` (or `"subtle"` / `"energetic"`) and `trigger: "onEnter"` (or `"onClick"` for step-by-step talks). Leave cover titles (`title`) without entry transitions; link related sequential slides with `transition: { type: "morph", durationMs: 850, easing: "ease-in-out", sharedKeys: ["title"] }`.
+- `hub_and_spoke` and `cycle_diagram` auto-generate hub zoom-in, outward connector wipes, glowing signal packets gliding hub → spoke, and staggered spoke reveals; `chart_bar` auto-staggers left-to-right bar growth; card/step slides auto-stagger item entrances.
 
 ## On-Demand Deep-Dive References (Load Only When Needed)
 

@@ -410,6 +410,11 @@ export function resolveSlideTheme(theme?: { id?: string; accent?: string; backgr
     accentAccessible,
     accentSoft,
     onAccent: safeOnAccent,
-    series: validAccent ? [series0, palette.series[1], palette.series[2], palette.series[3], palette.series[4], palette.series[5]] : palette.series,
+    series: validAccent
+      ? (() => {
+          const rest = palette.series.filter((c) => c.toUpperCase() !== series0.toUpperCase());
+          return [series0, rest[0]!, rest[1]!, rest[2]!, rest[3]!, rest[4] ?? palette.series[5]!];
+        })()
+      : palette.series,
   };
 }

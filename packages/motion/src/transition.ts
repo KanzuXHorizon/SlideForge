@@ -28,13 +28,11 @@ export function resolveTransition(transition: Transition, timeMs: number, size: 
     case 'zoom':
       incoming.scale = 0.94 + progress * 0.06;
       incoming.opacity = progress;
-      outgoing.opacity = 1 - progress;
       break;
     case 'fade':
     case 'crossfade':
     case 'morph':
       incoming.opacity = progress;
-      outgoing.opacity = 1 - progress;
       break;
   }
   return { incoming, outgoing };

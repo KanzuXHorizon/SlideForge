@@ -1,5 +1,5 @@
 import dagre from '@dagrejs/dagre';
-import { flowchartDiagram, type Slide, type VisualData } from '@slideforge/contracts';
+import { flowchartDiagram, flowchartRouteTarget, type Slide, type VisualData } from '@slideforge/contracts';
 import { measureText, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Point, Rect } from '@slideforge/scene';
 import { iconMarks, resolveRoleIcon } from './icons.js';
@@ -148,6 +148,7 @@ function connectionMarks(
     : [start, { x: exit, y: start.y }, { x: exit, y: gutter }, { x: entry, y: gutter }, { x: entry, y: end.y }, end];
   const marks: Mark[] = [];
   const dashed = !adjacent && target.rank <= source.rank;
+  const selected = flowchartRouteTarget(edge);
   for (const [index, from] of points.slice(0, -1).entries()) {
     const to = points[index + 1]!;
     if (from.x === to.x && from.y === to.y) continue;
@@ -160,6 +161,11 @@ function connectionMarks(
   }
   const arrowLength = Math.min(13, Math.max(8, end.x - entry));
   marks.push({ kind: 'polygon', points: [[end.x, end.y], [end.x - arrowLength, end.y - 6], [end.x - arrowLength, end.y + 6]], fill: theme.muted, targetId });
+  const accents = selected ? marks.flatMap((mark): Mark[] => {
+    if (mark.kind === 'line') return [{ ...mark, targetId: selected, stroke: theme.accentAccessible, strokeWidth: 5 }];
+    if (mark.kind === 'polygon') return [{ ...mark, targetId: selected, fill: theme.accentAccessible }];
+    return [];
+  }) : [];
   const label = edge.label?.trim();
   let labels: readonly Mark[] = [];
   if (label) {
@@ -169,7 +175,7 @@ function connectionMarks(
     const y = adjacent ? end.y : gutter;
     labels = edgeLabelMarks(label, x1, x2, y, theme);
   }
-  return { marks, labels };
+  return { marks, labels, accents };
 }
 
 export function semanticNodeMarks(node: Node, box: PositionedNode, theme: SlideThemeSpec): Mark[] {
@@ -332,6 +338,7 @@ export function compileFlowchart(slide: Slide, slot: Rect, theme: SlideThemeSpec
     connectionMarks(edge, positions.get(edge.from)!, positions.get(edge.to)!, gutter.position(edge), theme));
   return [
     ...connections.flatMap(({ marks }) => marks),
+    ...connections.flatMap(({ accents }) => accents),
     ...connections.flatMap(({ labels }) => labels),
     ...nodes.flatMap((node) => semanticNodeMarks(node, positions.get(node.id)!, theme)),
     ...ruleStripMarks(visibleRules, rulesSlot, theme),

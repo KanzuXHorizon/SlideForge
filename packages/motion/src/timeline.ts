@@ -108,7 +108,7 @@ export function evaluateTimeline(plan: ReadonlyArray<PlannedTrack>, timeMs: numb
     const stage = anchor.trigger === 'onClick' ? clickStarts.get(anchor.id) ?? Infinity : startsAt(anchor);
     const start = stage + offset;
     const elapsed = timeMs - start;
-    const active = elapsed >= 0;
+    const active = timeMs >= (policy === 'reduced' ? stage : start);
     const fill = track.fill ?? 'both';
     const finished = elapsed >= span || (active && policy === 'reduced');
     if ((!active && fill !== 'both' && fill !== 'backwards') ||

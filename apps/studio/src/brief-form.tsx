@@ -23,7 +23,7 @@ function parseDelimitedRows(text: string): DataRow[] {
     const value = Number(rawVal);
     if (parts[0] && Number.isFinite(value)) rows.push({ label: parts[0].slice(0, 64), value });
   }
-  return rows.slice(0, 6);
+  return rows.slice(0, 12);
 }
 
 export function BriefForm({ language }: { language: LocaleTag }) {
@@ -31,6 +31,8 @@ export function BriefForm({ language }: { language: LocaleTag }) {
   const [brief, setBrief] = useState('');
   const [dataRows, setDataRows] = useState<DataRow[]>([]);
   const [sourceNote, setSourceNote] = useState('');
+  const [presentationMode, setPresentationMode] = useState<'' | 'live_talk' | 'self_reading'>('');
+  const [audience, setAudience] = useState('');
   const [review, setReview] = useState<BriefPlanReview>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -52,7 +54,7 @@ export function BriefForm({ language }: { language: LocaleTag }) {
       } else if (/\.json$/iu.test(file.name)) {
         const parsed = JSON.parse(content) as { brief?: string; rows?: DataRow[] };
         if (typeof parsed.brief === 'string') setBrief(parsed.brief.slice(0, 8000));
-        if (Array.isArray(parsed.rows)) setDataRows(parsed.rows.slice(0, 6));
+        if (Array.isArray(parsed.rows)) setDataRows(parsed.rows.slice(0, 12));
         setSourceNote(file.name);
       } else {
         setBrief(content.trim().slice(0, 8000));
@@ -76,6 +78,8 @@ export function BriefForm({ language }: { language: LocaleTag }) {
           brief: brief.trim(),
           locale: language,
           requestId: crypto.randomUUID(),
+          ...(presentationMode ? { presentationMode } : {}),
+          ...(audience.trim() ? { audience: audience.trim() } : {}),
           ...(dataRows.length > 0 ? { data: { rows: dataRows } } : {}),
         });
         setReview(plan);
@@ -114,6 +118,19 @@ export function BriefForm({ language }: { language: LocaleTag }) {
       <label>{t('Presentation brief')}
         <textarea rows={5} minLength={10} maxLength={8000} required disabled={pending} value={brief}
           onChange={(event) => { setBrief(event.target.value); setReview(undefined); setError(''); }} />
+      </label>
+      <label>{t('Presentation mode')}
+        <select disabled={pending} value={presentationMode}
+          onChange={(event) => { setPresentationMode(event.target.value as '' | 'live_talk' | 'self_reading'); setReview(undefined); }}>
+          <option value="">{t('Auto')}</option>
+          <option value="live_talk">{t('Live talk')}</option>
+          <option value="self_reading">{t('Self-reading deck')}</option>
+        </select>
+      </label>
+      <label>{t('Target audience')}
+        <input maxLength={160} disabled={pending} value={audience}
+          placeholder={t('e.g. Executive leadership, engineering team')}
+          onChange={(event) => { setAudience(event.target.value); setReview(undefined); }} />
       </label>
       {review && draft && <section className="brief-plan" aria-label={t('Presentation plan')}>
         <label>{t('Presentation name')}

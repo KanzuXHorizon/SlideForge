@@ -1,5 +1,5 @@
 import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
-import { stackItemRange } from '@slideforge/contracts';
+import { chartKpiComposition, stackItemRange } from '@slideforge/contracts';
 import { markBounds, type Scene } from '@slideforge/scene';
 import { validateSlideQuality } from './index.js';
 
@@ -22,7 +22,7 @@ export type DesignCritique = {
     overflowIssues: number;
   };
   issues: CritiqueIssue[];
-  recommendedVariants: Array<'default' | 'split-left' | 'split-right'>;
+  recommendedVariants: Array<'default' | 'split-left' | 'split-right' | 'chart-kpi-lead' | 'chart-kpi-endpoint'>;
 };
 
 export type CompositionFingerprint = {
@@ -333,6 +333,45 @@ export function measureSceneGeometry(scene: Scene): SceneGeometryMetrics {
   };
 }
 
+function rectsOverlap(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }, pad = 2): boolean {
+  return Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) - pad
+    && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y) - pad;
+}
+
+function hasBackgroundTextClutter(markGeometry: ReadonlyArray<{ mark: Scene['marks'][number]; bounds: ReturnType<typeof markBounds> }>): boolean {
+  for (let ti = 0; ti < markGeometry.length; ti += 1) {
+    const { mark: textMark, bounds: tb } = markGeometry[ti]!;
+    if (textMark.kind !== 'text' || !textMark.text.trim()) continue;
+    if (textMark.targetId !== 'title' && textMark.targetId !== 'body') continue;
+
+    let clutterShapes = 0;
+    for (let bi = 0; bi < ti; bi += 1) {
+      const { mark: bgMark, bounds: bb } = markGeometry[bi]!;
+      if (bgMark.targetId === 'bg' || bgMark.targetId?.startsWith('master:') || bgMark.targetId === textMark.targetId) continue;
+      if (!rectsOverlap(tb, bb, 0)) continue;
+
+      if (bgMark.kind === 'line' || bgMark.kind === 'path' || bgMark.kind === 'polygon'
+        || (bgMark.kind === 'rect' && bgMark.fill === 'none' && Boolean(bgMark.stroke))) {
+        clutterShapes += 1;
+        if (clutterShapes >= 2) return true;
+        continue;
+      }
+
+      if (bgMark.kind === 'image' && bgMark.targetId !== 'brand:logo' && bb.width >= 240 && bb.height >= 120) {
+        const hasScrimBetween = markGeometry.slice(bi + 1, ti).some(({ mark: shield, bounds: sb }) =>
+          shield.kind === 'rect'
+          && (shield.fill !== 'none' || Boolean(shield.gradient))
+          && sb.x <= tb.x + 8
+          && sb.y <= tb.y + 8
+          && sb.x + sb.width >= tb.x + tb.width - 8
+          && sb.y + sb.height >= tb.y + tb.height - 8);
+        if (!hasScrimBetween) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function critiqueSlideDesign(
   slide: Slide,
   scene: Scene,
@@ -402,6 +441,13 @@ export function critiqueSlideDesign(
     message: 'A large filled panel contains no foreground marks or leaves excessive dead space.',
     suggestion: 'Remove the empty panel, tighten container height, or choose an open layout.',
   });
+  if (hasBackgroundTextClutter(markGeometry)) {
+    issues.push({
+      category: 'design', severity: 'warning', code: 'BACKGROUND_TEXT_CLUTTER',
+      message: 'Decorative shapes or an unbacked image intersect headline or body text.',
+      suggestion: 'Move decorative geometry clear of the text safe zone or place a solid/scrim surface behind the copy.',
+    });
+  }
   if (text.some((mark) => (mark.letterSpacing ?? 0) > 0.25)) {
     issues.push({
       category: 'design', severity: 'warning', code: 'EXCESSIVE_LETTER_SPACING',
@@ -473,7 +519,7 @@ export function critiqueSlideDesign(
   if (!slide.title.trim() && !slide.body.trim() && !slide.items?.length && !slide.rows.length && shapeMarks === 0) {
     issues.push({
       category: 'communication',
-      severity: 'warning',
+      severity: 'error',
       code: 'EMPTY_SLIDE',
       message: 'Slide appears empty.',
       suggestion: 'Add a headline, visual block, or remove unused blank slides before presenting.',
@@ -484,13 +530,31 @@ export function critiqueSlideDesign(
   const tplId = slide.template?.id ?? 'standard';
   const exemptSparseSlide = tplId === 'title' || tplId === 'cover' || tplId === 'section' || tplId === 'headline2'
     || tplId === 'user_testimonial' || slide.layout === 'photo-full-bleed' || slide.layout === 'manifesto';
-  if (!exemptSparseSlide && geometry.bottomVoidRatio > 0.45 && geometry.contentCoverage < 0.28) {
+  const isCoverSlide = tplId === 'title' || tplId === 'cover' || slide.layout === 'cover';
+  if ((!exemptSparseSlide && geometry.bottomVoidRatio > 0.45 && geometry.contentCoverage < 0.28)
+    || (!isCoverSlide && tplId !== 'section' && slide.layout !== 'manifesto' && geometry.contentCoverage < 0.07)) {
     issues.push({
       category: 'design',
       severity: 'warning',
       code: 'BOTTOM_VOID_IMBALANCE',
       message: `Content leaves ${Math.round(geometry.bottomVoidRatio * 100)}% unused bottom canvas (${Math.round(geometry.contentCoverage * 100)}% coverage).`,
       suggestion: 'Scale visuals vertically, add an interpretive callout/visual split, or choose a balanced bento/split composition.',
+    });
+  }
+  const nonBgVisualShapes = scene.marks.filter((m) =>
+    (m.kind === 'rect' || m.kind === 'ellipse' || m.kind === 'polygon' || m.kind === 'path')
+    && m.targetId !== 'bg'
+    && !m.targetId?.startsWith('master:')
+    && m.allowOverlapGroup !== 'icon'
+    && m.allowOverlapGroup !== 'step-badge',
+  ).length;
+  if (!isCoverSlide && tplId !== 'section' && nonBgVisualShapes >= 3 && projectionWords <= 6) {
+    issues.push({
+      category: 'communication',
+      severity: 'warning',
+      code: 'UNLABELLED_VISUAL_SHAPES',
+      message: `Slide contains ${nonBgVisualShapes} visual shapes/paths with only ${projectionWords} words of projection copy.`,
+      suggestion: 'Add concise labels to visual shapes and state a clear takeaway headline.',
     });
   }
   if (geometry.imageAspectMismatches > 0) {
@@ -527,9 +591,22 @@ export function critiqueSlideDesign(
   const overflowIssues = quality.diagnostics.filter(
     (d) => d.code === 'LAYOUT_OVERFLOW' || d.code === 'SAFE_AREA_VIOLATION' || d.code === 'TEXT_COLLISION',
   ).length;
-  const recommendedVariants: Array<'default' | 'split-left' | 'split-right'> = SPLIT_FRIENDLY_ARCHETYPES.has(tplId)
+  const recommendedVariants: DesignCritique['recommendedVariants'] = SPLIT_FRIENDLY_ARCHETYPES.has(tplId)
     ? ['default', 'split-left', 'split-right']
     : ['default'];
+  const kpiLayouts = ['chart-kpi-lead', 'chart-kpi-endpoint'] as const;
+  for (const layout of kpiLayouts) {
+    if (chartKpiComposition({ ...slide, layout })) recommendedVariants.push(layout);
+    else if (slide.layout === layout) {
+      issues.push({
+        category: 'design', severity: 'warning', code: 'CHART_KPI_LAYOUT_INACTIVE',
+        message: 'The selected chart composition could not resolve its linked statistic and used the default chart layout.',
+        suggestion: layout === 'chart-kpi-endpoint'
+          ? 'Link one statistic to a named series and its final category using value mode.'
+          : 'Link one statistic to a named series with a resolvable value.',
+      });
+    }
+  }
 
   return {
     technicalStatus: issues.some(({ severity }) => severity === 'error') ? 'issues-found' : 'checks-passed',
@@ -589,9 +666,11 @@ export function buildFingerprint(slide: Slide, scene: Scene): CompositionFingerp
               ? 'open-unboxed'
               : 'mixed';
 
+  const hasDiagram = Boolean(slide.visualData?.diagram?.nodes?.length)
+    || scene.marks.some((m) => (m.targetId === 'diagram' || m.targetId === 'artwork') && m.kind !== 'rect');
   const visualWeight: CompositionFingerprint['visualWeight'] = hasChart
     ? 'chart-dominant'
-    : hasImage || layout === 'visual-before-after' || layout === 'open-metaphor'
+    : hasImage || hasDiagram || layout === 'visual-before-after' || layout === 'open-metaphor'
       ? 'visual-dominant'
       : cardCount >= 2 || Boolean(slide.items?.length)
         ? 'balanced'
@@ -836,39 +915,41 @@ export function auditDeckPreflight(
   const totalOverflows = slideCritiques.reduce((sum, s) => sum + s.critique.metrics.overflowIssues, 0);
   const clamp10 = (v: number) => Math.max(0, Math.min(10, Math.round(v)));
 
+  const emptyCount = countCode('EMPTY_SLIDE');
+  const clutterCount = countCode('BACKGROUND_TEXT_CLUTTER');
   const contentFidelity = visible.length
-    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('UNRESOLVED_PLACEHOLDER_SLIDE') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REDUNDANT_COPY') * 1.5 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
+    ? clamp10(10 - countCode('GENERIC_PLACEHOLDER_COPY') * 2 - countCode('UNRESOLVED_PLACEHOLDER_SLIDE') * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 3 - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REDUNDANT_COPY') * 1.5 - countCode('GENERIC_TOPIC_TITLE') * 1 - emptyCount * 6 - (visible.length >= 2 && notesCoverage === 0 ? 1 : 0))
     : 0;
   const typography = visible.length
-    ? clamp10(10 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('LONG_HEADLINE') - countCode('EXCESSIVE_LETTER_SPACING') * 1.5 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5)
+    ? clamp10(10 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('LONG_HEADLINE') - countCode('EXCESSIVE_LETTER_SPACING') * 1.5 - totalOverflows * 2 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - emptyCount * 5)
     : 0;
   const composition = visible.length
-    ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('SAFE_AREA_VIOLATION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('CARD_MONOCULTURE') * 2)
+    ? clamp10(10 - totalOverflows * 2.5 - countCode('TEXT_COLLISION') * 2 - countCode('SAFE_AREA_VIOLATION') * 2 - countCode('UNDERUSED_PANEL') * 1 - countCode('BOTTOM_VOID_IMBALANCE') * 1.5 - countCode('CARD_MONOCULTURE') * 2 - clutterCount * 1.5 - emptyCount * 6)
     : 0;
   const hierarchy = visible.length
-    ? clamp10(10 - (visible.length >= 3 && !hasCoverSlide ? 1.5 : 0) - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REPEATED_HEADLINE') * 2 - countCode('WEAK_HEADLINE_HIERARCHY') * 1.5)
+    ? clamp10(10 - (visible.length >= 3 && !hasCoverSlide ? 1.5 : 0) - countCode('DENSE_PROJECTION_COPY') * 1.5 - countCode('REPEATED_HEADLINE') * 2 - countCode('WEAK_HEADLINE_HIERARCHY') * 1.5 - countCode('GENERIC_TOPIC_TITLE') * 1 - clutterCount * 1.5 - emptyCount * 6)
     : 0;
   const polish = visible.length
-    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('EXCESSIVE_LETTER_SPACING') * 1 - countCode('BIASED_COMPARISON_ACCENT') * 1.5 - countCode('DUPLICATE_NON_LOGO_IMAGE') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - countCode('EMPTY_SLIDE') * 3)
+    ? clamp10(10 - totalOverflows * 2 - countCode('REPETITIVE_SUBTITLE_STACK') * 1 - countCode('EXCESSIVE_LETTER_SPACING') * 1 - countCode('BIASED_COMPARISON_ACCENT') * 1.5 - countCode('DUPLICATE_NON_LOGO_IMAGE') * 1 - countCode('UNTRANSLATED_VISUAL_BOILERPLATE') * 3 - clutterCount * 1.5 - emptyCount * 6)
     : 0;
   const visualSlides = compositionFingerprints.filter((fp) => fp.visualWeight !== 'text-dominant').length;
   const visualCommunication = visible.length
-    ? clamp10(4 + (visualSlides / visible.length) * 6 - countCode('UNDERUSED_PANEL') * 1)
+    ? clamp10(4 + (visualSlides / visible.length) * 6 - countCode('UNDERUSED_PANEL') * 1 - countCode('BOTTOM_VOID_IMBALANCE') * 1.5 - countCode('UNLABELLED_VISUAL_SHAPES') * 1 - emptyCount * 4)
     : 0;
   const archetypeRatio = visible.length ? Math.min(1, distinctArchetypes / Math.min(visible.length, 6)) : 0;
   const diversity = visible.length
-    ? clamp10(3 + archetypeRatio * 7 - countCode('MONOTONOUS_COMPOSITION_FINGERPRINT') * 2.5 - countCode('CONSECUTIVE_TEMPLATE_REPEAT') * 2 - countCode('DOMINANT_TEMPLATE_OVERUSE') * 1.5 - countCode('DUPLICATE_NON_LOGO_IMAGE') * 1.5)
+    ? clamp10(3 + archetypeRatio * 7 - countCode('MONOTONOUS_COMPOSITION_FINGERPRINT') * 2.5 - countCode('CONSECUTIVE_TEMPLATE_REPEAT') * 2 - countCode('DOMINANT_TEMPLATE_OVERUSE') * 1.5 - countCode('DUPLICATE_NON_LOGO_IMAGE') * 1.5 - emptyCount * 6)
     : 0;
   const hasMasterOrBrand = Boolean(deck.theme?.brand?.organization || deck.theme?.brand?.primaryLogoSha256 || deck.theme?.master?.footer);
   const brandConsistency = visible.length
-    ? clamp10((hasMasterOrBrand ? 10 : 8) - (totalContrastFailures > 0 ? 2 : 0) - countCode('TEXT_COLLISION') * 1)
+    ? clamp10((hasMasterOrBrand ? 10 : 8) - (totalContrastFailures > 0 ? 2 : 0) - countCode('TEXT_COLLISION') * 1 - emptyCount * 4)
     : 0;
   const missingImages = visible.filter((s) => (s.template?.id === 'image' || s.layout === 'photo-full-bleed') && !s.visualData?.mediaMeta?.assetSha256 && !s.reference?.images?.length && !s.items?.some((it) => Boolean(it.imageAssetSha256))).length;
   const exportReliability = visible.length
-    ? clamp10(10 - countCode('TRUNCATED_VISUAL_TEXT') * 1.5 - missingImages * 1.5)
+    ? clamp10(10 - countCode('TRUNCATED_VISUAL_TEXT') * 2 - missingImages * 1.5 - emptyCount * 4)
     : 0;
   const accessibility = visible.length
-    ? clamp10(10 - totalContrastFailures * 3 - countCode('TYPOGRAPHY_FLOOR') * 2 - countCode('EMPTY_SLIDE') * 2)
+    ? clamp10(10 - totalContrastFailures * 3 - countCode('TYPOGRAPHY_FLOOR') * 2 - clutterCount * 1.5 - emptyCount * 6)
     : 0;
 
   const dimensions = {
@@ -883,8 +964,11 @@ export function auditDeckPreflight(
     exportReliability,
     accessibility,
   };
-  const total = Object.values(dimensions).reduce((a, b) => a + b, 0);
+  const rawTotal = Object.values(dimensions).reduce((a, b) => a + b, 0);
   const hardFailures = [...new Set(allIssues.filter(({ severity }) => severity === 'error').map(({ code }) => code))];
+  const total = hardFailures.includes('EMPTY_SLIDE') || hardFailures.includes('NO_VISIBLE_SLIDES')
+    ? Math.min(rawTotal, 40)
+    : rawTotal;
 
   return {
     deckId: deck.id,

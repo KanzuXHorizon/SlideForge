@@ -47,15 +47,15 @@ export type {
   Screen,
 } from './presentation.js';
 export { exportRequestSchema } from './export.js';
-export type { ExportFidelity, ExportRequest, LocalExport } from './export.js';
+export type { ExportFidelity, ExportRequest, ExportTrackFidelity, LocalExport } from './export.js';
 export { diagramDataSchema, tableDataSchema, visualDataSchema } from './visuals.js';
 export type { VisualData } from './visuals.js';
-export { flowchartDiagram } from './flowchart.js';
+export { flowchartDiagram, flowchartRouteTarget } from './flowchart.js';
 export { chartRowLimits, chartSeriesLimits, isChartCategory, namedChartData, supportsNamedChartSeries, usesLegacyRowsChart } from './chart-rows.js';
 export type { NamedChartData } from './chart-rows.js';
 export { resolveTableData, tableLimits } from './table-data.js';
 export type { TableData } from './table-data.js';
-export { linkedStatisticModes, linkedStatisticValue, visibleLinkedStatisticLimit } from './linked-statistic.js';
+export { chartKpiComposition, linkedStatisticModes, linkedStatisticValue, linkedStatisticValueKey, visibleLinkedStatisticLimit } from './linked-statistic.js';
 export type { LinkedStatistic } from './linked-statistic.js';
 export { evaluateReportClaim, parseReportRecords, reportClaimSuggestion, reportNumber } from './report-source.js';
 export type { ReportClaim, ReportClaimReview, ReportRefresh, ReportSource } from './report-source.js';

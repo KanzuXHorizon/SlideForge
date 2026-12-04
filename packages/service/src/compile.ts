@@ -1,10 +1,10 @@
 import type { Deck, LocaleTag, Slide } from '@slideforge/contracts';
-import { linkedStatisticValue, usesLegacyRowsChart, visibleLinkedStatisticLimit } from '@slideforge/contracts';
+import { chartKpiComposition, linkedStatisticValue, linkedStatisticValueKey, usesLegacyRowsChart, visibleLinkedStatisticLimit } from '@slideforge/contracts';
 import { measureText, resolveSlideTheme, type SlideThemeSpec } from '@slideforge/design-tokens';
 import { formatStatisticValue, formatValue } from '@slideforge/i18n';
-import { planSlide, positionText } from '@slideforge/layout';
-import type { Mark, Scene } from '@slideforge/scene';
-import { compileVisualTemplate } from '@slideforge/visuals';
+import { layoutText, planSlide, positionText } from '@slideforge/layout';
+import { editorialPhotoKey, type Mark, type Scene } from '@slideforge/scene';
+import { compileVisualTemplate, formatMeasure } from '@slideforge/visuals';
 import { compileGroups } from './groups.js';
 
 export type CompileContext = {
@@ -230,18 +230,26 @@ export function compileSlide(
   const resolvedPlan = plan ?? planSlide(slide, theme.displayFont);
   const { title, body, subtitle = [], chartTop, tone, groups, contentSlot, headerX = 80, headerWidth = 1760 } = resolvedPlan;
   const templateId = slide.template?.id ?? 'standard';
+  const singleLink = !slide.rows.length && slide.linkedStats?.length === 1 ? slide.linkedStats[0] : undefined;
   const heroStat = templateId === 'action-number' && !slide.visualData?.metrics?.length
-    ? slide.linkedStats?.find(({ id }) => id === context.reportKpi) : undefined;
+    ? (context.reportKpi ? slide.linkedStats?.find(({ id }) => id === context.reportKpi) : singleLink)
+    : undefined;
   const heroValue = heroStat && linkedStatisticValue(heroStat, slide);
   const heroSlide = heroStat && heroValue !== undefined ? {
     ...slide, visualData: { ...slide.visualData, metrics: [{
-      label: heroStat.label, value: heroValue, unit: heroStat.mode === 'changePercent' ? '%' : undefined,
+      label: heroStat.label, value: heroValue, unit: heroStat.mode === 'changePercent' ? '%'
+        : heroStat.mode === 'count' ? undefined : slide.visualData?.valueUnit,
     }] },
   } : slide;
+  const chartKpi = chartKpiComposition(slide);
+  const kpiSlot = 'kpiSlot' in resolvedPlan ? resolvedPlan.kpiSlot : undefined;
+  const chartSlide = chartKpi
+    ? { ...heroSlide, chartStyle: { ...heroSlide.chartStyle, focusSeriesIndex: chartKpi.seriesIndex } }
+    : heroSlide;
   const fullBleedPhoto = templateId === 'image' && slide.layout === 'photo-full-bleed';
   const cover = tone === 'navy' && !((templateId === 'headline2' || templateId === 'title') && (slide.layout === 'light' || slide.layout === 'manifesto'));
   const coverHeader = 'coverArtwork' in resolvedPlan || ((title[0]?.y ?? 0) > 250 && templateId !== 'headline2' && !fullBleedPhoto);
-  const background = cover ? theme.coverBg : theme.background;
+  const background = cover || fullBleedPhoto ? theme.coverBg : theme.background;
   const brand = context.brand ?? deckTheme?.brand;
   const master = context.master ?? deckTheme?.master;
   const slideKind = (templateId === 'title' || templateId === 'cover')
@@ -256,7 +264,7 @@ export function compileSlide(
   const suppressed = Boolean(slideKind !== 'content' && master?.suppressOn?.includes(slideKind));
   const override = slide.visualData?.masterOverride;
   const headerStyle = override?.headerStyle ?? (
-    override?.hideHeader || suppressed || master?.header?.show === false || slide.layout === 'manifesto' || fullBleedPhoto
+    override?.hideHeader || suppressed || master?.header?.show === false || slide.layout === 'manifesto' || fullBleedPhoto || chartKpi
       ? 'none'
       : (master?.header?.style ?? 'theme')
   );
@@ -273,7 +281,8 @@ export function compileSlide(
   if (fullBleedPhoto) {
     const bgAsset = slide.visualData?.mediaMeta?.assetSha256 ?? slide.reference?.images?.[0];
     if (bgAsset) {
-      marks.push({ kind: 'image', x: 0, y: 0, width: 1920, height: 1080, fit: 'cover', assetSha256: bgAsset, targetId: 'artwork' });
+      marks.push({ kind: 'image', x: 0, y: 0, width: 1920, height: 1080, fit: 'cover', assetSha256: bgAsset,
+        alt: slide.visualData?.mediaMeta?.alt, targetId: 'artwork', sharedKey: editorialPhotoKey });
     } else {
       marks.push({ kind: 'rect', x: 0, y: 0, width: 1920, height: 1080, fill: '#0B1220', targetId: 'artwork' });
     }
@@ -337,7 +346,8 @@ export function compileSlide(
         'coverTop' in resolvedPlan ? resolvedPlan.coverTop : undefined, templateId === 'headline2'));
     }
   }
-  if (!suppressed && master?.header?.label?.trim() && !cover && !fullBleedPhoto && slide.layout !== 'manifesto' && headerStyle !== 'none') {
+  const hasExplicitCapsEyebrow = subtitle.length > 0 && subtitle.every((line) => line.text === line.text.toUpperCase());
+  if (!suppressed && master?.header?.label?.trim() && !cover && !fullBleedPhoto && slide.layout !== 'manifesto' && headerStyle !== 'none' && !hasExplicitCapsEyebrow) {
     marks.push({
       kind: 'text',
       ...positionText(master.header.label.trim(), headerX, 104, 20, 600),
@@ -351,7 +361,25 @@ export function compileSlide(
     const occupiedMaxX = Math.max(0, ...[...title, ...body].map((m) => m.bounds.x + m.bounds.width));
     const lastText = body.at(-1) ?? title.at(-1);
     const bodyBottomY = lastText ? lastText.bounds.y + lastText.bounds.height : 160;
-    marks.push(...linkedStatMarks(slide, locale, theme, occupiedMaxX, bodyBottomY, heroSlide !== slide ? heroStat?.id : undefined));
+    marks.push(...linkedStatMarks(slide, locale, theme, occupiedMaxX, bodyBottomY, chartKpi?.stat.id ?? (heroSlide !== slide ? heroStat?.id : undefined)));
+  }
+  if (chartKpi && kpiSlot) {
+    const { x, y, width, height } = kpiSlot;
+    const base = y + Math.round(height * 0.34);
+    const unit = chartKpi.stat.mode === 'changePercent' ? '%'
+      : chartKpi.stat.mode === 'count' ? '' : slide.visualData?.valueUnit?.trim() ?? '';
+    const value = formatMeasure(locale, chartKpi.value, unit);
+    const valueSize = [104, 80, 64, 48, 36].find((size) => measureText(value, size, 700).width <= width) ?? 36;
+    const valueLines = layoutText(value, x, base + 76, width, valueSize, valueSize + 8, 700);
+    const detailBaseline = (valueLines.at(-1)?.y ?? base + 76) + 50;
+    const lines = [
+      ...valueLines.map((line) => ({ ...line, fill: theme.accentAccessible, tabularNums: true,
+        ...(valueLines.length === 1 && { sharedKey: linkedStatisticValueKey(chartKpi.stat.id) }),
+      })),
+      ...layoutText(chartKpi.stat.label, x, detailBaseline, width, 28, 36, 600).map((line) => ({ ...line, fill: theme.ink })),
+    ];
+    marks.push(...lines.map((line): Mark => ({ kind: 'text', ...line, backgroundFill: background,
+      textRole: 'body', targetId: 'linked-stat:' + chartKpi.stat.id })));
   }
   const textInk = fullBleedPhoto ? '#FFFFFF' : (cover ? theme.coverInk : theme.ink);
   const textMuted = fullBleedPhoto ? '#E2E8F0' : (cover ? theme.coverMuted : theme.muted);
@@ -412,7 +440,8 @@ export function compileSlide(
     marks.push(...compileGroups(groups, theme, slide.layout));
     marks.push(...chart(slide, chartTop, locale, theme));
   } else if (!('titleOnlyStatement' in resolvedPlan && resolvedPlan.titleOnlyStatement)) {
-    marks.push(...compileVisualTemplate(heroSlide, contentSlot, locale, theme));
+    marks.push(...compileVisualTemplate(chartSlide, contentSlot, locale, theme,
+      heroStat && heroSlide !== slide ? linkedStatisticValueKey(heroStat.id) : undefined));
   }
 
   const mediaHandlesImages = new Set(['image', 'textgrid_photos', 'collage', 'team', 'long_bio', 'textgrid_carousel', 'logogrid', 'contactus', 'video']).has(templateId);
@@ -455,7 +484,7 @@ export function compileSlide(
     if (leftText) {
       marks.push({
         kind: 'text',
-        ...positionText(leftText, 96 + leftOffset, 986, footerSize, 600),
+        ...positionText(leftText, 80 + leftOffset, 986, footerSize, 600),
         fill: footerInk,
         backgroundFill: footerBg,
         textRole: 'reference',

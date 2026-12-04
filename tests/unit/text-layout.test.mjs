@@ -1859,3 +1859,288 @@ test('stock image helper filters watermarks, detects image signatures, and EN/VI
     assert.ok(getIconMeta(matches[0].id), `Icon "${matches[0].id}" missing metadata`);
   }
 });
+
+test('auditDeckPreflight blocks empty slides and detects decorative clutter behind text', () => {
+  const emptySlide = {
+    id: '00000000-0000-4000-8000-000000000901',
+    title: '',
+    body: '',
+    rows: [],
+  };
+  const emptyDeck = {
+    version: 1,
+    id: '00000000-0000-4000-8000-000000000900',
+    revision: 1,
+    title: 'Blank Draft',
+    slides: [emptySlide],
+    sourceLocale: 'en-US',
+  };
+  const emptyScene = { width: 1920, height: 1080, background: '#FFFFFF', title: '', marks: [] };
+  const emptyReport = auditDeckPreflight(emptyDeck, [{ slide: emptySlide, scene: emptyScene }], 'en-US');
+  assert.equal(emptyReport.ready, false);
+  assert.ok(emptyReport.rubric.hardFailures.includes('EMPTY_SLIDE'));
+  assert.ok(emptyReport.rubric.total <= 40, `Expected empty deck <= 40, got ${emptyReport.rubric.total}`);
+
+  const clutteredSlide = {
+    id: '00000000-0000-4000-8000-000000000902',
+    title: 'Less Is More',
+    body: 'Clarity over clutter.',
+    rows: [],
+    template: { id: 'title' },
+  };
+  const clutteredScene = {
+    width: 1920,
+    height: 1080,
+    background: '#F7F6F3',
+    title: 'Less Is More',
+    marks: [
+      { kind: 'line', x1: 100, y1: 200, x2: 520, y2: 360, stroke: '#D6D2C9', strokeWidth: 2, targetId: 'decor:1' },
+      { kind: 'rect', x: 140, y: 240, width: 220, height: 90, fill: 'none', stroke: '#D6D2C9', strokeWidth: 2, targetId: 'decor:2' },
+      {
+        kind: 'text',
+        text: 'Less Is More',
+        x: 120,
+        y: 300,
+        size: 64,
+        weight: 700,
+        fill: '#111111',
+        textRole: 'cover',
+        targetId: 'title',
+        bounds: { x: 120, y: 245, width: 420, height: 70 },
+      },
+    ],
+  };
+  const critique = critiqueSlideDesign(clutteredSlide, clutteredScene, [], 'en-US');
+  assert.ok(critique.issues.some((issue) => issue.code === 'BACKGROUND_TEXT_CLUTTER'));
+});
+
+test('dense Vietnamese table-v2 cells adaptively wrap and step font size down instead of truncating', () => {
+  const studio = new Studio(':memory:');
+  try {
+    const base = studio.execute({ operation: 'createDeck', title: 'Dense Table', locale: 'vi-VN', requestId: 'tbl-vi-1' });
+    const slideId = base.slides[0].id;
+    const deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: base.id,
+      expectedRevision: 1,
+      requestId: 'tbl-vi-2',
+      commands: [
+        { operation: 'switchTemplate', slideId, template: { id: 'table-v2' } },
+        { operation: 'updateText', slideId, title: 'Kịch bản dự phòng khi demo trực tiếp', body: '' },
+        {
+          operation: 'updateVisualData',
+          slideId,
+          visualData: {
+            table: {
+              headers: ['Rủi ro', 'Tình huống phát sinh', 'Phương án xử lý chi tiết cho nhóm vận hành'],
+              rows: [
+                ['Mất mạng', 'Không truy cập được dịch vụ ngoài khi đang trình bày', 'Dùng bộ ảnh chụp và file PDF đã lưu sẵn ngoại tuyến trên máy chiếu'],
+                ['Ảo giác', 'Sinh sai thông tin 5W1H ngay trong lúc kiểm thử live', 'Chỉ rõ lỗi sai ngay lập tức và sửa trực tiếp theo quy tắc kiểm chứng nguồn'],
+                ['Cháy giờ', 'Thao tác minh họa kéo dài quá khung sáu phút quy định', 'Chỉ trình diễn trực tiếp vòng hai và nhắc mốc thời gian ở phút thứ tư'],
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const svg = studio.slideSvg(deck.id, slideId, undefined, 'vi-VN');
+    assert.ok(!svg.includes('…'), 'Dense Vietnamese table cells should wrap cleanly without ellipsis');
+    assert.equal(studio.validateSlide(deck.id, slideId, 'vi-VN').ok, true);
+  } finally {
+    studio.close();
+  }
+});
+
+test('Slice B: 2-spoke hub-and-spoke arranges horizontally with sublabel/icon, cycle renders body text, and KPI infers comparator', () => {
+  const hubScene = compileSlide({
+    title: 'Hai chế độ vận hành chính',
+    body: '',
+    rows: [],
+    template: { id: 'hub_and_spoke' },
+    visualData: {
+      diagram: {
+        nodes: [
+          { id: 'core', label: 'ORBIT Core', role: 'hub' },
+          { id: 'sync', label: 'Sync Team', sublabel: 'Họp nhanh 15 phút', icon: 'users', role: 'spoke' },
+          { id: 'async', label: 'Async Spec', sublabel: 'Cập nhật tài liệu', icon: 'file-text', role: 'spoke' },
+        ],
+      },
+    },
+  }, undefined, 'vi-VN', { id: 'academic-professional' });
+  const spokeTexts = hubScene.marks.filter((m) => m.kind === 'text' && (m.text.includes('15 phút') || m.text.includes('Cập nhật')));
+  assert.equal(spokeTexts.length, 2);
+  const spokeRects = hubScene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.width >= 200 && m.width < 600);
+  assert.equal(spokeRects.length, 2);
+  assert.ok(Math.abs(spokeRects[0].y - spokeRects[1].y) <= 1, 'Two spokes should align horizontally on same row');
+  assert.ok(Math.abs(spokeRects[0].x - spokeRects[1].x) >= 300, 'Two spokes should separate left/right of hub');
+
+  const cycleScene = compileSlide({
+    title: 'Chu trình phản hồi nhanh',
+    body: '',
+    rows: [],
+    template: { id: 'cycle_diagram' },
+    items: [
+      { id: 'c1', title: 'Đo lường', body: 'Thu thập log mỗi ngày' },
+      { id: 'c2', title: 'Phân tích', body: 'Tìm điểm nghẽn chính' },
+      { id: 'c3', title: 'Cải thiện', body: 'Thử nghiệm theo tuần' },
+    ],
+  }, undefined, 'vi-VN', { id: 'academic-professional' });
+  assert.ok(cycleScene.marks.some((m) => m.kind === 'text' && m.text.includes('Thu thập log')));
+
+  const kpiScene = compileSlide({
+    title: 'Ngưỡng hiệu năng mục tiêu',
+    body: '',
+    rows: [{ label: 'Thời gian họp', value: 15, unit: 'phút' }],
+    items: [{ id: 'k1', title: 'Thời gian họp', body: '≤ 15 phút mỗi ngày' }],
+    template: { id: 'big-numbers' },
+  }, undefined, 'vi-VN', { id: 'academic-professional' });
+  assert.ok(kpiScene.marks.some((m) => m.kind === 'text' && m.text.includes('≤ 15 phút')));
+});
+
+test('Slice C: 4-item open-metaphor uses 4 columns, step_boxes omits final chevron, and <=4 horizontal bars expand', () => {
+  const omPlan = planSlide({
+    title: 'Bốn nguyên tắc cốt lõi',
+    body: '',
+    rows: [],
+    layout: 'open-metaphor',
+    template: { id: 'icon-grid' },
+    items: [
+      { id: 'o1', title: 'Rõ mục tiêu', body: 'Chốt đầu ra' },
+      { id: 'o2', title: 'Ngắn gọn', body: 'Không lan man' },
+      { id: 'o3', title: 'Dữ liệu thật', body: 'Tránh suy đoán' },
+      { id: 'o4', title: 'Hành động rõ', body: 'Có người chịu trách nhiệm' },
+    ],
+  });
+  assert.equal(omPlan.groups.length, 4);
+  assert.equal(new Set(omPlan.groups.map((g) => g.y)).size, 1, '4-item open-metaphor should stay on 1 row');
+
+  const stepScene = compileSlide({
+    title: 'Quy trình 3 bước',
+    body: '',
+    rows: [],
+    template: { id: 'step_boxes' },
+    items: [
+      { id: 's1', title: 'Chuẩn bị', body: 'Gửi đề mục trước' },
+      { id: 's2', title: 'Trao đổi', body: 'Chốt phương án' },
+      { id: 's3', title: 'Theo dõi', body: 'Ghi nhận đầu việc' },
+    ],
+  }, undefined, 'vi-VN', { id: 'academic-professional' });
+  const chevrons = stepScene.marks.filter((m) => m.kind === 'polygon' && m.points.length === 6);
+  assert.equal(chevrons.length, 2, 'Final step box should omit chevron arrow');
+
+  const barScene = compileSlide({
+    title: 'Tỷ lệ hoàn thành theo nhóm',
+    body: '',
+    rows: [
+      { label: 'Core', value: 92 },
+      { label: 'Studio', value: 84 },
+      { label: 'Exporter', value: 78 },
+    ],
+    template: { id: 'chart_bar' },
+  }, undefined, 'vi-VN', { id: 'academic-professional' });
+  const axisLine = barScene.marks.find((m) => m.kind === 'line' && m.targetId === 'chart' && m.x1 === m.x2);
+  assert.ok(axisLine);
+  assert.ok(axisLine.y2 - axisLine.y1 >= 300, 'Horizontal bar with <=4 rows should expand pitch');
+});
+
+test('Slice D: audit detects UNLABELLED_VISUAL_SHAPES and deducts rubric points for void imbalance and generic titles', () => {
+  const uid = (n) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  const shapesDeck = {
+    id: uid(1),
+    title: 'Visual Rubric Audit',
+    revision: 1,
+    theme: { id: 'academic-professional' },
+    slides: [
+      {
+        id: uid(2),
+        title: 'Results',
+        body: 'Tiny line.',
+        notes: 'Speaker notes present.',
+        rows: [],
+        template: { id: 'standard' },
+      },
+      {
+        id: uid(3),
+        title: 'Diag',
+        body: '',
+        notes: 'Notes',
+        rows: [],
+        template: { id: 'standard' },
+        shapes: [
+          { id: uid(10), shape: 'rect', geometry: { x: 180, y: 300, width: 300, height: 200 }, fill: '#2563EB' },
+          { id: uid(11), shape: 'rect', geometry: { x: 540, y: 300, width: 300, height: 200 }, fill: '#1D4ED8' },
+          { id: uid(12), shape: 'rect', geometry: { x: 900, y: 300, width: 300, height: 200 }, fill: '#1E40AF' },
+        ],
+      },
+    ],
+  };
+  const preflight = auditDeckPreflight(shapesDeck, shapesDeck.slides.map((slide) => ({ slide, scene: compileSlide(slide) })), 'en-US');
+  const firstIssues = preflight.slideCritiques[0].critique.issues.map((i) => i.code);
+  const secondIssues = preflight.slideCritiques[1].critique.issues.map((i) => i.code);
+  assert.ok(firstIssues.includes('GENERIC_TOPIC_TITLE'));
+  assert.ok(firstIssues.includes('BOTTOM_VOID_IMBALANCE'));
+  assert.ok(secondIssues.includes('UNLABELLED_VISUAL_SHAPES'));
+  assert.ok(preflight.rubric.dimensions.composition < 10);
+  assert.ok(preflight.rubric.dimensions.hierarchy < 10);
+});
+
+test('Pixel QA fixes: 5-spoke hub_and_spoke centers vertically, renders hub icon & edge labels, footer aligns to x=80, and caps eyebrow deduplicates master header', () => {
+  const scene = compileSlide(
+    {
+      title: 'Edge Coordinator Balances Five Nodes',
+      body: 'Dispatch coordinates five resources smoothly.',
+      rows: [],
+      template: { id: 'hub_and_spoke' },
+      visualData: {
+        subtitle: 'CONTROL TOPOLOGY',
+        footer: 'Conceptual control topology.',
+        diagram: {
+          nodes: [
+            { id: 'hub', label: 'Coordinator', sublabel: 'Dispatch core', icon: 'cpu', role: 'hub' },
+            { id: 's1', label: 'Solar', sublabel: 'Curtailment', icon: 'sun', role: 'spoke' },
+            { id: 's2', label: 'Storage', sublabel: 'Reserve power', icon: 'battery', role: 'spoke' },
+            { id: 's3', label: 'Chargers', sublabel: 'V2G scheduling', icon: 'zap', role: 'spoke' },
+            { id: 's4', label: 'HVAC', sublabel: 'Thermal load', icon: 'wind', role: 'spoke' },
+            { id: 's5', label: 'Grid', sublabel: 'Resync gate', icon: 'shield', role: 'spoke' },
+          ],
+          edges: [
+            { from: 'hub', to: 's1', label: '250 kW' },
+            { from: 'hub', to: 's2', label: 'BESS' },
+          ],
+        },
+      },
+    },
+    undefined,
+    'en-US',
+    {
+      id: 'modern-technology',
+      master: {
+        header: { show: true, label: 'MASTER HEADER SHOULD HIDE', style: 'theme' },
+        footer: { showSlideNumber: true, showTotalSlides: true },
+      },
+    },
+    { index: 0, total: 1 },
+  );
+
+  const diagContainer = scene.marks.find((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.width > 1200);
+  const spokeCards = scene.marks.filter((m) => m.kind === 'rect' && m.targetId === 'diagram' && m.width >= 230 && m.width <= 400);
+  assert.ok(diagContainer);
+  assert.equal(spokeCards.length, 5);
+  const topGap = Math.min(...spokeCards.map((c) => c.y)) - diagContainer.y;
+  const botGap = (diagContainer.y + diagContainer.height) - Math.max(...spokeCards.map((c) => c.y + c.height));
+  assert.ok(Math.abs(topGap - botGap) <= 2, `Expected symmetric topGap (${topGap}) vs bottomGap (${botGap})`);
+
+  const edgeLabels = scene.marks.filter((m) => m.kind === 'text' && m.allowOverlapGroup === 'edge-label');
+  assert.equal(edgeLabels.length, 2, 'Should render both edge labels between hub and spokes');
+
+  const leftFooter = scene.marks.find((m) => m.kind === 'text' && m.targetId === 'footer' && m.align !== 'end');
+  assert.ok(leftFooter);
+  assert.equal(leftFooter.x, 80, 'Footer left text should align flush with headerX = 80');
+
+  assert.equal(
+    scene.marks.some((m) => m.targetId === 'master-header' && m.kind === 'text'),
+    false,
+    'Explicit ALL-CAPS eyebrow should suppress duplicate master header label',
+  );
+  assert.deepEqual(inspectSceneQuality(scene), []);
+});

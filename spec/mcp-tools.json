@@ -119,6 +119,30 @@
       "output": "new revision/job/artifact or typed error"
     },
     {
+      "name": "trash_deck",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, requestId",
+      "requiresIdempotency": true,
+      "destructive": true,
+      "output": "trashed deck snapshot or typed error"
+    },
+    {
+      "name": "restore_deck",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, requestId",
+      "requiresIdempotency": true,
+      "destructive": false,
+      "output": "restored deck snapshot or typed error"
+    },
+    {
+      "name": "purge_deck",
+      "readOnly": false,
+      "inputSketch": "deckId, expectedRevision, requestId",
+      "requiresIdempotency": true,
+      "destructive": true,
+      "output": "purged confirmation or typed error"
+    },
+    {
       "name": "create_slide",
       "readOnly": false,
       "inputSketch": "deckId, expectedRevision, index, semantic",
@@ -225,7 +249,7 @@
     {
       "name": "update_motion",
       "readOnly": false,
-      "inputSketch": "deckId, expectedRevision, slideId, timeline, transition",
+      "inputSketch": "deckId, expectedRevision, slideId, timeline | autoChoreograph, trigger, packetRepeat, transition",
       "requiresIdempotency": true,
       "destructive": false,
       "output": "new revision/job/artifact or typed error"
@@ -333,8 +357,8 @@
     {
       "name": "preview_commands",
       "readOnly": true,
-      "inputSketch": "deckId, expectedRevision, requestId, typed commands, optional renderSlideId and locale",
-      "output": "dry-run diagnostics and optional draft SVG artifact"
+      "inputSketch": "deckId, expectedRevision, requestId, typed commands, optional renderSlideId, locale and previewFormat (svg or png)",
+      "output": "dry-run diagnostics and optional SVG or PNG draft artifact; bounded inline PNG"
     },
     {
       "name": "list_session_state",

@@ -260,7 +260,10 @@ const templateOverrides: Partial<Record<TemplateChoice['id'], Partial<TemplateDe
   },
   chart_column: { dataFields: cartesianChartFields },
   chart_bar: { dataFields: cartesianChartFields },
-  chart_line: { dataFields: cartesianChartFields },
+  chart_line: {
+    supportedLayouts: ['default', 'split-left', 'split-right', 'chart-kpi-lead', 'chart-kpi-endpoint'],
+    dataFields: [...cartesianChartFields, 'visualData.valueUnit', 'linkedStats'],
+  },
   chart_area: { dataFields: cartesianChartFields },
   compare_vertical_bars: { dataFields: cartesianChartFields },
   arrow_bars: { dataFields: cartesianChartFields },

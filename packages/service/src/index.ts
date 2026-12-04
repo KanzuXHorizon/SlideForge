@@ -1,23 +1,24 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prepareImage, ImageError } from '@slideforge/assets';
 import { artDirectionForGenre, resolveSlideTheme, slideThemeList } from '@slideforge/design-tokens';
-import { commandSchema, deckSchema, evaluateReportClaim, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
+import { commandSchema, flowchartRouteTarget, deckSchema, evaluateReportClaim, exportRequestSchema, presentationRequestSchema, stackItemRange, StudioError } from '@slideforge/contracts';
 import type { AssetBlob, Command, Deck, HistoryState, LocaleTag, LocalExport, PresentationGenre, Slide, SlideCommand, TemplateChoice } from '@slideforge/contracts';
-import { encodeNativeDeck, exportScenes } from '@slideforge/exporter';
+import { encodeNativeDeck, exportScenes, rasterizeSvgs } from '@slideforge/exporter';
 import { ArchiveError, readNativeBundle, readPptxDeck, readRawDeck } from '@slideforge/importer';
 import type { RawImportMode } from '@slideforge/importer';
 import { planSlide } from '@slideforge/layout';
 import { editDeck, newDeck, prepareReportRefresh } from '@slideforge/model';
-import { evaluateTimeline, MotionError, planTimeline, presentationStage, transitionPlayback } from '@slideforge/motion';
+import { evaluateTimeline, MotionError, pathPoint, planTimeline, presentationStage, transitionPlayback } from '@slideforge/motion';
 import { auditDeckPreflight, buildFingerprint, critiqueSlideDesign, measureSceneGeometry, validateSlideQuality } from '@slideforge/quality';
 import type { CompositionFingerprint, CritiqueIssue } from '@slideforge/quality';
-import { renderSvg, renderTransitionSvg } from '@slideforge/renderer';
+import { renderInteractiveSvg, renderSharedTransitionSvg, renderSvg, renderTransitionSvg } from '@slideforge/renderer';
 import type { SvgPlayback } from '@slideforge/renderer';
 import { inspectTextGeometry, type Scene } from '@slideforge/scene';
 import { DeckStore } from '@slideforge/storage';
 import { describeTemplate, sampleSlideForTemplate, templateRegistry } from '@slideforge/templates';
 import { iconCount, searchIcons as searchLucideIcons, validateChartData, validateTimelineData } from '@slideforge/visuals';
 import { Artifacts } from './artifacts.js';
+import { choreographSlideScene, type ChoreographyStyle } from './choreography.js';
 import { compileSlide, type CompileContext } from './compile.js';
 import { JobManager } from './jobs.js';
 import { localizationAuditIssues, localizedSlide, translationStatus, validateTranslation } from './localization.js';
@@ -30,6 +31,7 @@ const motionTargets = new Set([
 ]);
 
 export { ImageError, StudioError, ArchiveError };
+export type { ChoreographyStyle };
 export { maxImageBytes } from '@slideforge/assets';
 export { localeTagSchema } from '@slideforge/contracts';
 export { writeDatabaseSnapshot } from '@slideforge/storage';
@@ -279,9 +281,17 @@ export class Studio {
         slideId: slide.id,
         quality: inspectSceneQuality(slide, scene),
         renderSha256: createHash('sha256').update(svg).digest('hex'),
+        ...(slide.id === options.renderSlideId && { critique: critiqueSlideDesign(slide, scene, [], locale) }),
       };
     });
     return { ...summary, slides, ...(renderedPreview && { renderedPreview }) };
+  }
+
+  async rasterizePreview(svg: string) {
+    const images = await rasterizeSvgs([{ key: 'preview', svg, width: 1920, height: 1080 }], 1);
+    const png = images.get('preview');
+    if (!png) throw new StudioError('invalid', 'The preview could not be rendered.');
+    return png;
   }
 
   getRevision(deckId: string, revision: number): Deck {
@@ -300,6 +310,20 @@ export class Studio {
     const deck = this.store.get(id);
     if (!deck) throw new StudioError('missing', 'Presentation not found.');
     return deck;
+  }
+
+  purgeDeck(deckId: string, expectedRevision: number): { id: string; purged: true } {
+    return this.store.transaction(() => {
+      const current = this.get(deckId);
+      if (current.revision !== expectedRevision) {
+        throw new StudioError('conflict', 'This presentation changed. Reopen the trash view before permanently deleting it.');
+      }
+      if (!current.trashed) {
+        throw new StudioError('conflict', 'Move the presentation to trash before permanently deleting it.');
+      }
+      this.store.purge(deckId);
+      return { id: deckId, purged: true };
+    });
   }
 
   list(filter?: { includeTrashed?: boolean; folder?: string; search?: string; trashedOnly?: boolean }) {
@@ -630,7 +654,13 @@ export class Studio {
       const matched = descriptor.get(hash);
       return matched ? this.store.asset(matched) : undefined;
     };
-    const views = included.map((source) => {
+    const resolveImage = (sha256: string) => {
+      const matched = descriptor.get(sha256) ?? this.localAssets.get(sha256);
+      if (!matched) return undefined;
+      const { bytes } = this.store.asset(matched);
+      return { mime: matched.mime, base64: Buffer.from(bytes).toString('base64') };
+    };
+    const views = included.map((source, index) => {
       const slide = localizedSlide(deck, source, locale);
       const scene = compileSlide(slide, undefined, locale, deck.theme, this.slideContext(deck, source));
       const svg = this.render(deck, slide, undefined, locale, scene);
@@ -638,12 +668,190 @@ export class Studio {
       const frames = options.format === 'html' && slide.motion
         ? Array.from({ length: stages + 1 }, (_, index) => this.renderPresentationStage(deck, slide, index, locale, true))
         : [];
+      const interactiveSvg = options.format === 'html' && slide.motion
+        ? renderInteractiveSvg(scene, resolveImage)
+        : undefined;
+      const waapi = options.format === 'html' && slide.motion
+        ? this.buildWaapiSpec(slide)
+        : undefined;
+      const transition = options.format === 'html' && index > 0 ? transitionPlayback(slide.transition) : undefined;
+      const before = included[index - 1];
+      const sharedTransition = transition && before && slide.transition?.type === 'morph' && !slide.motion && !before.motion
+        ? renderSharedTransitionSvg(
+          compileSlide(localizedSlide(deck, before, locale), undefined, locale, deck.theme, this.slideContext(deck, before)),
+          scene, slide.transition.sharedKeys ?? [], transition, resolveImage,
+        )
+        : undefined;
       return {
         slide, scene, svg, frames,
-        ...(options.format === 'html' && { transitionPlayback: transitionPlayback(slide.transition) }),
+        ...(interactiveSvg ? { interactiveSvg } : {}),
+        ...(waapi ? { waapi } : {}),
+        ...(transition ? { transitionPlayback: transition } : {}),
+        ...(sharedTransition ? { sharedTransition } : {}),
       };
     });
     return exportScenes(deck, views, options, resolve);
+  }
+
+  private buildWaapiSpec(slide: Slide) {
+    if (!slide.motion?.tracks.length) return undefined;
+    const supported = new Set([
+      'opacity', 'translateX', 'translateY', 'scaleX', 'scaleY', 'rotationDeg',
+      'strokeProgress', 'clipProgress', 'progress',
+    ]);
+    if (!slide.motion.tracks.every((t) => supported.has(t.property) || Boolean(t.pathPoints && t.pathPoints.length >= 2))) {
+      return undefined;
+    }
+    const plan = this.validateMotion(slide.motion, slide);
+    const toCssEasing = (e: Slide['motion'] extends infer M ? M extends { tracks: Array<{ easing: infer E }> } ? E : never : never) =>
+      typeof e === 'string' ? e : `cubic-bezier(${e.x1},${e.y1},${e.x2},${e.y2})`;
+    const isVerticalGrow = slide.template?.id === 'chart_column' || slide.template?.id === 'compare_vertical_bars';
+    const clipCss = (val: number) => {
+      const pct = Number(((1 - Math.max(0, Math.min(1, val))) * 100).toFixed(2));
+      return isVerticalGrow ? `inset(${pct}% 0 0 0)` : `inset(0 ${pct}% 0 0)`;
+    };
+    const packetTargets = new Set(slide.motion.tracks.filter((t) => t.pathPoints?.length && t.targetId.startsWith('diagram:packet:')).map((t) => t.targetId));
+    const clipTargets = new Set(slide.motion.tracks.filter((t) => t.property === 'clipProgress' || (t.property === 'progress' && !t.pathPoints?.length)).map((t) => t.targetId));
+    const strokeTargets = new Set(slide.motion.tracks.filter((t) => t.property === 'strokeProgress').map((t) => t.targetId));
+
+    const toStyles = (values: ReturnType<typeof evaluateTimeline>) => {
+      const out: Record<string, { opacity?: number; transform?: string; clipPath?: string; strokeDashoffset?: number }> = {};
+      for (const [targetId, v] of values.entries()) {
+        const hasTransform = v.translateX !== undefined || v.translateY !== undefined
+          || v.scaleX !== undefined || v.scaleY !== undefined || v.rotationDeg !== undefined;
+        const clipVal = v.clipProgress ?? (clipTargets.has(targetId) ? v.progress : undefined);
+        const packetHidden = packetTargets.has(targetId);
+        out[targetId] = {
+          ...(packetHidden ? { opacity: 0 } : v.opacity !== undefined ? { opacity: Number(v.opacity.toFixed(4)) } : {}),
+          ...(hasTransform ? {
+            transform: `translate(${v.translateX ?? 0}px,${v.translateY ?? 0}px) rotate(${v.rotationDeg ?? 0}deg) scale(${v.scaleX ?? 1},${v.scaleY ?? 1})`,
+          } : {}),
+          ...(clipVal !== undefined ? { clipPath: clipCss(clipVal) } : {}),
+          ...(strokeTargets.has(targetId) && v.strokeProgress !== undefined
+            ? { strokeDashoffset: Number((1 - Math.max(0, Math.min(1, v.strokeProgress))).toFixed(4)) }
+            : {}),
+        };
+      }
+      return out;
+    };
+    const initialStyles = toStyles(evaluateTimeline(plan, -0.001, new Map(), 'full'));
+    const clickStageIds = slide.motion.stages.filter((s) => s.trigger === 'onClick').map((s) => s.id);
+    const stageEndStyles = Array.from({ length: clickStageIds.length + 1 }, (_, count) => {
+      const { end, clickStarts } = presentationStage(plan, slide.motion!, count);
+      return toStyles(evaluateTimeline(plan, end, clickStarts, 'reduced'));
+    });
+
+    type RawItem = {
+      targetId: string; stageId: string; trigger: 'onEnter' | 'atTime' | 'onClick';
+      startMs: number; durationMs: number; repeat: number; fill: 'both' | 'forwards' | 'backwards' | 'none';
+      easing: string; property: string; keyframes: Array<{ offset: number; value: number }>;
+      pathPoints?: Array<{ x: number; y: number }>;
+    };
+    const specialTracks: Array<{
+      targetId: string; stageId: string; trigger: 'onEnter' | 'atTime' | 'onClick'; kind?: 'stroke';
+      startMs: number; durationMs: number; repeat: number; fill: 'both' | 'forwards' | 'backwards' | 'none';
+      easing: string; keyframes: Array<{ offset: number; opacity?: number; transform?: string; clipPath?: string; strokeDashoffset?: number }>;
+    }> = [];
+    const grouped = new Map<string, RawItem[]>();
+
+    for (const item of plan) {
+      const startMs = (item.anchor.trigger === 'atTime' ? item.anchor.timeMs ?? 0 : 0) + item.offset;
+      const fill = item.track.fill ?? 'both';
+      const easing = toCssEasing(item.track.easing);
+      const repeat = item.track.repeat ?? 1;
+      if (item.track.pathPoints && item.track.pathPoints.length >= 2) {
+        const pts = item.track.pathPoints;
+        const origin = pts[0]!;
+        const isPacket = item.track.targetId.startsWith('diagram:packet:');
+        const steps = [0, 0.08, 0.25, 0.5, 0.75, 0.9, 1];
+        const keyframes = steps.map((offset) => {
+          const p = pathPoint(pts, offset);
+          const dx = Number((p.x - origin.x).toFixed(2));
+          const dy = Number((p.y - origin.y).toFixed(2));
+          const op = isPacket ? (offset === 0 ? 0 : offset <= 0.1 ? 1 : offset < 0.9 ? 1 : 0) : undefined;
+          return {
+            offset,
+            ...(op !== undefined ? { opacity: op } : {}),
+            transform: `translate(${dx}px,${dy}px)`,
+          };
+        });
+        specialTracks.push({ targetId: item.track.targetId, stageId: item.anchor.id, trigger: item.anchor.trigger, startMs, durationMs: item.track.durationMs, repeat, fill, easing, keyframes });
+        continue;
+      }
+      if (item.track.property === 'strokeProgress') {
+        const keyframes = item.track.keyframes.map((k) => ({
+          offset: k.offset,
+          strokeDashoffset: Number((1 - Math.max(0, Math.min(1, k.value))).toFixed(4)),
+        }));
+        specialTracks.push({ targetId: item.track.targetId, stageId: item.anchor.id, trigger: item.anchor.trigger, kind: 'stroke', startMs, durationMs: item.track.durationMs, repeat, fill, easing, keyframes });
+        continue;
+      }
+      if (item.track.property === 'clipProgress' || item.track.property === 'progress') {
+        const keyframes = item.track.keyframes.map((k) => ({ offset: k.offset, clipPath: clipCss(k.value) }));
+        specialTracks.push({ targetId: item.track.targetId, stageId: item.anchor.id, trigger: item.anchor.trigger, startMs, durationMs: item.track.durationMs, repeat, fill, easing, keyframes });
+        continue;
+      }
+      const key = `${item.anchor.id}::${item.track.targetId}::${startMs}::${item.track.durationMs}::${easing}::${repeat}::${fill}`;
+      const list = grouped.get(key) ?? [];
+      list.push({
+        targetId: item.track.targetId,
+        stageId: item.anchor.id,
+        trigger: item.anchor.trigger,
+        startMs,
+        durationMs: item.track.durationMs,
+        repeat,
+        fill,
+        easing,
+        property: item.track.property,
+        keyframes: item.track.keyframes,
+      });
+      grouped.set(key, list);
+    }
+
+    const tracks = [...specialTracks, ...[...grouped.values()].map((group) => {
+      const head = group[0]!;
+      const offsets = [...new Set(group.flatMap((g) => g.keyframes.map((k) => k.offset)))].sort((a, b) => a - b);
+      const sampleProp = (prop: string, offset: number): number | undefined => {
+        const g = group.find((item) => item.property === prop);
+        if (!g) return undefined;
+        const exact = g.keyframes.find((k) => k.offset === offset);
+        if (exact) return exact.value;
+        const rightIdx = g.keyframes.findIndex((k) => k.offset > offset);
+        if (rightIdx <= 0) return g.keyframes[0]?.value;
+        const left = g.keyframes[rightIdx - 1]!;
+        const right = g.keyframes[rightIdx]!;
+        const ratio = (offset - left.offset) / Math.max(1e-6, right.offset - left.offset);
+        return left.value + (right.value - left.value) * ratio;
+      };
+      const keyframes = offsets.map((offset) => {
+        const opacity = sampleProp('opacity', offset);
+        const tx = sampleProp('translateX', offset);
+        const ty = sampleProp('translateY', offset);
+        const sx = sampleProp('scaleX', offset);
+        const sy = sampleProp('scaleY', offset);
+        const rot = sampleProp('rotationDeg', offset);
+        const hasTransform = tx !== undefined || ty !== undefined || sx !== undefined || sy !== undefined || rot !== undefined;
+        return {
+          offset,
+          ...(opacity !== undefined ? { opacity: Number(opacity.toFixed(4)) } : {}),
+          ...(hasTransform ? {
+            transform: `translate(${tx ?? 0}px,${ty ?? 0}px) rotate(${rot ?? 0}deg) scale(${sx ?? 1},${sy ?? 1})`,
+          } : {}),
+        };
+      });
+      return {
+        targetId: head.targetId,
+        stageId: head.stageId,
+        trigger: head.trigger,
+        startMs: head.startMs,
+        durationMs: head.durationMs,
+        repeat: head.repeat,
+        fill: head.fill,
+        easing: head.easing,
+        keyframes,
+      };
+    })];
+    return { initialStyles, stageEndStyles, clickStageIds, tracks };
   }
 
   async importNative(bytes: Buffer) {
@@ -680,8 +888,45 @@ export class Studio {
   private validateMotion(motion: unknown, slide: Slide) {
     try {
       const targets = new Set(motionTargets);
-      for (const item of slide.items ?? []) targets.add('item:' + item.id);
+      targets.add('diagram:container');
+      targets.add('chart:container');
+      for (const item of slide.items ?? []) {
+        targets.add('item:' + item.id);
+        targets.add('diagram:node:' + item.id);
+      }
       for (const shape of slide.shapes ?? []) targets.add('shape:' + shape.id);
+      const diagramNodes = slide.visualData?.diagram?.nodes ?? [];
+      if (diagramNodes.length) {
+        const hub = diagramNodes.find((n) => n.role === 'hub') ?? diagramNodes[0]!;
+        for (const node of diagramNodes) {
+          targets.add('diagram:node:' + node.id);
+          if (node !== hub) {
+            targets.add(`diagram:edge:${hub.id}_${node.id}`);
+            targets.add(`diagram:packet:${hub.id}_${node.id}`);
+          }
+        }
+      } else if ((slide.items?.length ?? 0) >= 2) {
+        const hub = slide.items![0]!;
+        for (const item of slide.items!.slice(1)) {
+          targets.add(`diagram:edge:${hub.id}_${item.id}`);
+          targets.add(`diagram:packet:${hub.id}_${item.id}`);
+        }
+      }
+      for (const edge of slide.visualData?.diagram?.edges ?? []) {
+        const route = slide.template?.id === 'flow_chart' ? flowchartRouteTarget(edge) : undefined;
+        if (route) targets.add(route);
+        targets.add(`diagram:edge:${edge.from}_${edge.to}`);
+        targets.add(`diagram:packet:${edge.from}_${edge.to}`);
+        targets.add(`diagram:edge:${edge.to}_${edge.from}`);
+        targets.add(`diagram:packet:${edge.to}_${edge.from}`);
+      }
+      const cycleCount = Math.max(3, slide.items?.length ?? 0);
+      for (let i = 0; i < cycleCount; i += 1) {
+        targets.add(`diagram:edge:${i}`);
+        targets.add(`diagram:packet:${i}`);
+      }
+      const barCount = Math.max(slide.rows.length, slide.visualData?.categories?.length ?? 0);
+      for (let i = 0; i < barCount; i += 1) targets.add(`chart:bar:${i}`);
       return planTimeline(motion, targets);
     } catch (error) {
       if (!(error instanceof MotionError)) throw error;
@@ -703,10 +948,21 @@ export class Studio {
     if (screen !== 'slide') {
       return renderSvg({ width: 1920, height: 1080, background: screen === 'black' ? '#000000' : '#ffffff', title: '', marks: [] });
     }
-    const current = this.renderPresentationStage(deck, localizedSlide(deck, slide, locale), stage, locale, play && !rewind);
+    const lang = locale ?? deck.sourceLocale ?? 'en-US';
+    const localized = localizedSlide(deck, slide, lang);
     const transition = play && previous && transitionPlayback(slide.transition);
+    if (transition && !rewind && slide.transition?.type === 'morph' && !slide.motion && !previous.slide.motion) {
+      const before = localizedSlide(deck, previous.slide, lang);
+      const shared = renderSharedTransitionSvg(
+        compileSlide(before, undefined, lang, deck.theme, this.slideContext(deck, previous.slide)),
+        compileSlide(localized, undefined, lang, deck.theme, this.slideContext(deck, slide)),
+        slide.transition.sharedKeys ?? [], transition, this.imageResolver(deck),
+      );
+      if (shared) return shared;
+    }
+    const current = this.renderPresentationStage(deck, localized, stage, lang, play && !rewind);
     return transition
-      ? renderTransitionSvg(this.renderPresentationStage(deck, localizedSlide(deck, previous.slide, locale), previous.stage, locale), current, transition)
+      ? renderTransitionSvg(this.renderPresentationStage(deck, localizedSlide(deck, previous.slide, lang), previous.stage, lang), current, transition)
       : current;
   }
 
@@ -727,6 +983,30 @@ export class Studio {
         evaluateTimeline(plan, start + index * durationMs / (samples - 1), clickStarts)),
     } : undefined;
     return this.render(deck, slide, evaluateTimeline(plan, end, clickStarts), locale, undefined, playback);
+  }
+
+  choreographSlide(
+    deckId: string,
+    slideId: string,
+    options: { style?: ChoreographyStyle; trigger?: 'onEnter' | 'onClick'; staggerMs?: number; packetRepeat?: number } = {},
+  ) {
+    const deck = this.get(deckId);
+    const slide = deck.slides.find(({ id }) => id === slideId);
+    if (!slide) throw new StudioError('missing', 'Slide not found.');
+    const locale = deck.sourceLocale ?? 'en-US';
+    return choreographSlideScene(slide, deck.theme, locale, this.slideContext(deck, slide), options);
+  }
+
+  choreographDraftSlide(
+    slide: Slide,
+    locale: LocaleTag,
+    theme?: Deck['theme'],
+    context: CompileContext = {},
+    options: { style?: ChoreographyStyle; trigger?: 'onEnter' | 'onClick'; staggerMs?: number; packetRepeat?: number } = {},
+  ) {
+    const motion = choreographSlideScene(slide, theme, locale, context, options);
+    this.validateMotion(motion, slide);
+    return motion;
   }
 
   slideSvg(deckId: string, slideId: string, frame?: { timeMs: number; reduced: boolean }, locale?: LocaleTag) {
@@ -751,13 +1031,17 @@ export class Studio {
     scene = compileSlide(slide, undefined, locale ?? deck.sourceLocale, deck.theme, this.slideContext(deck, slide)),
     playback?: SvgPlayback,
   ) {
+    return renderSvg(scene, this.imageResolver(deck), animated, playback);
+  }
+
+  private imageResolver(deck: Deck) {
     const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
-    return renderSvg(scene, (sha256) => {
+    return (sha256: string) => {
       const descriptor = images.get(sha256) ?? this.localAssets.get(sha256);
       if (!descriptor) return;
       const { bytes } = this.store.asset(descriptor);
       return { mime: descriptor.mime, base64: Buffer.from(bytes).toString('base64') };
-    }, animated, playback);
+    };
   }
 
   close() {

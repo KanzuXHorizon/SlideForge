@@ -126,53 +126,104 @@ export function compileTable(slide: Slide, slot: Rect, locale: LocaleTag, theme:
   const compactSpacious = rows.length <= 4 && availH >= 420;
   const headerSize = compactSpacious ? 26 : 22;
   const headerLineH = Math.round(headerSize * 1.32);
-  const bodySize = compactSpacious ? 24 : rows.length >= 6 ? 20 : 21;
-  const bodyLineH = Math.round(bodySize * 1.35);
-  const colWidths = computeProportionalColWidths(table.headers, rows, locale, availW, headerSize, bodySize);
-  const colStarts: number[] = [];
-  let cursorX = x0;
-  for (const w of colWidths) {
-    colStarts.push(cursorX);
-    cursorX += w;
-  }
+  const initialBodySize = compactSpacious ? 24 : rows.length >= 6 ? 20 : 21;
 
-  const headerWrapped = table.headers.map((text, ci) =>
-    splitCellLines(text, Math.max(40, colWidths[ci]! - 28), headerSize, 700, 2));
-  const rowWrapped = rows.map((row, ri) => {
-    const isHighlighted = table.highlightRow === ri;
-    const isSummary = Boolean(table.summaryRow) && ri === table.rows.length - 1;
-    return table.headers.map((_, ci) => {
-      const cell = row[ci];
-      const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell, 12) : cell;
-      const bold = ci === 0 || isHighlighted || isSummary;
-      return {
-        raw: text,
-        numeric: typeof cell === 'number',
-        bold,
-        lines: splitCellLines(text, Math.max(40, colWidths[ci]! - 28), bodySize, bold ? 700 : 400, 3),
-      };
+  function computeLayout(candidateBodySize: number, maxCellLines: number) {
+    const candidateLineH = Math.round(candidateBodySize * 1.35);
+    const colWidths = computeProportionalColWidths(table.headers, rows, locale, availW, headerSize, candidateBodySize);
+    const colStarts: number[] = [];
+    let cursorX = x0;
+    for (const w of colWidths) {
+      colStarts.push(cursorX);
+      cursorX += w;
+    }
+    const headerWrapped = table.headers.map((text, ci) =>
+      splitCellLines(text, Math.max(40, colWidths[ci]! - 28), headerSize, 700, 2));
+    const rowWrapped = rows.map((row, ri) => {
+      const isHighlighted = table.highlightRow === ri;
+      const isSummary = Boolean(table.summaryRow) && ri === table.rows.length - 1;
+      return table.headers.map((_, ci) => {
+        const cell = row[ci];
+        const text = cell === null || cell === undefined ? '—' : typeof cell === 'number' ? formatNum(locale, cell, 12) : cell;
+        const bold = ci === 0 || isHighlighted || isSummary;
+        return {
+          raw: text,
+          numeric: typeof cell === 'number',
+          bold,
+          lines: splitCellLines(text, Math.max(40, colWidths[ci]! - 28), candidateBodySize, bold ? 700 : 400, maxCellLines),
+        };
+      });
     });
-  });
 
-  const naturalHeaderH = Math.max(52, Math.max(...headerWrapped.map((l) => l.length)) * headerLineH + 22);
-  const naturalRowHeights = rowWrapped.map((cells) => {
-    const maxLines = Math.max(1, ...cells.map((c) => c.lines.length));
-    return Math.max(48, maxLines * bodyLineH + 22);
-  });
-  const minHeaderH = naturalHeaderH - 12;
-  const minRowHeights = naturalRowHeights.map((height) => height - 12);
-  const allMinH = minHeaderH + minRowHeights.reduce((sum, height) => sum + height, 0);
-  if (allMinH > availH && !sourceReserve) {
-    sourceReserve = 42;
-    availH = Math.max(180, slot.height - 48 - sourceReserve);
+    const naturalHeaderH = Math.max(52, Math.max(...headerWrapped.map((l) => l.length)) * headerLineH + 22);
+    const naturalRowHeights = rowWrapped.map((cells) => {
+      const maxLines = Math.max(1, ...cells.map((c) => c.lines.length));
+      return Math.max(48, maxLines * candidateLineH + 22);
+    });
+    const minHeaderH = naturalHeaderH - 12;
+    const minRowHeights = naturalRowHeights.map((height) => height - 12);
+    const allMinH = minHeaderH + minRowHeights.reduce((sum, height) => sum + height, 0);
+    let candidateReserve = sourceReserve;
+    let candidateAvailH = availH;
+    if (allMinH > candidateAvailH && !candidateReserve) {
+      candidateReserve = 42;
+      candidateAvailH = Math.max(180, slot.height - 48 - candidateReserve);
+    }
+    let usedMinH = minHeaderH;
+    let shown = 0;
+    for (const height of minRowHeights) {
+      if (usedMinH + height > candidateAvailH) break;
+      usedMinH += height;
+      shown += 1;
+    }
+    const overflowCells = rowWrapped.slice(0, shown).reduce((count, cells) =>
+      count + cells.filter((cell, ci) =>
+        cell.lines.some((line) => measureText(line, candidateBodySize, cell.bold ? 700 : 400).width > Math.max(40, colWidths[ci]! - 28)),
+      ).length, 0);
+    return {
+      bodySize: candidateBodySize,
+      bodyLineH: candidateLineH,
+      colWidths,
+      colStarts,
+      headerWrapped,
+      rowWrapped,
+      naturalHeaderH,
+      naturalRowHeights,
+      minHeaderH,
+      minRowHeights,
+      usedMinH,
+      shown,
+      sourceReserve: candidateReserve,
+      availH: candidateAvailH,
+      overflowCells,
+    };
   }
-  let usedMinH = minHeaderH;
-  let shown = 0;
-  for (const height of minRowHeights) {
-    if (usedMinH + height > availH) break;
-    usedMinH += height;
-    shown += 1;
+
+  const attempts = [
+    { size: initialBodySize, maxLines: 3 },
+    { size: initialBodySize, maxLines: 4 },
+    ...(initialBodySize > 20 ? [{ size: 20, maxLines: 4 }] : []),
+    ...(initialBodySize > 18 ? [{ size: 18, maxLines: 4 }] : []),
+  ];
+  let best = computeLayout(attempts[0]!.size, attempts[0]!.maxLines);
+  if (best.overflowCells > 0) {
+    const baselineShown = best.shown;
+    for (const attempt of attempts.slice(1)) {
+      const candidate = computeLayout(attempt.size, attempt.maxLines);
+      if (candidate.shown < baselineShown) continue;
+      if (candidate.overflowCells < best.overflowCells) {
+        best = candidate;
+        if (best.overflowCells === 0) break;
+      }
+    }
   }
+
+  const {
+    bodySize, bodyLineH, colWidths, colStarts, headerWrapped, rowWrapped,
+    naturalHeaderH, naturalRowHeights, minHeaderH, minRowHeights, usedMinH, shown,
+  } = best;
+  sourceReserve = best.sourceReserve;
+  availH = best.availH;
   const omittedRows = table.rows.length - shown;
   const rowLimit = omittedRows ? (locale === 'vi-VN'
     ? `Hiển thị ${shown}/${table.rows.length} dòng`

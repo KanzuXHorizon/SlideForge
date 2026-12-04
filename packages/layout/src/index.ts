@@ -1,12 +1,12 @@
 import type { Slide } from '@slideforge/contracts';
-import { stackItemRange } from '@slideforge/contracts';
+import { chartKpiComposition, stackItemRange } from '@slideforge/contracts';
 import type { FontFamily } from '@slideforge/design-tokens';
 import { typographyRoles } from '@slideforge/design-tokens';
 import { describeTemplate } from '@slideforge/templates';
 import { layoutText } from './text.js';
 import { planGroups, usesGroupLayout } from './groups.js';
 import { planTitleCover } from './cover.js';
-export { positionText } from './text.js';
+export { layoutText, positionText } from './text.js';
 
 export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
   const template = slide.template ?? { id: 'standard' };
@@ -77,12 +77,25 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
             : splitTextW;
 
   const eyebrowStyle = typographyRoles.eyebrow;
-  const eyebrow = isStatement && rawSubtitle
-    ? layoutText(rawSubtitle.toUpperCase(), textX, isManifesto ? 304 : 224, Math.min(1120, textMaxW),
-        eyebrowStyle.size, eyebrowStyle.lineHeight, eyebrowStyle.weight)
+  const hasEyebrow = Boolean(rawSubtitle && template.id !== 'section');
+  const isShortTag = !isStatement && !/[.!?]$/u.test(rawSubtitle) && rawSubtitle.length <= 42;
+  const eyebrowText = isStatement || isShortTag ? rawSubtitle.toUpperCase() : rawSubtitle;
+  const eyebrowY = isStatement ? (isManifesto ? 304 : 224) : Math.max(122, defaultTitleY - 18);
+  const eyebrow = hasEyebrow
+    ? layoutText(
+        eyebrowText,
+        textX,
+        eyebrowY,
+        isStatement ? Math.min(1120, textMaxW) : textMaxW,
+        isStatement || isShortTag ? eyebrowStyle.size : 22,
+        isStatement || isShortTag ? eyebrowStyle.lineHeight : 30,
+        isStatement || isShortTag ? eyebrowStyle.weight : 600,
+      )
     : [];
   const eyebrowBaseline = eyebrow.at(-1)?.y;
-  const titleY = eyebrowBaseline === undefined ? defaultTitleY : eyebrowBaseline + (isManifesto ? 116 : 96);
+  const titleY = eyebrowBaseline === undefined
+    ? defaultTitleY
+    : eyebrowBaseline + (isManifesto ? 116 : isStatement ? 96 : 56);
   const titleLines = slide.title ? layoutText(slide.title, textX, titleY, textMaxW, titleSize, titleLineHeight, 700, displayFont) : [];
   const titleShift = titleOnlyStatement && titleLines.length
     ? 540 - (Math.min(...titleLines.map(({ bounds }) => bounds.y))
@@ -97,26 +110,18 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
     ? layoutText(slide.body, textX, bodyTop, textMaxW, isManifesto ? 36 : (cover || isStatement || isFullBleedPhoto ? 34 : splitMode === 'default' ? 31 : 28), splitMode === 'default' ? 48 : 42, 400)
     : [];
 
-  const subtitle = rawSubtitle && template.id !== 'section'
-    ? isStatement
-      ? eyebrow
-      : layoutText(
-          rawSubtitle,
-          textX,
-          ((body.at(-1) ?? title.at(-1))?.y ?? titleY - titleLineHeight) + (body.length ? 48 : 52),
-          textMaxW,
-          26,
-          36,
-          600,
-        )
-    : [];
+  const subtitle = eyebrow;
 
-  const last = isStatement ? (body.at(-1) ?? title.at(-1)) : (subtitle.at(-1) ?? body.at(-1) ?? title.at(-1));
+  const last = body.at(-1) ?? title.at(-1);
   const contentBottom = last ? last.bounds.y + last.bounds.height : 0;
   const contentTop = isStatement
     ? ((slide.items?.length ?? 0) > 0 ? Math.max(contentBottom + 48, 640) : Math.max(contentBottom + 44, isManifesto ? 460 : 420))
     : Math.max(304, Math.ceil((contentBottom + 36) / 8) * 8);
-  const contentSlot = isPhotoSplit
+  const kpiLead = chartKpiComposition(slide)?.placement === 'lead';
+  const kpiSlot = kpiLead ? { x: 80, y: contentTop, width: 420, height: Math.max(0, 944 - contentTop) } : undefined;
+  const contentSlot = kpiSlot
+    ? { x: 552, y: contentTop, width: 1288, height: Math.max(120, 944 - contentTop) }
+    : isPhotoSplit
     ? (slide.layout === 'photo-split-right'
       ? { x: 80, y: 120, width: 880, height: 820 }
       : { x: 960, y: 120, width: 880, height: 820 })
@@ -150,6 +155,7 @@ export function planSlide(slide: Slide, displayFont: FontFamily = 'sans') {
     headerWidth: textMaxW,
     groups: smart.groups,
     contentSlot,
-    canFit,
+    kpiSlot,
+    canFit: canFit && (!kpiSlot || kpiSlot.height >= 390),
   };
 }

@@ -58,9 +58,11 @@ async function parseRequest(request: IncomingMessage): Promise<unknown> {
 
 const uuid = '[0-9a-f-]{36}';
 const deckPath = new RegExp(`^/api/decks/(${uuid})$`, 'i');
+const purgeDeckPath = new RegExp(`^/api/decks/(${uuid})/purge$`, 'i');
 const historyPath = new RegExp(`^/api/decks/(${uuid})/history$`, 'i');
 const preflightPath = new RegExp(`^/api/decks/(${uuid})/preflight$`, 'i');
 const slideCritiquePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/critique$`, 'i');
+const slideChoreographPath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/choreograph$`, 'i');
 const slidePath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/svg$`, 'i');
 const translationPath = new RegExp(`^/api/decks/(${uuid})/slides/(${uuid})/translation$`, 'i');
 const presentationPath = new RegExp(`^/api/present/(${uuid})$`, 'i');
@@ -119,6 +121,18 @@ async function route(request: IncomingMessage, response: ServerResponse) {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     return json(response, 200, studio.execute(await parseRequest(request)));
   }
+  const purgeDeckId = purgeDeckPath.exec(path)?.[1];
+  if (method === 'POST' && purgeDeckId) {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    const body = await parseRequest(request);
+    const expectedRevision = body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>).expectedRevision
+      : undefined;
+    if (typeof expectedRevision !== 'number' || !Number.isInteger(expectedRevision) || expectedRevision <= 0) {
+      throw new StudioError('invalid', 'Expected a valid presentation revision.');
+    }
+    return json(response, 200, studio.purgeDeck(purgeDeckId, expectedRevision));
+  }
   if (method === 'POST' && path === '/api/assets/import') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     if (request.headers['content-type'] !== 'application/octet-stream') return json(response, 400, { error: 'Use a binary image file.' });
@@ -157,6 +171,24 @@ async function route(request: IncomingMessage, response: ServerResponse) {
   if (method === 'POST' && path === '/api/repair') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
     return json(response, 200, repairSlideOffline(studio, await parseRequest(request)));
+  }
+  const [, choreographDeckId, choreographSlideId] = slideChoreographPath.exec(path) ?? [];
+  if (method === 'POST' && choreographDeckId && choreographSlideId) {
+    if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });
+    const raw = await parseRequest(request);
+    if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) {
+      throw new StudioError('invalid', 'Provide a JSON choreography payload.');
+    }
+    const payload = (raw ?? {}) as Record<string, unknown>;
+    const style = payload.style;
+    if (style !== undefined && style !== 'cinema' && style !== 'subtle' && style !== 'energetic') {
+      throw new StudioError('invalid', 'Unsupported choreography style.');
+    }
+    const trigger = payload.trigger;
+    if (trigger !== undefined && trigger !== 'onEnter' && trigger !== 'onClick') {
+      throw new StudioError('invalid', 'Unsupported choreography trigger.');
+    }
+    return json(response, 200, studio.choreographSlide(choreographDeckId, choreographSlideId, { style, trigger }));
   }
   if (method === 'POST' && path === '/api/export') {
     if (request.headers.origin !== origin) return json(response, 403, { error: 'Origin required.' });

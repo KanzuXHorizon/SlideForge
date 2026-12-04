@@ -3,12 +3,13 @@ import { createRequire } from 'node:module';
 import JSZip from 'jszip';
 import { embedSceneFonts, officeFace } from './office-fonts.js';
 import { markBounds, targetBounds } from '@slideforge/scene';
-import type { AssetBlob, Deck, LocaleTag, Slide } from '@slideforge/contracts';
-import { namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
+import type { AssetBlob, Deck, ExportTrackFidelity, LocaleTag, Slide } from '@slideforge/contracts';
+import { chartKpiComposition, namedChartData, supportsNamedChartSeries } from '@slideforge/contracts';
 import { chartSeriesColor, chartSeriesDash, resolveSlideTheme } from '@slideforge/design-tokens';
 import type { Mark, TableGrid } from '@slideforge/scene';
 import type { ExportSlide } from './export-types.js';
 import { rasterizeSvgs } from './rendered.js';
+import { buildPptxTimingXml, buildPptxTransitionXml, type NativeTarget } from './pptx-motion.js';
 
 const PptxGen = createRequire(import.meta.url)('pptxgenjs') as typeof import('pptxgenjs').default;
 type Writer = InstanceType<typeof PptxGen>;
@@ -34,7 +35,7 @@ export function trendChartUsesShapes(slide: Slide) {
   const trend = trendType(slide);
   if (!trend) return false;
   const style = slide.chartStyle;
-  if (style?.referenceLine || style?.showEndLabels || style?.focusSeriesIndex != null ||
+  if (chartKpiComposition(slide) || style?.referenceLine || style?.showEndLabels || style?.focusSeriesIndex != null ||
     slide.visualData?.sourceLabel?.trim() || slide.visualData?.valueUnit) return true;
   const data = namedSeriesExport(slide);
   return trend === 'area' && Boolean(data && (data.series.length !== 1 ||
@@ -135,6 +136,46 @@ function buildIconClusterSvg(cluster: Mark[]) {
   return { minX, minY, width, height, svg };
 }
 
+type ImageClipMask = { kind: 'arch' | 'diamond' | 'hexagon' } | { kind: 'rounded'; radius: number };
+
+function resolveImageClipMask(mark: Extract<Mark, { kind: 'image' }>): ImageClipMask | undefined {
+  if (mark.maskShape === 'arch' || mark.maskShape === 'diamond' || mark.maskShape === 'hexagon') {
+    return { kind: mark.maskShape };
+  }
+  if (!mark.maskCircle && mark.maskShape !== 'circle' && mark.maskShape !== 'pill' && (mark.maskRadius ?? 0) > 0) {
+    return { kind: 'rounded', radius: mark.maskRadius! };
+  }
+  return undefined;
+}
+
+function buildMaskedImageSvg(
+  dataUri: string,
+  width: number,
+  height: number,
+  mask: ImageClipMask,
+  cover: boolean,
+): string {
+  const w = Math.max(4, Math.round(width));
+  const h = Math.max(4, Math.round(height));
+  let shapeXml: string;
+  if (mask.kind === 'rounded') {
+    const r = Math.min(mask.radius, w / 2, h / 2);
+    shapeXml = `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ry="${r}"/>`;
+  } else if (mask.kind === 'arch') {
+    const rx = w / 2;
+    const ry = Math.min(w / 2, h * 0.48);
+    shapeXml = `<path d="M 0 ${h} L 0 ${ry} A ${rx} ${ry} 0 0 1 ${w} ${ry} L ${w} ${h} Z"/>`;
+  } else if (mask.kind === 'diamond') {
+    shapeXml = `<polygon points="${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}"/>`;
+  } else {
+    const yTop = h * 0.25;
+    const yBot = h * 0.75;
+    shapeXml = `<polygon points="${w / 2},0 ${w},${yTop} ${w},${yBot} ${w / 2},${h} 0,${yBot} 0,${yTop}"/>`;
+  }
+  const preserve = cover ? 'xMidYMid slice' : 'xMidYMid meet';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><defs><clipPath id="m">${shapeXml}</clipPath></defs><image href="${escapeXml(dataUri)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="${preserve}" clip-path="url(#m)"/></svg>`;
+}
+
 function addIconCluster(
   page: ReturnType<Writer['addSlide']>,
   cluster: Mark[],
@@ -182,7 +223,7 @@ function addMark(
       page.addText(mark.text, {
         objectName,
         x: inch(bounds.x - padX), y: inch(topY), w: inch(bounds.width + 24),
-        h: inch(boxH), margin: 0,
+        h: inch(boxH), margin: 0, wrap: false,
         fontFace: face.family, fontSize: mark.size / 2, bold: face.style === 'bold',
         color: hex(mark.fill), ...(transparency !== undefined ? { transparency } : {}),
         align, valign: 'top',
@@ -211,6 +252,24 @@ function addMark(
     case 'image': {
       const image = resolve(mark.assetSha256);
       if (!image) throw new Error('PPTX image could not be resolved.');
+      const clipMask = !mark.crop ? resolveImageClipMask(mark) : undefined;
+      if (clipMask) {
+        const sourceUri = `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
+        const maskedSvg = buildMaskedImageSvg(sourceUri, mark.width, mark.height, clipMask, mark.fit === 'cover');
+        const maskedPng = rasterizedSvgs.get(sha256Hex(maskedSvg));
+        if (maskedPng) {
+          page.addImage({
+            objectName,
+            altText: mark.alt,
+            data: `data:image/png;base64,${maskedPng.toString('base64')}`,
+            x: inch(mark.x),
+            y: inch(mark.y),
+            w: inch(mark.width),
+            h: inch(mark.height),
+          });
+          break;
+        }
+      }
       const png = image.descriptor.mime === 'image/svg+xml'
         ? rasterizedSvgs.get(sha256Hex(Buffer.from(image.bytes).toString('utf8')))
         : undefined;
@@ -220,11 +279,12 @@ function addMark(
       const rounding = mark.maskCircle || mark.maskShape === 'circle' || mark.maskShape === 'pill' ? { rounding: true } : {};
       const picture = { objectName, data, altText: mark.alt, ...rounding };
       if (mark.fit === 'cover') {
+        // PptxGenJS derives the source ratio from w/h before applying the sizing viewport.
         page.addImage({
           ...picture,
           x: inch(mark.x),
           y: inch(mark.y),
-          w: inch(mark.width),
+          w: inch(mark.height * image.descriptor.width / image.descriptor.height),
           h: inch(mark.height),
           sizing: { type: 'cover', w: inch(mark.width), h: inch(mark.height) },
         });
@@ -302,82 +362,6 @@ function addMark(
   }
 }
 
-function transitionXml(transition?: Slide['transition']) {
-  if (!transition || !['cut', 'fade', 'crossfade', 'push', 'wipe'].includes(transition.type)) return '';
-  const direction = { left: 'l', right: 'r', up: 'u', down: 'd' }[transition.direction ?? 'left'];
-  const speed = transition.durationMs < 350 ? 'fast' : transition.durationMs > 800 ? 'slow' : 'med';
-  const effect = transition.type === 'crossfade' ? 'fade' : transition.type;
-  const dir = effect === 'wipe' || effect === 'push' ? ` dir="${direction}"` : '';
-  return `<p:transition spd="${speed}" advClick="1"><p:${effect}${dir}/></p:transition>`;
-}
-
-type NativeTarget = { targetId: string; text: boolean };
-
-function timingXml(slide: Slide, slideXml: string, objects: ReadonlyMap<string, NativeTarget>) {
-  const motion = slide.motion;
-  if (!motion?.tracks.length) return { xml: '', native: 0 };
-  const targets = new Map<string, Array<{ id: string; text: boolean }>>();
-  for (const [, id, name] of slideXml.matchAll(/<p:cNvPr\s+id="(\d+)"\s+name="(sf-motion-\d+)"/gu)) {
-    const record = objects.get(name!);
-    if (!record) continue;
-    const list = targets.get(record.targetId) ?? [];
-    list.push({ id: id!, text: record.text });
-    targets.set(record.targetId, list);
-  }
-
-  const opacityCounts = new Map<string, number>();
-  for (const track of motion.tracks) {
-    if (track.property === 'opacity') opacityCounts.set(track.targetId, (opacityCounts.get(track.targetId) ?? 0) + 1);
-  }
-  const fadeTracks = motion.tracks.filter((track) => {
-    const [first, last] = track.keyframes;
-    return track.property === 'opacity' && opacityCounts.get(track.targetId) === 1 && targets.has(track.targetId) &&
-      !track.pathPoints && (track.repeat ?? 1) === 1 && (track.fill ?? 'both') === 'both' &&
-      track.keyframes.length === 2 && first?.offset === 0 && last?.offset === 1 &&
-      ((first.value === 0 && last.value === 1) || (first.value === 1 && last.value === 0));
-  });
-
-  const builds = new Set<string>();
-  let nextId = 3;
-  let native = 0;
-  function sequence(automatic: boolean, stages: NonNullable<Slide['motion']>['stages']) {
-    const effects: string[] = [];
-    const outer = nextId++;
-    const group = nextId++;
-    for (const stage of stages) {
-      for (const track of fadeTracks.filter(({ stageId, trigger }) => stageId === stage.id && trigger === stage.trigger)) {
-        native++;
-        const delay = track.delayMs + (stage.timeMs ?? 0);
-        const exit = track.keyframes[0]?.value === 1;
-        const duration = Math.max(1, track.durationMs);
-        for (const { id: spid, text } of targets.get(track.targetId)!) {
-          const effect = nextId++;
-          const firstChild = nextId++;
-          const secondChild = nextId++;
-          const set = exit ? secondChild : firstChild;
-          const anim = exit ? firstChild : secondChild;
-          if (text) builds.add(spid);
-          const nodeType = !automatic && effects.length === 0 ? 'clickEffect' : 'withEffect';
-          const target = `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`;
-          const visibility = `<p:set><p:cBhvr><p:cTn id="${set}" dur="1" fill="hold"><p:stCondLst><p:cond delay="${exit ? duration - 1 : 0}"/></p:stCondLst></p:cTn>${target}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="${exit ? 'hidden' : 'visible'}"/></p:to></p:set>`;
-          const fade = `<p:animEffect transition="${exit ? 'out' : 'in'}" filter="fade"><p:cBhvr><p:cTn id="${anim}" dur="${duration}"/>${target}</p:cBhvr></p:animEffect>`;
-          effects.push(`<p:par><p:cTn id="${effect}" presetID="10" presetClass="${exit ? 'exit' : 'entr'}" presetSubtype="0" fill="hold" grpId="0" nodeType="${nodeType}"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>${exit ? fade + visibility : visibility + fade}</p:childTnLst></p:cTn></p:par>`);
-        }
-      }
-    }
-    if (!effects.length) return '';
-    const onBegin = automatic ? '<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>' : '';
-    return `<p:par><p:cTn id="${outer}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/>${onBegin}</p:stCondLst><p:childTnLst><p:par><p:cTn id="${group}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${effects.join('')}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
-  }
-
-  const automatic = sequence(true, motion.stages.filter(({ trigger }) => trigger !== 'onClick'));
-  const clicks = motion.stages.filter(({ trigger }) => trigger === 'onClick').map((stage) => sequence(false, [stage]));
-  if (!native) return { xml: '', native };
-  const buildList = builds.size ? `<p:bldLst>${[...builds].map((spid) => `<p:bldP spid="${spid}" grpId="0"/>`).join('')}</p:bldLst>` : '';
-  const xml = `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${automatic}${clicks.join('')}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>${buildList}</p:timing>`;
-  return { xml, native };
-}
-
 async function preserveWorkbookZeros(zip: JSZip, chart: string, zeroCells: string[]) {
   // PptxGenJS 4 writes blanks for zero-valued cells in its single-level chart worksheet.
   const chartRels = await zip.file(`ppt/charts/_rels/${chart}.rels`)?.async('string');
@@ -439,7 +423,9 @@ function filteredSceneMarks(slide: Slide, scene: ExportSlide['scene']) {
   const grouped = slide.template?.id === 'chart_column' ? named : undefined;
   const trend = trendType(slide);
   const plot = targetBounds(scene).get('chart');
-  const nativeRows = plot && !trendChartUsesShapes(slide) &&
+  const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
+  const hasGranularChartMotion = [...animatedTargets].some((t) => t.startsWith('chart:'));
+  const nativeRows = plot && !trendChartUsesShapes(slide) && !hasGranularChartMotion &&
     (grouped || (trend && named) || (!named && slide.rows.length > 0 && !waterfallUsesShapes(slide)));
   const chartContainer = nativeRows && plot
     ? scene.marks.find((mark) =>
@@ -457,7 +443,6 @@ function filteredSceneMarks(slide: Slide, scene: ExportSlide['scene']) {
       && mark.align === 'end'
       && mark.bounds.y < plot.y + 80)
     : undefined;
-  const animatedTargets = new Set(slide.motion?.tracks.map(({ targetId }) => targetId));
   const table = !animatedTargets.has('table') ? scene.marks.find(({ tableGrid }) => tableGrid)?.tableGrid : undefined;
   const filtered = scene.marks.filter((mark) =>
     (mark.targetId !== 'chart' || !nativeRows || mark === chartContainer || mark === chartSource)
@@ -519,7 +504,13 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         }
       } else if (mark.kind === 'image') {
         const asset = resolve(mark.assetSha256);
-        if (asset?.descriptor.mime === 'image/svg+xml') {
+        const clipMask = asset && !mark.crop ? resolveImageClipMask(mark) : undefined;
+        if (clipMask && asset) {
+          const dataUri = `data:${asset.descriptor.mime};base64,${Buffer.from(asset.bytes).toString('base64')}`;
+          const svg = buildMaskedImageSvg(dataUri, mark.width, mark.height, clipMask, mark.fit === 'cover');
+          const key = sha256Hex(svg);
+          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height });
+        } else if (asset?.descriptor.mime === 'image/svg+xml') {
           const svg = Buffer.from(asset.bytes).toString('utf8');
           const key = sha256Hex(svg);
           if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height });
@@ -543,15 +534,30 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     page.background = { color: hex(scene.background) };
     const objects = new Map<string, NativeTarget>();
     nativeObjects.push(objects);
-    const nameObject = (targetId: string | undefined, text = false) => {
-      if (!targetId || !animatedTargets.has(targetId)) return undefined;
+    const morphKeys = new Set<string>([
+      ...(slide.transition?.type === 'morph' ? (slide.transition.sharedKeys ?? []) : []),
+      ...(views[index + 1]?.slide.transition?.type === 'morph' ? (views[index + 1]!.slide.transition!.sharedKeys ?? []) : []),
+    ]);
+    const morphCounts = new Map<string, number>();
+    const nameObject = (targetId: string | undefined, text = false, wipeDir?: 'left' | 'right' | 'up' | 'down', sharedKey?: string) => {
+      if (!targetId) return undefined;
+      const key = sharedKey && morphKeys.has(sharedKey) ? sharedKey : targetId;
+      if (morphKeys.has(key)) {
+        const count = morphCounts.get(key) ?? 0;
+        morphCounts.set(key, count + 1);
+        const morphName = count === 0 ? `!!${key}` : `!!${key}-${count}`;
+        if (animatedTargets.has(targetId)) objects.set(morphName, { targetId, text, wipeDir });
+        return morphName;
+      }
+      if (!animatedTargets.has(targetId)) return undefined;
       const name = 'sf-motion-' + objects.size;
-      objects.set(name, { targetId, text });
+      objects.set(name, { targetId, text, wipeDir });
       return name;
     };
     for (let i = 0; i < filtered.length; i++) {
       const mark = filtered[i]!;
-      const objectName = nameObject(mark.targetId, mark.kind === 'text');
+      const lineDir = mark.kind === 'line' ? (Math.abs(mark.x2 - mark.x1) >= Math.abs(mark.y2 - mark.y1) ? (mark.x2 >= mark.x1 ? 'right' : 'left') : (mark.y2 >= mark.y1 ? 'down' : 'up')) : undefined;
+      const objectName = nameObject(mark.targetId, mark.kind === 'text', lineDir, mark.sharedKey);
       if (isIconVectorMark(mark)) {
         const cluster = [mark];
         const firstBox = markBounds(mark);
@@ -677,16 +683,18 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
     if (denseSeriesCount) await applyChartStyles(zip, chart, denseSeriesCount);
   }
   let nativeTracks = 0;
+  const tracks: ExportTrackFidelity[] = [];
   for (const [index, { slide }] of views.entries()) {
-    const transition = transitionXml(slide.transition);
+    const transition = buildPptxTransitionXml(slide.transition);
     if (!transition && !slide.motion?.tracks.length) continue;
     const name = `ppt/slides/slide${index + 1}.xml`;
     const xml = await zip.file(name)?.async('string');
     if (!xml?.includes('</p:sld>')) throw new Error('PPTX slide XML could not be patched.');
-    const timing = timingXml(slide, xml, nativeObjects[index]!);
+    const timing = buildPptxTimingXml(slide, xml, nativeObjects[index]!);
     nativeTracks += timing.native;
+    tracks.push(...timing.tracks);
     if (!transition && !timing.xml) continue;
     zip.file(name, xml.replace('</p:sld>', transition + timing.xml + '</p:sld>'));
   }
-  return { bytes: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), nativeTracks };
+  return { bytes: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), nativeTracks, tracks };
 }

@@ -43,6 +43,22 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     createDeckCommandSchema.omit({ operation: true }), changeHints, (input) =>
       ok('Presentation created.', { deck: studio.execute({ operation: 'createDeck', ...input }) }));
 
+  tool('trash_deck', 'Move a presentation to the local workspace trash.',
+    z.strictObject({ ...revisionWrite }), destructiveHints,
+    ({ deckId, expectedRevision, requestId }) =>
+      ok('Presentation moved to trash.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'trashDeck' }]) }));
+
+  tool('restore_deck', 'Restore a trashed presentation.',
+    z.strictObject({ ...revisionWrite }), changeHints,
+    ({ deckId, expectedRevision, requestId }) =>
+      ok('Presentation restored.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'restoreDeck' }]) }));
+
+  tool('purge_deck', 'Permanently delete a trashed presentation and its revision history.',
+    z.strictObject({ deckId: z.uuid(), expectedRevision: z.number().int().positive(), requestId: reqId }),
+    { ...destructiveHints, idempotentHint: false },
+    ({ deckId, expectedRevision }) =>
+      ok('Presentation permanently deleted.', studio.purgeDeck(deckId, expectedRevision)));
+
   tool('create_slide', 'Insert a new slide into a presentation.',
     z.strictObject({ ...revisionWrite, slideId: z.uuid().optional(), afterId: z.uuid().optional(), template: templateChoiceSchema.optional() }),
     changeHints, ({ deckId, expectedRevision, requestId, slideId, afterId, template }) =>
@@ -113,10 +129,25 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     ({ deckId, expectedRevision, requestId, slideId, diagram }) =>
       ok('Diagram updated.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'updateDiagram', slideId, diagram }]) }));
 
-  tool('update_motion', 'Replace a slide timeline and optional transition.',
-    z.strictObject({ ...revisionWrite, slideId: z.uuid(), timeline: motionTimelineSchema, transition: transitionSchema.optional() }),
-    changeHints, ({ deckId, expectedRevision, requestId, slideId, timeline, transition }) => {
-      const cmds: unknown[] = [{ operation: 'updateMotion', slideId, motion: timeline }];
+  tool('update_motion', 'Replace a slide timeline (or auto-choreograph one) and optional transition.',
+    z.strictObject({
+      ...revisionWrite,
+      slideId: z.uuid(),
+      timeline: motionTimelineSchema.optional(),
+      autoChoreograph: z.enum(['cinema', 'subtle', 'energetic']).optional(),
+      trigger: z.enum(['onEnter', 'onClick']).optional(),
+      packetRepeat: z.number().int().min(1).max(5).optional(),
+      transition: transitionSchema.optional(),
+    }),
+    changeHints, ({ deckId, expectedRevision, requestId, slideId, timeline, autoChoreograph, trigger, packetRepeat, transition }) => {
+      if (!timeline && !autoChoreograph && !transition) {
+        throw new StudioError('invalid', 'Provide timeline, autoChoreograph, or transition.');
+      }
+      const cmds: unknown[] = [];
+      const effectiveTimeline = timeline ?? (autoChoreograph
+        ? studio.choreographSlide(deckId, slideId, { style: autoChoreograph, trigger, packetRepeat })
+        : undefined);
+      if (effectiveTimeline) cmds.push({ operation: 'updateMotion', slideId, motion: effectiveTimeline });
       if (transition) cmds.push({ operation: 'setTransition', slideId, transition });
       return ok('Timeline updated.', { deck: exec(deckId, expectedRevision, requestId, cmds) });
     });

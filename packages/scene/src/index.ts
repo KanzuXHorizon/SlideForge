@@ -1,4 +1,6 @@
 export type Rect = { x: number; y: number; width: number; height: number };
+export const editorialPhotoKey = 'artwork:photo';
+
 export type Point = { x: number; y: number };
 export type Matrix = readonly [number, number, number, number, number, number];
 export type TableGrid = Rect & {
@@ -38,6 +40,7 @@ export type Mark = (
   | { kind: 'text'; x: number; y: number; bounds: Rect; text: string; truncated?: true; fill: string; size: number; weight?: number; fontFamily?: 'sans' | 'serif' | 'mono'; letterSpacing?: number; tabularNums?: boolean; align?: 'start' | 'middle' | 'end'; opacity?: number }
 ) & {
   targetId?: string;
+  sharedKey?: string;
   allowOverlapGroup?: string;
   backgroundFill?: string;
   textRole?: 'cover' | 'heading' | 'body' | 'chart' | 'reference';

@@ -1,4 +1,4 @@
-import { waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
+import { chartKpiComposition, linkedStatisticValueKey, waterfallStages, type LocaleTag, type Slide } from '@slideforge/contracts';
 import { chartSeriesColor, chartSeriesDash, measureText, seriesRoleColor, wrapMeasuredText } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 import { verticalValueAxis } from './chart-axis.js';
@@ -9,9 +9,11 @@ import {
   formatMeasure,
   formatNum,
   formatPercentPoints,
+  hasPrefixedTarget,
   makeText,
   plotBox,
   resolveSlideTheme,
+  slideMotionTargets,
   type SlideThemeSpec,
 } from './shared.js';
 
@@ -95,7 +97,7 @@ function sourceAttributionMarks(slide: Slide, slot: Rect, theme: SlideThemeSpec,
 }
 
 function legendMarks(
-  series: ReadonlyArray<{ name: string; color?: string }>,
+  series: ReadonlyArray<{ name: string; color?: string; dash?: string }>,
   x: number,
   y: number,
   theme: SlideThemeSpec,
@@ -124,9 +126,9 @@ function legendMarks(
     }
     const cy = y + row * 34;
     if (trend) {
-      if (denseTrend) {
-        marks.push({ kind: 'line', x1: cx, x2: cx + 44, y1: cy - 7, y2: cy - 7,
-          stroke: color, strokeWidth: 4, strokeDasharray: chartSeriesDash(idx, series.length)?.join(' '), targetId: 'chart' });
+      if (denseTrend || s.dash) {
+        marks.push({ kind: 'line', x1: cx, x2: cx + (denseTrend ? 44 : 24), y1: cy - 7, y2: cy - 7,
+          stroke: color, strokeWidth: 4, strokeDasharray: s.dash ?? chartSeriesDash(idx, series.length)?.join(' '), targetId: 'chart' });
       } else {
         marks.push({ kind: 'rect', x: cx, y: cy - 9, width: 24, height: 4, radius: 2, fill: color, targetId: 'chart' });
       }
@@ -202,7 +204,9 @@ function compileColumnOrComparison(slide: Slide, slot: Rect, locale: LocaleTag, 
 
 function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rankedArrows: boolean, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
-  const { bg, marks } = plotBox(slot, theme, slide, 'chart');
+  const granularChart = hasPrefixedTarget(slideMotionTargets(slide), 'chart:');
+  const containerTarget = granularChart ? 'chart:container' : 'chart';
+  const { bg, marks } = plotBox(slot, theme, slide, containerTarget);
   const unit = slide.visualData?.valueUnit ?? '';
   const hasSource = Boolean(slide.visualData?.sourceLabel?.trim());
 
@@ -289,33 +293,39 @@ function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rank
   const barAreaX = slot.x + 280;
   const barAreaW = slot.width - 440;
   const baseline = barAreaX + barAreaW * (-min / span);
-  const rowH = Math.min(82, (slot.height - topReserve - 28) / Math.max(1, pairs.length));
-  marks.push({ kind: 'line', x1: baseline, y1: slot.y + topReserve, x2: baseline, y2: slot.y + topReserve + rowH * pairs.length, stroke: theme.muted, strokeWidth: 2, targetId: 'chart' });
+  const maxRowH = pairs.length <= 4 ? 116 : 82;
+  const availH = Math.max(120, slot.height - topReserve - 28);
+  const rowH = Math.min(maxRowH, availH / Math.max(1, pairs.length));
+  const blockH = rowH * pairs.length;
+  const startY = slot.y + topReserve + (pairs.length <= 4 ? Math.max(0, Math.round((availH - blockH) * 0.35)) : 0);
+  const barPad = Math.max(10, Math.round((rowH - Math.min(62, Math.max(16, rowH - 20))) / 2));
+  marks.push({ kind: 'line', x1: baseline, y1: startY, x2: baseline, y2: startY + blockH, stroke: theme.muted, strokeWidth: 2, targetId: containerTarget });
   pairs.forEach((p, idx) => {
-    const y = slot.y + topReserve + 4 + idx * rowH;
+    const barTarget = granularChart ? `chart:bar:${idx}` : 'chart';
+    const y = startY + 4 + idx * rowH;
     const center = y + rowH / 2 + 8;
     const w = (Math.abs(p.value) / span) * barAreaW;
     const bx = p.value >= 0 ? baseline : baseline - w;
     const color = p.value >= 0 ? theme.series[idx % theme.series.length]! : theme.muted;
-    marks.push(makeText(p.label, slot.x + 28, center, 24, { weight: 600, maxWidth: 236, fill: theme.ink, backgroundFill: bg, targetId: 'chart' }));
+    marks.push(makeText(p.label, slot.x + 28, center, 24, { weight: 600, maxWidth: 236, fill: theme.ink, backgroundFill: bg, targetId: barTarget }));
     if (w > 2) {
       if (rankedArrows && p.value > 0) {
         const tip = Math.min(24, w * 0.25);
         marks.push({
           kind: 'polygon',
-          points: [[bx, y + 10], [bx + w - tip, y + 10], [bx + w, y + rowH / 2], [bx + w - tip, y + rowH - 10], [bx, y + rowH - 10]],
+          points: [[bx, y + barPad], [bx + w - tip, y + barPad], [bx + w, y + rowH / 2], [bx + w - tip, y + rowH - barPad], [bx, y + rowH - barPad]],
           fill: color,
-          targetId: 'chart',
+          targetId: barTarget,
         });
       } else {
         marks.push({
-          kind: 'rect', x: bx, y: y + 10, width: w, height: rowH - 20,
-          radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 6, fill: color, barBase: baseline, targetId: 'chart',
+          kind: 'rect', x: bx, y: y + barPad, width: w, height: rowH - barPad * 2,
+          radius: theme.surfaceStyle === 'swiss-sharp' ? 0 : 6, fill: color, barBase: baseline, targetId: barTarget,
         });
       }
     }
     marks.push(makeText(formatNum(locale, p.value), slot.x + slot.width - 28, center, 24, {
-      align: 'end', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: 'chart',
+      align: 'end', weight: 700, tabularNums: true, fill: theme.ink, backgroundFill: bg, targetId: barTarget,
     }));
   });
   return marks;
@@ -324,15 +334,20 @@ function compileHorizontalBars(slide: Slide, slot: Rect, locale: LocaleTag, rank
 function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: boolean, theme: SlideThemeSpec): Mark[] {
   const { categories, series } = extractCategoriesAndSeries(slide, locale);
   const style = slide.chartStyle;
+  const chartKpi = chartKpiComposition(slide);
+  const linkedEndpoint = chartKpi?.placement === 'endpoint' ? chartKpi : undefined;
   const reference = style?.referenceLine;
   const unit = slide.visualData?.valueUnit;
   const { bg, marks } = plotBox(slot, theme, slide, 'chart');
   const showLegend = style?.showLegend ?? series.length > 1;
   const coloredSeries = series.map((item, index) => ({
     ...item,
-    color: item.color ?? (index === 0 ? style?.accent : undefined) ?? seriesRoleColor(theme, index, style?.focusSeriesIndex ?? undefined),
+    dash: chartKpi && series.length === 2 && index !== chartKpi.seriesIndex ? '10 7' : undefined,
+    color: chartKpi
+      ? (index === chartKpi.seriesIndex ? theme.accentAccessible : seriesRoleColor(theme, index, chartKpi.seriesIndex))
+      : item.color ?? (index === 0 ? style?.accent : undefined) ?? seriesRoleColor(theme, index, style?.focusSeriesIndex ?? undefined),
   }));
-  const sources = !style?.showEndLabels && coloredSeries.length <= 3 ? sourceAttributionMarks(slide, slot, theme, bg) : [];
+  const sources = (chartKpi || (!style?.showEndLabels && coloredSeries.length <= 3)) ? sourceAttributionMarks(slide, slot, theme, bg) : [];
   const source = sources[0];
   const legendWidth = source?.kind === 'text' ? source.bounds.x - slot.x - 60 : slot.width - 72;
   const legend = legendMarks(showLegend ? coloredSeries : [], slot.x + 36, slot.y + 42, theme, bg, { width: legendWidth, trend: true });
@@ -353,8 +368,16 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
     const current = last === categories.length - 1;
     return [{ index, last, value, current, text: `${item.name} · ${formatMeasure(locale, value, unit)}${current ? '' : ` (${categories[last]})`}` }];
   });
-  const labels = style?.showEndLabels ? endpoints : [];
-  const gutter = endpointGutter(labels.map(({ text }) => text), slot.width);
+  const labels = linkedEndpoint
+    ? endpoints.filter(({ index }) => index === linkedEndpoint.seriesIndex).map((point) => ({
+      ...point, text: linkedEndpoint.stat.label,
+    }))
+    : style?.showEndLabels ? endpoints : [];
+  const metric = linkedEndpoint && {
+    text: formatMeasure(locale, linkedEndpoint.value, unit),
+    sharedKey: linkedStatisticValueKey(linkedEndpoint.stat.id),
+  };
+  const gutter = endpointGutter(labels.map(({ text }) => text), slot.width, metric?.text);
   const lastCategoryWidth = Math.min(120, measureText(categories.at(-1) ?? '', 22, 400).width);
   const insetRight = Math.max(0, Math.ceil(lastCategoryWidth / 2) + 12 - 40 - gutter);
   const axis = verticalValueAxis({ ...slot, width: slot.width - gutter - insetRight }, y, height, min, max, locale, theme, bg);
@@ -385,8 +408,8 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
     const color = s.color;
     const focus = style?.focusSeriesIndex;
     const muted = focus != null && coloredSeries[focus] && focus !== si;
-    const opacity = muted ? 0.66 : 1;
-    const last = endpoints.find(({ index }) => index === si)?.last;
+    const opacity = muted && !chartKpi ? 0.66 : 1;
+    const last = labels.find(({ index }) => index === si)?.last;
     let segment: Array<{ x: number; y: number; index: number }> = [];
     const flush = () => {
       if (segment.length >= 2) {
@@ -396,11 +419,11 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
           marks.push({ kind: 'path', d: areaD, fill: color, opacity: 0.22 * opacity, bounds: plot, targetId: 'chart' });
         }
         marks.push({ kind: 'path', d, stroke: color, strokeWidth: focus === si ? 6 : 4, strokeLinejoin: 'round',
-          strokeLinecap: 'round', strokeDasharray: chartSeriesDash(si, coloredSeries.length)?.join(' '),
+          strokeLinecap: 'round', strokeDasharray: s.dash ?? chartSeriesDash(si, coloredSeries.length)?.join(' '),
           opacity, bounds: plot, targetId: 'chart' });
       }
       for (const pt of segment) {
-        const endLabel = pt.index === last && style?.showEndLabels;
+        const endLabel = pt.index === last;
         const radius = endLabel ? 9 : 6;
         marks.push({ kind: 'ellipse', x: pt.x - radius, y: pt.y - radius,
           width: 2 * radius, height: 2 * radius, fill: endLabel ? color : bg, stroke: color, strokeWidth: 3, opacity, targetId: 'chart' });
@@ -418,7 +441,10 @@ function compileLineOrArea(slide: Slide, slot: Rect, locale: LocaleTag, area: bo
     });
     flush();
   });
-  marks.push(...endpointMarks(labels.map(({ text, value, current }) => ({ text, current: current && categories.length > 1, y: axis.position(value) })),
+  marks.push(...endpointMarks(labels.map(({ text, value, current }) => ({
+    text, current: current && categories.length > 1, y: axis.position(value),
+    ...(metric && { color: theme.accentAccessible, metric }),
+  })),
     plot, gutter, theme, bg));
   return marks;
 }

@@ -83,10 +83,12 @@ export const diagramNodeSchema = z.strictObject({
 });
 
 export const diagramEdgeSchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/).optional(),
+  emphasis: z.literal('primary').optional(),
   from: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/),
   to: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/),
   label: shortLabel.optional(),
-});
+}).refine((edge) => !edge.emphasis || Boolean(edge.id), { message: 'Emphasized edges require a stable id.', path: ['id'] });
 
 export const tableDataSchema = z.strictObject({
   headers: z.array(shortLabel).min(1).max(tableLimits.columns),
@@ -108,7 +110,10 @@ export const diagramDataSchema = z.strictObject({
   nodes: z.array(diagramNodeSchema).max(32),
   edges: z.array(diagramEdgeSchema).max(64).optional(),
   rules: z.array(diagramRuleSchema).max(6).optional(),
-});
+}).refine(({ edges }) => {
+  const ids = edges?.flatMap(({ id }) => id ? [id] : []) ?? [];
+  return new Set(ids).size === ids.length;
+}, { message: 'Edge IDs must be unique within a diagram.', path: ['edges'] });
 
 export const timelineSegmentSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9:_-]{1,64}$/).optional(),

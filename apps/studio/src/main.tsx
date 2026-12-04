@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Deck, DeckSummary, LocaleTag, PresenterSnapshot } from '@slideforge/contracts';
-import { closePresenter, deckUrl, execute, getDeck, listDecks, sendPresenterAction, startSession } from './client';
+import { closePresenter, deckUrl, execute, getDeck, listDecks, purgeDeck, sendPresenterAction, startSession } from './client';
 import { Editor } from './editor';
 import { AudienceView, PresenterView } from './presentation';
 import { LocaleProvider, LocaleSwitcher, useLocale } from './locale';
@@ -42,6 +42,21 @@ function Library() {
     setError('');
     try {
       await execute({ operation: 'batch_commands', deckId: deck.id, expectedRevision: deck.revision, requestId: crypto.randomUUID(), commands: [{ operation }] });
+      await refreshLibrary();
+    } catch (error) {
+      setError(failure(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removePermanently(deck: DeckSummary) {
+    if (busy) return;
+    if (!window.confirm(t('Permanently delete "{title}"? This cannot be undone.', { title: deck.title }))) return;
+    setBusy(true);
+    setError('');
+    try {
+      await purgeDeck(deck.id, deck.revision);
       await refreshLibrary();
     } catch (error) {
       setError(failure(error));
@@ -126,9 +141,14 @@ function Library() {
             <span className="deck-card-link">{deck.title}</span>
             <div className="deck-card-meta">
               <span className="badge">{t('Revision {rev}', { rev: deck.revision })}</span>
-              <button className="secondary" type="button" disabled={busy}
-                aria-label={t('Restore {title}', { title: deck.title })}
-                onClick={() => { void changeTrash(deck, 'restoreDeck'); }}>{t('Restore presentation')}</button>
+              <div className="deck-card-actions">
+                <button className="secondary" type="button" disabled={busy}
+                  aria-label={t('Restore {title}', { title: deck.title })}
+                  onClick={() => { void changeTrash(deck, 'restoreDeck'); }}>{t('Restore presentation')}</button>
+                <button className="secondary" type="button" disabled={busy}
+                  aria-label={t('Delete {title} permanently', { title: deck.title })}
+                  onClick={() => { void removePermanently(deck); }}>{t('Delete permanently')}</button>
+              </div>
             </div>
           </li>)}
         </ul>}

@@ -142,6 +142,12 @@ export class DeckStore {
     this.db.prepare('INSERT INTO deck_history VALUES (?, ?, ?, ?, ?)').run(deck.id, deck.revision, history.cursor, history.parent, history.redo);
   }
 
+  purge(id: string) {
+    this.db.prepare('DELETE FROM command_receipts WHERE id = ?').run(id);
+    this.db.prepare('DELETE FROM deck_history WHERE id = ?').run(id);
+    this.db.prepare('DELETE FROM deck_revisions WHERE id = ?').run(id);
+  }
+
   close() {
     this.db.close();
   }

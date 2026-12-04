@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { MotionTimeline, MotionTrack, Slide } from '@slideforge/contracts';
+import type { MotionTimeline, MotionTrack, Slide, Transition } from '@slideforge/contracts';
+import { choreographSlide } from './client';
 import { useLocale } from './locale';
 
 const effects = {
@@ -9,18 +10,29 @@ const effects = {
   reveal: { property: 'clipProgress', from: 0, to: 1, label: 'Reveal' },
 } as const;
 const names: Record<string, string> = { title: 'Title', body: 'Body', chart: 'Chart', artwork: 'Artwork' };
+const transitionPresets: Record<'none' | 'morph' | 'fade' | 'push' | 'wipe' | 'cut', Transition> = {
+  none: { type: 'cut', easing: 'linear', durationMs: 0 },
+  cut: { type: 'cut', easing: 'linear', durationMs: 0 },
+  fade: { type: 'fade', easing: 'ease-out', durationMs: 400 },
+  push: { type: 'push', direction: 'left', easing: 'ease-out', durationMs: 380 },
+  wipe: { type: 'wipe', direction: 'right', easing: 'ease-out', durationMs: 340 },
+  morph: { type: 'morph', easing: 'ease-in-out', durationMs: 650 },
+};
 
-export function MotionPanel({ slide, disabled, time, seek, save }: {
+export function MotionPanel({ deckId, slide, disabled, time, seek, save, setTransition }: {
+  deckId: string;
   slide: Slide;
   disabled: boolean;
   time: number | undefined;
   seek: (time: number | undefined) => void;
   save: (motion: MotionTimeline) => Promise<unknown>;
+  setTransition: (transition: Transition) => Promise<unknown>;
 }) {
   const { t } = useLocale();
   const [target, setTarget] = useState('title');
   const [effect, setEffect] = useState<keyof typeof effects>('fade');
   const [duration, setDuration] = useState('400');
+  const [choreoBusy, setChoreoBusy] = useState(false);
   const stages = slide.motion?.stages ?? [];
   const tracks = slide.motion?.tracks ?? [];
   const entry = stages.find(({ trigger }) => trigger === 'onEnter');
@@ -44,8 +56,53 @@ export function MotionPanel({ slide, disabled, time, seek, save }: {
     await save({ stages: entry ? stages : [...stages, stage], tracks: [...tracks, track] });
   }
 
+  async function autoChoreograph(style: 'cinema' | 'subtle' | 'energetic') {
+    if (disabled || choreoBusy) return;
+    setChoreoBusy(true);
+    try {
+      const timeline = await choreographSlide(deckId, slide.id, { style });
+      await save(timeline);
+    } finally {
+      setChoreoBusy(false);
+    }
+  }
+
+  const transitionValue = slide.transition?.type ?? 'none';
+
   return <details className="motion-details">
     <summary>{t("Motion preview")}</summary>
+    <div className="motion-fields">
+      <label>{t('Slide transition')}
+        <select disabled={disabled} value={transitionValue} onChange={(event) => {
+          const next = event.target.value as keyof typeof transitionPresets;
+          if (Object.hasOwn(transitionPresets, next)) {
+            void setTransition(transitionPresets[next]);
+          }
+        }}>
+          <option value="none">{t('None')}</option>
+          <option value="morph">{t('Morph')}</option>
+          <option value="fade">{t('Fade')}</option>
+          <option value="push">{t('Push')}</option>
+          <option value="wipe">{t('Wipe')}</option>
+          <option value="cut">{t('Cut')}</option>
+        </select>
+      </label>
+      <div>
+        <div className="audit-meta">{t('Auto-choreograph')}</div>
+        <div className="audit-badges">
+          {([
+            ['cinema', 'Cinema'],
+            ['subtle', 'Subtle'],
+            ['energetic', 'Energetic'],
+          ] as const).map(([style, label]) => (
+            <button key={style} type="button" className="secondary" disabled={disabled || choreoBusy}
+              onClick={() => { void autoChoreograph(style); }}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
     {tracks.length > 0 && <>
       <label>{t('Preview time')}
         <input type="range" min={0} max={end} step={1} value={time ?? end}

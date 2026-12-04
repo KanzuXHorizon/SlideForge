@@ -11,6 +11,16 @@ export const exportRequestSchema = z.strictObject({
 });
 
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
+export type ExportTrackFidelity = {
+  slideId: string;
+  stageId: string;
+  trackId: string;
+  targetId: string;
+  presetId: string;
+  property: string;
+  status: 'native' | 'approximated' | 'static';
+  reason?: string;
+};
 export type ExportFidelity = {
   format: ExportRequest['format'] | 'slideforge';
   revision: number;
@@ -18,5 +28,6 @@ export type ExportFidelity = {
   slides: Array<{ id: string; frames: number }>;
   notesIncluded: boolean;
   diagnostics: string[];
+  tracks?: ExportTrackFidelity[];
 };
 export type LocalExport = { bytes: Uint8Array; mimeType: string; extension: string; fidelity: ExportFidelity };

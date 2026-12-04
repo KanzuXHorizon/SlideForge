@@ -46,12 +46,13 @@ export function planGroups(template: TemplateChoice, items: readonly SmartItem[]
     return { groups: [] as Group[], bottom: top, canFit: true };
   }
   const { maxItems } = describeTemplate(template.id);
-  const { columns, decoration } = arrangement(template, items.length);
+  const { columns: rawColumns, decoration } = arrangement(template, items.length);
+  const isBento = layout === 'bento' && !hasChart && items.length >= 2 && items.length <= 5;
+  const isOpenMetaphor = layout === 'open-metaphor' && !hasChart && items.length <= 4;
+  const columns = isOpenMetaphor ? Math.max(1, items.length) : rawColumns;
   const width = (gridWidth - (columns - 1) * columnGap) / columns;
   const groups: Group[] = [];
   const hasMarker = ['bullet', 'number', 'check'].includes(decoration);
-  const isBento = layout === 'bento' && !hasChart && items.length >= 2 && items.length <= 5;
-  const isOpenMetaphor = layout === 'open-metaphor' && !hasChart && items.length <= 4;
 
   if (isBento) {
     const startY = Math.max(top + 16, 296);
@@ -136,10 +137,14 @@ export function planGroups(template: TemplateChoice, items: readonly SmartItem[]
   if (!hasChart && items.length > 0 && items.length <= columns) {
     const probe = measureRow(items, 0, top);
     const rowHeight = probe[0]?.height ?? 0;
-    const room = Math.max(0, 920 - (top + 16) - rowHeight);
-    y = Math.max(top + 16, Math.round((top + 16 + room * 0.38) / 8) * 8);
-    groups.push(...measureRow(items, 0, y));
-    y += rowHeight + columnGap;
+    const availH = Math.max(0, 920 - (top + 16));
+    const targetHeight = !hasMarker && !isOpenMetaphor
+      ? Math.min(availH, Math.min(340, Math.max(rowHeight, Math.round((availH * 0.56) / 8) * 8)))
+      : rowHeight;
+    const room = Math.max(0, availH - targetHeight);
+    y = Math.max(top + 16, Math.round((top + 16 + room * 0.34) / 8) * 8);
+    groups.push(...measureRow(items, 0, y).map((group) => ({ ...group, height: targetHeight })));
+    y += targetHeight + columnGap;
   } else {
     for (let start = 0; start < items.length; start += columns) {
       const row = measureRow(items.slice(start, start + columns), start, y);
