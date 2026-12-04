@@ -416,3 +416,9 @@ PowerPoint rendered 350 slides from 83 distinct local decks. Independent review 
 
 - Added an Illustrated Explainer style-selection rule and an SVG/media/motion workflow to both slide-authoring mirrors. The guide keeps editable text separate, distinguishes an imported SVG asset from independently editable scene parts, and requires explicit PowerPoint fidelity evidence before claiming native animation. No engine/template implementation was needed for the illustrated reference direction.
 - `node scripts/audit-kit.mjs` PASS (starter contracts only); `node scripts/preflight.mjs` PASS (starter-kit preflight only); `pnpm test:architecture` PASS (1/1). No rendered-slide or product-level export check was run for this documentation-only slice.
+
+## 4 December 2026 · Preview command reliability
+
+- The failed draft preview was caused by an authoring payload using `templateId` on `switchTemplate`; the canonical strict command requires `template: { id }`, with `setSlideLayout` as a separate operation. A valid canonical preview succeeded immediately, so no renderer/service defect was reproduced. MCP tool guidance and mirrored slide-editing instructions now show the canonical shape and prescribe schema-vs-render diagnosis before retries.
+- Added a protocol regression proving `preview_commands` can render a template switch to PNG while leaving the saved revision unchanged. `pnpm build` PASS; `pnpm test:mcp` PASS (11/11); skill contracts PASS (5/5); `pnpm test:architecture` PASS (1/1); `pnpm lint` PASS; preflight PASS; audit-kit PASS. Final Vietnamese deck revision 5 validates with zero diagnostics and its exported PNG was visually inspected.
+- This is a focused working-tree verification, not a full release checkpoint. Review record: [preview-command reliability](reviews/preview-command-reliability.md).

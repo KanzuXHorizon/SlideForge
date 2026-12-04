@@ -115,7 +115,7 @@ export function registerReadTools(
         preflight: studio.preflightDeck(deckId, revision, locales?.[0]),
       }));
 
-  tool('preview_commands', 'Dry-run a typed command batch without changing the deck. Supply renderSlideId and previewFormat="png" to inspect a proposal before committing.',
+  tool('preview_commands', 'Dry-run a typed command batch without changing the deck. Use canonical command shapes; for template changes pass {operation:"switchTemplate",slideId,template:{id:"image"}}, then {operation:"setSlideLayout",slideId,layout:"photo-split-left"}. Supply renderSlideId and previewFormat="png" to inspect before committing.',
     batchCommandSchema.omit({ operation: true }).extend({
       renderSlideId: z.uuid().optional(),
       locale: localeTagSchema.optional(),

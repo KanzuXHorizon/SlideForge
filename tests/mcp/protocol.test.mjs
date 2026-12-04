@@ -216,6 +216,15 @@ test('SDK renders the requested locale and validates exactly the requested revis
     assert.equal(current.ok, false);
     assert.ok(current.critique.issues.some(({ code }) => code === 'MISSING_DATA'));
     assert.equal((await call('list_templates', {})).templates.find(({ id }) => id === 'stackDiagram').itemLimitsByLayout['priority-focus'], 5);
+    const templatePreview = await call('preview_commands', {
+      deckId, expectedRevision: current.revision, requestId: 'snapshot-template-preview',
+      renderSlideId: slideId, previewFormat: 'png',
+      commands: [{ operation: 'switchTemplate', slideId, template: { id: 'image' } }],
+    });
+    assert.equal(templatePreview.slides[0].quality.ok, true);
+    assert.equal(templatePreview.artifact.mimeType, 'image/png');
+    assert.equal(templatePreview.artifact.fidelity.revision, current.revision);
+    assert.equal((await call('get_deck', { deckId })).deck.revision, current.revision);
     const preview = await call('preview_commands', {
       deckId, expectedRevision: current.revision, requestId: 'snapshot-layout-preview',
       renderSlideId: slideId, locale: 'en-US',
