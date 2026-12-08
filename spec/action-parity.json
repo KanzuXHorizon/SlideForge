@@ -373,6 +373,13 @@
       "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
     },
     {
+      "operation": "autoChoreograph",
+      "mcpTool": "batch_commands",
+      "uiSurface": "editor/library/presenter as applicable",
+      "scope": "deck",
+      "verification": "actual UI and MCP command/result parity + persisted state or job/session result + permission and invalid-input checks"
+    },
+    {
       "operation": "setTransition",
       "mcpTool": "batch_commands",
       "uiSurface": "editor/library/presenter as applicable",

@@ -1481,14 +1481,14 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
       const titleText = item.title.trim();
       const showTitle = Boolean(titleText) && titleText.toLowerCase() !== badge.toLowerCase();
       const titleLines = showTitle ? wrapMeasuredText(titleText, w - 72, 34, 700).slice(0, 2) : [];
-      const bodyLines = item.body.trim() ? wrapMeasuredText(item.body, w - 72, 30, 400).slice(0, 4) : [];
+      const bodyLines = item.body.trim() ? wrapMeasuredText(item.body, w - 72, 30, 400).slice(0, 5) : [];
       const topOffset = badge ? 124 : 56;
       const afterTitle = titleLines.length ? topOffset + (titleLines.length - 1) * 44 + 52 : topOffset;
       const bottomOffset = bodyLines.length ? afterTitle + (bodyLines.length - 1) * 44 + 16 : afterTitle;
       return { item, badge, showTitle, titleLines, bodyLines, topOffset, bottomOffset };
     });
     const maxBottom = Math.max(180, ...cardLayouts.map((c) => c.bottomOffset));
-    const boxH = Math.min(400, Math.min(slot.height - 24, Math.max(220, maxBottom + 44)));
+    const boxH = Math.min(slot.height - 24, Math.max(220, maxBottom + 44));
     const boxY = slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.35));
     const radius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
     const insetX = Math.min(12, Math.floor(radius * 0.6));
@@ -1549,7 +1549,7 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
         contentY = (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : contentY) + 52;
       }
       if (item.body.trim()) {
-        marks.push(...wrapTextLines(item.body, x + 36, contentY, w - 72, 30, 44, 4, {
+        marks.push(...wrapTextLines(item.body, x + 36, contentY, w - 72, 30, 44, 5, {
           fill: theme.ink, backgroundFill: fill, targetId: 'diagram', textRole: 'body',
         }));
       }
@@ -1565,9 +1565,10 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
   const neutralPad = 36;
   const neutralTitleBaseline = accessories ? 124 : 68;
   const neutralTitleRows = compareNeutral ? Math.min(2, Math.max(1, ...list.map(({ title }) => wrapMeasuredText(title, w - neutralPad * 2, 34, 700).length))) : 1;
-  const neutralBodyRows = compareNeutral ? Math.min(4, Math.max(1, ...list.map(({ body }) => wrapMeasuredText(body, w - neutralPad * 2, 35, 400).length))) : 1;
   const neutralBodyBaseline = neutralTitleBaseline + (neutralTitleRows - 1) * 44 + 60;
-  const boxH = compareNeutral ? neutralBodyBaseline + (neutralBodyRows - 1) * 46 + 48 : slot.height;
+  const maxNeutralBodyLines = compareNeutral ? Math.min(6, Math.max(4, Math.floor((slot.height - neutralBodyBaseline - 48) / 46) + 1)) : 4;
+  const neutralBodyRows = compareNeutral ? Math.min(maxNeutralBodyLines, Math.max(1, ...list.map(({ body }) => wrapMeasuredText(body, w - neutralPad * 2, 35, 400).length))) : 1;
+  const boxH = compareNeutral ? Math.min(slot.height, neutralBodyBaseline + (neutralBodyRows - 1) * 46 + 48) : slot.height;
   const boxY = compareNeutral ? slot.y + Math.max(0, Math.round((slot.height - boxH) * 0.35)) : slot.y;
   const neutralRadius = theme.surfaceStyle === 'swiss-sharp' ? 0 : theme.radius;
   const neutralInsetX = Math.min(12, Math.floor(neutralRadius * 0.6));
@@ -1625,7 +1626,10 @@ function compileColumnsDiagram(slide: Slide, slot: Rect, locale: LocaleTag, vari
     const lastTitle = titleLines.at(-1);
     const bodyY = compareNeutral ? boxY + neutralBodyBaseline : (lastTitle && lastTitle.kind === 'text' ? lastTitle.y : boxY + topOffset) + 52;
     const bodySize = compareNeutral ? 35 : 24;
-    marks.push(...wrapTextLines(item.body, x + (compareNeutral ? neutralPad : 24), bodyY, w - (compareNeutral ? neutralPad * 2 : 48), bodySize, compareNeutral ? 46 : 34, 4, {
+    const bodyLineH = compareNeutral ? 46 : 34;
+    const defaultMaxLines = Math.max(4, Math.floor((boxY + boxH - bodyY - 24) / bodyLineH) + 1);
+    const bodyMaxLines = compareNeutral ? maxNeutralBodyLines : defaultMaxLines;
+    marks.push(...wrapTextLines(item.body, x + (compareNeutral ? neutralPad : 24), bodyY, w - (compareNeutral ? neutralPad * 2 : 48), bodySize, bodyLineH, bodyMaxLines, {
       fill: compareNeutral ? theme.ink : subTxt, backgroundFill: compareNeutral ? theme.surface : fill, targetId: 'diagram', textRole: bodySize >= 28 ? 'body' : 'chart',
     }));
   });

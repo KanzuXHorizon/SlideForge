@@ -105,7 +105,9 @@
     "compare-clean",
     "before-after",
     "visual-before-after",
-    "priority-focus"
+    "priority-focus",
+    "blank",
+    "freeform"
   ],
   "templateCount": 90,
   "iconCount": 2151,
@@ -194,6 +196,7 @@
     "copywriting",
     "design-principles",
     "diagrams-and-flows",
+    "editorial-beats",
     "export-fidelity",
     "icons",
     "images-and-assets",
@@ -348,7 +351,7 @@
       "id": "textgrid_carousel",
       "role": "visual",
       "title": "Media Carousel",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -360,7 +363,7 @@
       "id": "textgrid_photos",
       "role": "visual",
       "title": "Image + Text Grid",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -387,7 +390,7 @@
       "id": "collage",
       "role": "visual",
       "title": "Photo Collage",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -433,7 +436,7 @@
       "id": "product_laptop",
       "role": "visual",
       "title": "Device Mockup",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -604,7 +607,9 @@
       "supportedLayouts": [
         "default",
         "split-left",
-        "split-right"
+        "split-right",
+        "chart-kpi-lead",
+        "chart-kpi-endpoint"
       ]
     },
     {
@@ -871,7 +876,7 @@
       "id": "contactus",
       "role": "visual",
       "title": "Contact Slide",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -883,7 +888,7 @@
       "id": "long_bio",
       "role": "visual",
       "title": "Profile Bio",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -895,7 +900,7 @@
       "id": "logogrid",
       "role": "visual",
       "title": "Logo Grid",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -907,7 +912,7 @@
       "id": "team",
       "role": "visual",
       "title": "Team Grid",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -931,7 +936,7 @@
       "id": "video",
       "role": "visual",
       "title": "Video Poster",
-      "whenToUse": "Image-led narratives, screenshots, team profiles, or collages (`image`, `textgrid_photos`, `collage`, `product_laptop`) backed by local assets.",
+      "whenToUse": "Image-led narratives, screenshots, circular team portraits, or multi-image mosaics (`image`, `textgrid_photos`, `collage`, `team`, `product_laptop`) backed by local assets (`items[].imageAssetSha256`, `items[].imageMask`, or `reference.images`) and 7 geometric masks.",
       "avoidWhen": "Inserting irrelevant decorative stock placeholders.",
       "supportedLayouts": [
         "default",
@@ -1043,7 +1048,9 @@
       "whenToUse": "Freeform element canvas (`authoring`) only when semantic templates cannot express an art-directed composition.",
       "avoidWhen": "Reusable structured slides where layout constraints prevent overlap and overflow.",
       "supportedLayouts": [
-        "default"
+        "default",
+        "blank",
+        "freeform"
       ]
     },
     {

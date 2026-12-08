@@ -19,6 +19,36 @@ function stableHash(slide: Slide) {
   return createHash('sha256').update(JSON.stringify([slide.title, slide.body])).digest('hex');
 }
 
+function pruneOrphanedMotionTracks(slide: Slide) {
+  if (!slide.motion?.tracks.length) return;
+  const validItems = new Set((slide.items ?? []).map((item) => 'item:' + item.id));
+  const validDiagramNodes = new Set([
+    ...(slide.visualData?.diagram?.nodes ?? []).map((n) => 'diagram:node:' + n.id),
+    ...(slide.items ?? []).map((item) => 'diagram:node:' + item.id),
+  ]);
+  const removedTrackIds = new Set<string>();
+  const keptTracks = slide.motion.tracks.filter((track) => {
+    const isOrphanedItem = track.targetId.startsWith('item:') && !validItems.has(track.targetId);
+    const isOrphanedNode = track.targetId.startsWith('diagram:node:') && !validDiagramNodes.has(track.targetId);
+    if (isOrphanedItem || isOrphanedNode) {
+      removedTrackIds.add(track.id);
+      return false;
+    }
+    return true;
+  });
+  if (!removedTrackIds.size) return;
+  for (const track of keptTracks) {
+    if (track.dependsOn && removedTrackIds.has(track.dependsOn)) delete track.dependsOn;
+  }
+  const activeStageIds = new Set(keptTracks.map((track) => track.stageId));
+  const keptStages = slide.motion.stages.filter((stage) => activeStageIds.has(stage.id));
+  if (keptTracks.length === 0) {
+    delete slide.motion;
+  } else {
+    slide.motion = { stages: keptStages, tracks: keptTracks };
+  }
+}
+
 function applyDeckOrSectionCommand(draft: Deck, command: SlideCommand): boolean {
   switch (command.operation) {
     case 'updateReportSource':
@@ -172,6 +202,7 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
         break;
       case 'updateDiagram':
         slide.visualData = { ...slide.visualData, diagram: command.diagram };
+        pruneOrphanedMotionTracks(slide);
         break;
       case 'updateNotes':
         slide.notes = command.notes;
@@ -207,6 +238,7 @@ export function editDeck(deck: Deck, commands: ReadonlyArray<SlideCommand>): Dec
       }
       case 'updateSmartItems':
         slide.items = command.items;
+        pruneOrphanedMotionTracks(slide);
         break;
       case 'updateVisualData':
         slide.visualData = command.visualData;

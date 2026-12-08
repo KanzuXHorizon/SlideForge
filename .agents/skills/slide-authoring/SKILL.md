@@ -39,7 +39,7 @@ Run this thinking pass first:
 2. **Discover & initialize in parallel**: Call `get_context`, `search_icons` (for needed concepts), and `create_deck` (use `includeCover: false` in `generate_deck` only if generating from outline without a cover) in one turn.
 3. **Batch compose atomically**: Build the whole deck in 1–2 `batch_commands` calls with `expectedRevision` and a unique `requestId` (`[A-Za-z0-9_-]{1,80}`). Always supply `notes` and a `brand` / `master` configuration when appropriate.
 4. **Review every rendered slide**: Call `validate_deck` for technical checks. Request a PNG for each slide with `format: "png"`, `slideIds: [id]`, and `inlinePreview: true`. Open the PNG resource if needed. Review the images at projection scale and together in deck order. Record each slide's takeaway, first visual focal point, and any defect before final export. Apply this gate to small decks and smoke tests as well. See `visual-quality.md`.
-5. **Bounded repair & deliver**: Fix any issue with up to 3 targeted repair passes (`preview_commands` with `renderSlideId` to compare variants safely, then `batch_commands` / `repair_slide`), re-validate, and deliver via `export_deck` or `create_backup`. Use `artifact.localPath` when present. Otherwise retrieve the linked artifact in the same server session and save it via the host before sharing.
+5. **Bounded repair & deliver**: Fix any issue with up to 3 targeted repair passes (`preview_commands` with `renderSlideId` to compare variants safely, then `batch_commands` / `repair_slide`), re-validate, and deliver via `export_deck` or `create_backup` (pass `outputPath` over `stdio` to write directly to disk, or use `artifact.localPath` / retrieve the linked artifact in the same server session).
 
 ## Mandatory 10-Stage Workflow
 
@@ -145,9 +145,9 @@ Pass `validate_deck` cleanly on the first pass by respecting these exact engine 
 
 ## Cinema Motion Choreography (Default for Rich Decks)
 
-After visual inspection passes, elevate static decks into synchronized multi-layer cinema presentations (PowerPoint native Morph/MotionPath/Wipe + 60fps HTML WAAPI) in 1 MCP call per content slide:
-- Call `update_motion` with `autoChoreograph: "cinema"` (or `"subtle"` / `"energetic"`) and `trigger: "onEnter"` (or `"onClick"` for step-by-step talks). Leave cover titles (`title`) without entry transitions; link related sequential slides with `transition: { type: "morph", durationMs: 850, easing: "ease-in-out", sharedKeys: ["title"] }`.
-- `hub_and_spoke` and `cycle_diagram` auto-generate hub zoom-in, outward connector wipes, glowing signal packets gliding hub → spoke, and staggered spoke reveals; `chart_bar` auto-staggers left-to-right bar growth; card/step slides auto-stagger item entrances.
+After visual inspection passes, elevate static decks into synchronized multi-layer cinema presentations (PowerPoint native Morph/MotionPath/Wipe + 60fps HTML WAAPI) atomically across all slides in 1 `batch_commands` call—or 1 `update_motion` call per slide:
+- Batch `{ "operation": "autoChoreograph", "slideId": "<uuid>", "style": "cinema", "trigger": "onEnter", "transition": { "type": "morph", "durationMs": 850, "easing": "ease-in-out", "sharedKeys": ["title"] } }` inside `batch_commands` (or call `update_motion` with `autoChoreograph: "cinema"` / `"subtle"` / `"energetic"`). Leave cover titles (`title`) without entry transitions; link related sequential slides with `sharedKeys: ["title"]`.
+- `hub_and_spoke` and `cycle_diagram` auto-generate hub zoom-in, outward connector wipes, glowing signal packets gliding hub → spoke, and staggered spoke reveals; `chart_bar` auto-staggers left-to-right bar growth; card/step slides and freeform `authoring` shape grids auto-stagger item/shape entrances.
 
 ## On-Demand Deep-Dive References (Load Only When Needed)
 
@@ -157,6 +157,7 @@ After visual inspection passes, elevate static decks into synchronized multi-lay
 | `charts` | Building multi-series `chart_*`, `xygraph`, `heatmap`, `radar`, `boxplot`, `histogram`, or `compare_horizontal_bars` |
 | `diagrams-and-flows` | Building `flow_chart`, `architecture`, `timeline`, `vennDiagram`, `cycle_diagram`, `gears`, `puzzle`, or `hub_and_spoke` |
 | `design-principles` + `images-and-assets` + `export-fidelity` | Choosing an editorial illustration direction, placing vector artwork, animating its semantic parts, or checking PowerPoint fidelity |
+| `editorial-beats` | Crafting beat-by-beat narrative slides (split dialogue grids, 3-step narrative + mockup splits, lush photo choice grids, or luxury shadowed stage covers) |
 | `brand-and-masters` + `images-and-assets` + `export-fidelity` | Configuring `primaryLogoSha256`/`darkLogoSha256`, cropping photos, or checking PPTX/PDF/HTML fidelity limits |
 | `slide-editing` | Modifying an existing deck with `locked` elements or `slidePlaceholder` drafts |
 | `presentation-planning` + `copywriting` + `speaker-notes` + `design-principles` + `typography` + `themes-and-colors` + `layout-selection` + `component-catalog` + `icons` + `visual-quality` + `anti-patterns` + `examples` | Optional detailed explanations, anti-yapping copy budgets, and 14 golden JSON recipes (`slideforge://skills/example-<slug>`) |

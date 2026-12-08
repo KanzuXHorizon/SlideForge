@@ -33,6 +33,7 @@ const REQUIRED_DOCS = [
   'speaker-notes.md',
   'visual-quality.md',
   'export-fidelity.md',
+  'editorial-beats.md',
   'anti-patterns.md',
   'examples/README.md',
 ];

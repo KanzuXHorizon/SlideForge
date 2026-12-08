@@ -141,7 +141,7 @@ const archetypeGuidance: Record<TemplateArchetype, Pick<TemplateDefinition, 'whe
   classic: {
     whenToUse: 'Freeform element canvas (`authoring`) only when semantic templates cannot express an art-directed composition.',
     avoidWhen: 'Reusable structured slides where layout constraints prevent overlap and overflow.',
-    supportedLayouts: ['default'],
+    supportedLayouts: ['default', 'blank', 'freeform'],
     dataFields: ['title', 'body', 'shapes'],
     copyBudgets: { titleChars: 80, bodyChars: 180, maxWords: 90 },
   },
@@ -195,6 +195,11 @@ const templateOverrides: Partial<Record<TemplateChoice['id'], Partial<TemplateDe
     copyBudgets: { titleChars: 80, bodyChars: 140, itemTitleChars: 48, itemBodyChars: 110, maxWords: 85 },
     engineNotes: [
       'layout: "bento" activates asymmetric hero spans for 2 to 5 items (item 0 is the hero span).',
+    ],
+  },
+  authoring: {
+    engineNotes: [
+      'Omits the default canvas placeholder automatically whenever shapes, items, or images are authored, or when layout is "blank" or "freeform".',
     ],
   },
   textgrid_vertical_icons: {

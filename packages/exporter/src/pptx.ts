@@ -136,14 +136,28 @@ function buildIconClusterSvg(cluster: Mark[]) {
   return { minX, minY, width, height, svg };
 }
 
-type ImageClipMask = { kind: 'arch' | 'diamond' | 'hexagon' } | { kind: 'rounded'; radius: number };
+type ImageClipMask = { kind: 'arch' | 'diamond' | 'hexagon' };
+type NativeImageGeometry = { prst: 'roundRect'; adj: number };
+type PicGeomPatch = { objectName: string; restoreName: boolean; cleanName: string; prst: 'roundRect'; adj: number };
 
 function resolveImageClipMask(mark: Extract<Mark, { kind: 'image' }>): ImageClipMask | undefined {
   if (mark.maskShape === 'arch' || mark.maskShape === 'diamond' || mark.maskShape === 'hexagon') {
     return { kind: mark.maskShape };
   }
-  if (!mark.maskCircle && mark.maskShape !== 'circle' && mark.maskShape !== 'pill' && (mark.maskRadius ?? 0) > 0) {
-    return { kind: 'rounded', radius: mark.maskRadius! };
+  return undefined;
+}
+
+function resolveNativeImageGeometry(mark: Extract<Mark, { kind: 'image' }>): NativeImageGeometry | undefined {
+  if (mark.maskCircle || mark.maskShape === 'circle' || mark.maskShape === 'arch' || mark.maskShape === 'diamond' || mark.maskShape === 'hexagon') {
+    return undefined;
+  }
+  if (mark.maskShape === 'pill') {
+    return { prst: 'roundRect', adj: 50_000 };
+  }
+  if ((mark.maskRadius ?? 0) > 0) {
+    const minDim = Math.max(1, Math.min(mark.width, mark.height));
+    const adj = Math.round(Math.min(50_000, Math.max(0, (mark.maskRadius! * 100_000) / minDim)));
+    return { prst: 'roundRect', adj };
   }
   return undefined;
 }
@@ -158,10 +172,7 @@ function buildMaskedImageSvg(
   const w = Math.max(4, Math.round(width));
   const h = Math.max(4, Math.round(height));
   let shapeXml: string;
-  if (mask.kind === 'rounded') {
-    const r = Math.min(mask.radius, w / 2, h / 2);
-    shapeXml = `<rect x="0" y="0" width="${w}" height="${h}" rx="${r}" ry="${r}"/>`;
-  } else if (mask.kind === 'arch') {
+  if (mask.kind === 'arch') {
     const rx = w / 2;
     const ry = Math.min(w / 2, h * 0.48);
     shapeXml = `<path d="M 0 ${h} L 0 ${ry} A ${rx} ${ry} 0 0 1 ${w} ${ry} L ${w} ${h} Z"/>`;
@@ -200,6 +211,7 @@ function addMark(
   resolve: (id: string) => AssetBlob | undefined,
   rasterizedSvgs: ReadonlyMap<string, Buffer>,
   objectName?: string,
+  picPatches?: PicGeomPatch[],
 ) {
   switch (mark.kind) {
     case 'ellipse':
@@ -276,8 +288,22 @@ function addMark(
       const data = png
         ? `data:image/png;base64,${png.toString('base64')}`
         : `data:${image.descriptor.mime};base64,${Buffer.from(image.bytes).toString('base64')}`;
-      const rounding = mark.maskCircle || mark.maskShape === 'circle' || mark.maskShape === 'pill' ? { rounding: true } : {};
-      const picture = { objectName, data, altText: mark.alt, ...rounding };
+      const nativeGeom = resolveNativeImageGeometry(mark);
+      const rounding = mark.maskCircle || mark.maskShape === 'circle' ? { rounding: true } : {};
+      let picObjectName = objectName;
+      if (nativeGeom && picPatches) {
+        const idx = picPatches.length;
+        const restoreName = !picObjectName;
+        if (!picObjectName) picObjectName = `__sf_pic_geom_${idx}__`;
+        picPatches.push({
+          objectName: picObjectName,
+          restoreName,
+          cleanName: `Image ${idx + 1}`,
+          prst: nativeGeom.prst,
+          adj: nativeGeom.adj,
+        });
+      }
+      const picture = { objectName: picObjectName, data, altText: mark.alt, ...rounding };
       if (mark.fit === 'cover') {
         // PptxGenJS derives the source ratio from w/h before applying the sizing viewport.
         page.addImage({
@@ -465,7 +491,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
   pptx.title = deck.title;
   pptx.author = 'SlideForge';
 
-  const svgInputs = new Map<string, { key: string; svg: string; width: number; height: number }>();
+  const svgInputs = new Map<string, { key: string; svg: string; width: number; height: number; vector: boolean }>();
   const preparedViews = views.map((view) => {
     const info = filteredSceneMarks(view.slide, view.scene);
     const { filtered } = info;
@@ -484,7 +510,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         }
         const { width, height, svg } = buildIconClusterSvg(cluster);
         const key = sha256Hex(svg);
-        if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width, height });
+        if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width, height, vector: true });
       } else if (mark.kind === 'polygon' && mark.points.length === 4) {
         const xs = mark.points.map(([x]) => x);
         const ys = mark.points.map(([, y]) => y);
@@ -500,7 +526,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         if (!isDiamond) {
           const { width, height, svg } = buildIconClusterSvg([mark]);
           const key = sha256Hex(svg);
-          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width, height });
+          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width, height, vector: true });
         }
       } else if (mark.kind === 'image') {
         const asset = resolve(mark.assetSha256);
@@ -509,31 +535,38 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
           const dataUri = `data:${asset.descriptor.mime};base64,${Buffer.from(asset.bytes).toString('base64')}`;
           const svg = buildMaskedImageSvg(dataUri, mark.width, mark.height, clipMask, mark.fit === 'cover');
           const key = sha256Hex(svg);
-          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height });
+          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height, vector: false });
         } else if (asset?.descriptor.mime === 'image/svg+xml') {
           const svg = Buffer.from(asset.bytes).toString('utf8');
           const key = sha256Hex(svg);
-          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height });
+          if (!svgInputs.has(key)) svgInputs.set(key, { key, svg, width: mark.width, height: mark.height, vector: true });
         }
       }
     }
     return { ...view, ...info };
   });
 
-  const rasterizedSvgs = await rasterizeSvgs([...svgInputs.values()], 4);
+  const vectorSvgEntries = [...svgInputs.values()].filter((e) => e.vector);
+  const maskedPhotoEntries = [...svgInputs.values()].filter((e) => !e.vector);
+  const rasterizedSvgs = new Map<string, Buffer>();
+  for (const [k, v] of await rasterizeSvgs(vectorSvgEntries, 4)) rasterizedSvgs.set(k, v);
+  for (const [k, v] of await rasterizeSvgs(maskedPhotoEntries, 1)) rasterizedSvgs.set(k, v);
   const pngHashToSvg = new Map<string, string>();
   for (const [svgKey, png] of rasterizedSvgs) {
     const entry = svgInputs.get(svgKey);
-    if (entry) pngHashToSvg.set(sha256Hex(png), entry.svg);
+    if (entry?.vector) pngHashToSvg.set(sha256Hex(png), entry.svg);
   }
 
   const nativeObjects: Array<Map<string, NativeTarget>> = [];
+  const slidePicPatches: PicGeomPatch[][] = [];
   const chartUpdates = new Map<number, { zeroCells: string[]; denseSeriesCount: number }>();
   for (const [index, { slide, scene, named, grouped, trend, plot, nativeRows, animatedTargets, table, filtered }] of preparedViews.entries()) {
     const page = pptx.addSlide();
     page.background = { color: hex(scene.background) };
     const objects = new Map<string, NativeTarget>();
     nativeObjects.push(objects);
+    const picPatches: PicGeomPatch[] = [];
+    slidePicPatches.push(picPatches);
     const morphKeys = new Set<string>([
       ...(slide.transition?.type === 'morph' ? (slide.transition.sharedKeys ?? []) : []),
       ...(views[index + 1]?.slide.transition?.type === 'morph' ? (views[index + 1]!.slide.transition!.sharedKeys ?? []) : []),
@@ -571,7 +604,7 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         }
         addIconCluster(page, cluster, rasterizedSvgs, objectName);
       } else {
-        addMark(pptx, page, mark, resolve, rasterizedSvgs, objectName);
+        addMark(pptx, page, mark, resolve, rasterizedSvgs, objectName, picPatches);
       }
     }
     if (table) addTableGrid(page, table);
@@ -674,6 +707,25 @@ export async function encodePptx(deck: Deck, views: ExportSlide[], includeNotes:
         }
       }
     }
+  }
+  for (const [index, patches] of slidePicPatches.entries()) {
+    if (!patches.length) continue;
+    const slidePath = `ppt/slides/slide${index + 1}.xml`;
+    const slideXml = await zip.file(slidePath)?.async('string');
+    if (!slideXml) continue;
+    const updatedSlide = slideXml.replace(/<p:pic>[\s\S]*?<\/p:pic>/gu, (picXml) => {
+      const patch = patches.find((p) => picXml.includes(`name="${p.objectName}"`));
+      if (!patch) return picXml;
+      let next = picXml.replace(
+        /<a:prstGeom prst="rect"><a:avLst\s*\/><\/a:prstGeom>/u,
+        `<a:prstGeom prst="${patch.prst}"><a:avLst><a:gd name="adj" fmla="val ${patch.adj}"/></a:avLst></a:prstGeom>`,
+      );
+      if (patch.restoreName) {
+        next = next.replace(`name="${patch.objectName}"`, `name="${patch.cleanName}"`);
+      }
+      return next;
+    });
+    zip.file(slidePath, updatedSlide);
   }
   for (const [slideNumber, { zeroCells, denseSeriesCount }] of chartUpdates) {
     const rels = await zip.file(`ppt/slides/_rels/slide${slideNumber}.xml.rels`)?.async('string');

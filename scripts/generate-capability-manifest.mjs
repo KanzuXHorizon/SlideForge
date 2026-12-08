@@ -34,6 +34,7 @@ function buildQuickReference() {
     '',
     '- **ID Formats**: `slideId`, `items[].id`, `sectionId`, and `venn.intersections[].setIds[]` must be RFC 4122 UUIDs; `diagram.nodes[].id`, `timeline.segments[].id`, and `theme.id` are slugs (`^[A-Za-z0-9:_-]{1,64}$`); `requestId` is `^[A-Za-z0-9_-]{1,80}$`.',
     '- **`updateVisualData` Semantics**: `updateVisualData` replaces `slide.visualData` wholesale (no shallow merge); combine all `visualData` keys in one call or run it before `updateDiagram` / `updateTable`.',
+    '- **Direct Local Export & Batch Motion**: `export_deck` and `create_backup` accept an optional absolute `outputPath` (over stdio) matching the output extension (`.pptx`, `.pdf`, `.html`, `.png`, `.svg`, `.zip` for multi-slide PNG/SVG, `.slideforge` for backup), and the temporary artifact LRU cache holds up to 64 entries. `batch_commands` supports `{ operation: "autoChoreograph", slideId, style?: "cinema"|"subtle"|"energetic", trigger?: "onEnter"|"onClick", transition? }` to choreograph multiple slides atomically in one revision.',
     '- **PNG Exports**: `export_deck` with `format: "png"` outputs a single PNG when `slideIds: [id]`, or a `.zip` archive when exporting multiple slides; `render_slide` always returns a direct SVG frame resource.',
     '',
     '## 2. Built-In Themes (6)',

@@ -33,18 +33,27 @@ export function applyElementCommand(slide: Slide, command: SlideCommand): boolea
       if (!shape) throw new StudioError('missing', 'Shape not found.');
       if (isLocked(slide, command.elementId)) throw new StudioError('conflict', 'This element is locked.');
       shape.geometry = command.geometry;
+      if (command.rotationDeg !== undefined) shape.rotationDeg = command.rotationDeg;
       return true;
     }
     case 'updateStyle': {
       const shape = slide.shapes?.find(({ id }) => id === command.elementId);
       if (!shape) throw new StudioError('missing', 'Shape not found.');
       if (isLocked(slide, command.elementId)) throw new StudioError('conflict', 'This element is locked.');
+      if (command.fill === undefined && command.alt === undefined && command.text === undefined) {
+        throw new StudioError('invalid', 'Provide at least one of fill, alt, or text to update.');
+      }
       if (command.alt !== undefined) {
         if (shape.shape !== 'image') throw new StudioError('invalid', 'Alternative text requires an image.');
         if (command.alt.trim()) shape.alt = command.alt;
         else delete shape.alt;
       }
-      shape.fill = command.fill;
+      if (command.text !== undefined) {
+        if (shape.shape === 'image') throw new StudioError('invalid', 'Text content cannot be set on an image shape.');
+        if (command.text.trim()) shape.text = command.text;
+        else delete shape.text;
+      }
+      if (command.fill !== undefined) shape.fill = command.fill;
       return true;
     }
     case 'removeElement': {

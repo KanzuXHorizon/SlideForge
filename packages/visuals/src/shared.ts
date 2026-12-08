@@ -1,6 +1,6 @@
 import type { LocaleTag, Slide } from '@slideforge/contracts';
 import { namedChartData } from '@slideforge/contracts';
-import { measureText, resolveSlideTheme, wcagContrastRatio, type FontFamily, type FontWeight, type SlideThemeSpec } from '@slideforge/design-tokens';
+import { measureText, resolveSlideTheme, wcagContrastRatio, wrapMeasuredText, type FontFamily, type FontWeight, type SlideThemeSpec } from '@slideforge/design-tokens';
 import type { Mark, Rect } from '@slideforge/scene';
 
 export type { SlideThemeSpec };
@@ -156,23 +156,14 @@ export function wrapTextLines(
   maxLines: number,
   options: Omit<NonNullable<Parameters<typeof makeText>[4]>, 'maxWidth'> = {},
 ): Mark[] {
-  const words = text.normalize('NFC').trim().split(/\s+/u).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
   const weight = options.weight ?? 400;
   const fontFamily = options.fontFamily ?? 'sans';
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (measureText(candidate, size, weight, fontFamily).width <= maxWidth) {
-      line = candidate;
-    } else {
-      if (line) lines.push(line);
-      line = word;
-      if (lines.length >= maxLines) break;
-    }
-  }
-  if (line && lines.length < maxLines) lines.push(line);
-  const clipped = lines.join(' ') !== words.join(' ');
+  const normalized = text.normalize('NFC').trim();
+  if (!normalized) return [];
+  const wrapped = wrapMeasuredText(normalized, maxWidth, size, weight, fontFamily).map((entry) => entry.trim());
+  const allLines = wrapped.filter((entry, idx) => entry.length > 0 || (wrapped.length > 1 && idx > 0 && idx < wrapped.length - 1));
+  const lines = allLines.slice(0, maxLines);
+  const clipped = allLines.length > maxLines;
   return lines.map((entry, idx) => {
     const mark = makeText(entry, x, firstBaseline + idx * lineHeight, size, {
       ...options, maxWidth: idx === maxLines - 1 ? maxWidth : undefined,

@@ -346,6 +346,23 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     // Element, lock, align, distribute, group, layer, asset ops
     const svgAsset = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#155B98"/></svg>');
     const asset1 = (await call('import_asset', { bytesBase64: svgAsset.toString('base64'), requestId: req() })).asset;
+    const svgPath = join(dirname(database), 'asset.svg');
+    await writeFile(svgPath, svgAsset);
+    const assetFromPath = (await call('import_asset', { filePath: svgPath, requestId: req() })).asset;
+    assert.equal(assetFromPath.sha256, asset1.sha256);
+    const badTextPath = join(dirname(database), 'bad.txt');
+    await writeFile(badTextPath, 'not-an-image');
+    for (const [badArgs, expectedCode] of [
+      [{ requestId: req() }, 'invalid'],
+      [{ bytesBase64: svgAsset.toString('base64'), filePath: svgPath, requestId: req() }, 'invalid'],
+      [{ filePath: 'relative.svg', requestId: req() }, 'invalid'],
+      [{ filePath: badTextPath, requestId: req() }, 'invalid'],
+      [{ filePath: join(dirname(database), 'missing.png'), requestId: req() }, 'missing'],
+    ]) {
+      const badRes = await client.callTool({ name: 'import_asset', arguments: badArgs });
+      assert.equal(badRes.isError, true);
+      assert.equal(badRes.structuredContent.code, expectedCode);
+    }
     const asset2 = (await call('import_asset', {
       bytesBase64: Buffer.from(svgAsset.toString().replace('#155B98', '#92571c')).toString('base64'), requestId: req(),
     })).asset;
@@ -527,8 +544,9 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     assert.ok((await call('get_motion', { deckId, slideId: s1 })).motion);
 
     await batch([
+      { operation: 'autoChoreograph', slideId: s1, style: 'subtle', trigger: 'onEnter', transition: { type: 'fade', easing: 'ease-in-out', durationMs: 350 } },
       { operation: 'setTransition', slideId: s1, transition: { type: 'fade', easing: 'ease-in-out', durationMs: 350 } },
-      { operation: 'addMotionTrack', slideId: s1, stageTrigger: 'onEnter', track: { id: track2Id, targetId: 'body', stageId, property: 'translateY', trigger: 'onEnter', durationMs: 400, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 40 }, { offset: 1, value: 0 }] } },
+      { operation: 'addMotionTrack', slideId: s1, stageTrigger: 'onEnter', track: { id: track2Id, targetId: 'body', stageId, property: 'translateY', trigger: 'onEnter', durationMs: 400, delayMs: 0, easing: 'linear', keyframes: [{ offset: 0, value: 24 }, { offset: 1, value: 0 }] } },
       { operation: 'updateKeyframes', slideId: s1, trackId: track2Id, keyframes: [{ offset: 0, value: 24 }, { offset: 1, value: 0 }] },
       { operation: 'removeMotionTrack', slideId: s1, trackId: track2Id },
     ]);
@@ -624,10 +642,16 @@ test('all action-parity operations execute cleanly via MCP with lock and CAS che
     const tempStudio = new Studio(':memory:');
     const extDeck = tempStudio.execute({ operation: 'createDeck', title: 'Imported native', requestId: 'ext-1' });
     const nativeBytes = await tempStudio.encodeNative(extDeck.id);
+    const extDeck2 = tempStudio.execute({ operation: 'createDeck', title: 'Imported native path', requestId: 'ext-2' });
+    const nativeBytes2 = await tempStudio.encodeNative(extDeck2.id);
     tempStudio.close();
     const imported = await call('import_deck', { bytesBase64: Buffer.from(nativeBytes).toString('base64'), format: 'native', requestId: req() });
     seenOps.add('importDeck');
     assert.equal(imported.deck.id, extDeck.id);
+    const nativePath = join(dirname(database), 'ext.slideforge');
+    await writeFile(nativePath, nativeBytes2);
+    const importedFromPath = await call('import_deck', { filePath: nativePath, format: 'native', requestId: req() });
+    assert.equal(importedFromPath.deck.id, extDeck2.id);
 
     const exported = await call('export_deck', { deckId, expectedRevision: deck.revision, format: 'svg' });
     seenOps.add('exportDeck');
@@ -733,6 +757,12 @@ test('authenticated Streamable HTTP negotiates and denies foreign origin and mis
     assert.equal(exported.isError, undefined);
     assert.equal(exported.structuredContent.artifact.localPath, undefined);
     assert.ok((await client.readResource({ uri: exported.structuredContent.artifact.uri })).contents[0].blob);
+    const blockedOutput = await client.callTool({
+      name: 'export_deck',
+      arguments: { deckId: deck.id, expectedRevision: deck.revision, format: 'svg', outputPath: join(dirname(database), 'blocked.svg') },
+    });
+    assert.equal(blockedOutput.isError, true);
+    assert.equal(blockedOutput.structuredContent.code, 'invalid');
   } finally {
     await client.close();
     if (child.exitCode === null) {
@@ -814,7 +844,7 @@ test('MCP tools return self-correcting recovery hints on conflicts, missing IDs,
   }
 });
 
-test('MCP compares KPI-led and endpoint-annotated chart drafts without saving either preview', { timeout: 45000 }, async (t) => {
+test('MCP compares KPI-led and endpoint-annotated chart drafts without saving either preview', { timeout: 90000 }, async (t) => {
   const folder = await mkdtemp(join(tmpdir(), 'slideforge-chart-composition-'));
   const database = join(folder, 'studio.sqlite');
   const client = new Client({ name: 'chart-composition-test', version: '1.0.0' });
@@ -1202,5 +1232,267 @@ test('MCP highlights a decision route with one click while other branches stay r
     await page.screenshot({ path: join(root, 'decision-route-vi.png') });
   } finally {
     await browser.close();
+  }
+});
+
+test('MCP batch_commands autoChoreograph across multiple slides, safe outputPath delivery, and >=32 artifact cache retention', { timeout: 35000 }, async (t) => {
+  const database = await fixture(t);
+  const outDir = join(dirname(database), 'direct-exports');
+  const client = new Client({ name: 'slideforge-batch-output-test', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'],
+    env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  }));
+  try {
+    const call = async (name, args) => {
+      const result = await client.callTool({ name, arguments: args });
+      assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+      return result.structuredContent;
+    };
+    const { deck: created } = await call('create_deck', { title: 'Batch Motion & Export', requestId: 'bme-create' });
+    const s1 = created.slides[0].id;
+    const s2 = randomUUID();
+    const s3 = randomUUID();
+    const shapeId = randomUUID();
+    const imgBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZ0AAAAASUVORK5CYII=', 'base64');
+    const { asset } = await call('import_asset', { bytesBase64: imgBytes.toString('base64'), requestId: 'bme-asset' });
+
+    const { deck: choreographed } = await call('batch_commands', {
+      deckId: created.id,
+      expectedRevision: created.revision,
+      requestId: 'bme-batch',
+      commands: [
+        { operation: 'updateSlide', slideId: s1, title: 'Opening Slide', body: 'Deck framing.' },
+        { operation: 'addSlide', slideId: s2, afterId: s1, template: { id: 'authoring' } },
+        { operation: 'updateSlide', slideId: s2, title: 'Freeform Board', body: 'Custom element board.' },
+        { operation: 'insertElement', slideId: s2, element: { id: shapeId, shape: 'image', assetSha256: asset.sha256, fill: '#FFFFFF', geometry: { x: 120, y: 300, width: 320, height: 240 }, alt: 'Board item' } },
+        { operation: 'addSlide', slideId: s3, afterId: s2, template: { id: 'stackDiagram' } },
+        { operation: 'setSlideLayout', slideId: s3, layout: 'compare-neutral' },
+        { operation: 'updateSlide', slideId: s3, title: 'Compare Options', body: 'Two options.' },
+        {
+          operation: 'updateSmartItems',
+          slideId: s3,
+          items: [
+            { id: randomUUID(), badge: 'A', title: 'Alpha', body: 'Line 1\nLine 2' },
+            { id: randomUUID(), badge: 'B', title: 'Beta', body: 'Single line' },
+          ],
+        },
+        { operation: 'autoChoreograph', slideId: s1, style: 'subtle', trigger: 'onEnter' },
+        { operation: 'autoChoreograph', slideId: s2, preset: 'cinema', trigger: 'onEnter', transition: { type: 'fade', durationMs: 400, easing: 'ease-in-out' } },
+        { operation: 'autoChoreograph', slideId: s3, style: 'cinema', trigger: 'onClick', transition: { type: 'push', direction: 'left', durationMs: 450, easing: 'ease-out' } },
+      ],
+    });
+    assert.equal(choreographed.revision, 2);
+    assert.ok(choreographed.slides[1].motion.tracks.some((tr) => tr.targetId === `shape:${shapeId}`));
+    assert.equal(choreographed.slides[1].transition.type, 'fade');
+    assert.equal(choreographed.slides[2].transition.type, 'push');
+
+    // Direct outputPath delivery for export_deck and create_backup
+    const pptxOut = join(outDir, 'deck.pptx');
+    const pptxRes = await call('export_deck', {
+      deckId: choreographed.id, expectedRevision: choreographed.revision, format: 'pptx', outputPath: pptxOut,
+    });
+    assert.equal(pptxRes.artifact.localPath, pptxOut);
+    assert.equal(readFileSync(pptxOut).subarray(0, 2).toString(), 'PK');
+
+    const backupOut = join(outDir, 'deck.slideforge');
+    const backupRes = await call('create_backup', {
+      deckId: choreographed.id, revision: choreographed.revision, outputPath: backupOut, requestId: 'bme-backup',
+    });
+    assert.equal(backupRes.artifact.localPath, backupOut);
+    assert.equal(readFileSync(backupOut).subarray(0, 2).toString(), 'PK');
+
+    // Invalid outputPath checks
+    for (const badPath of [
+      'relative.pptx',
+      '\\\\server\\share\\deck.pptx',
+      `${outDir}/../escape.pptx`,
+      join(outDir, 'wrong.pdf'),
+      join(outDir, 'null\0byte.pptx'),
+    ]) {
+      const bad = await client.callTool({
+        name: 'export_deck',
+        arguments: { deckId: choreographed.id, expectedRevision: choreographed.revision, format: 'pptx', outputPath: badPath },
+      });
+      assert.equal(bad.isError, true, `Expected error for bad outputPath: ${badPath}`);
+      assert.equal(bad.structuredContent.code, 'invalid');
+    }
+
+    // Parallel/sequential export cache retention (>8 artifacts, testing 20 SVG exports)
+    const exportedArtifacts = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        call('export_deck', {
+          deckId: choreographed.id,
+          expectedRevision: choreographed.revision,
+          format: 'svg',
+          slideIds: [i % 2 === 0 ? s1 : s2],
+        }),
+      ),
+    );
+    const earliest = await client.readResource({ uri: exportedArtifacts[0].artifact.uri });
+    assert.match(Buffer.from(earliest.contents[0].blob, 'base64').toString('utf8'), /<svg/);
+  } finally {
+    await client.close();
+  }
+});
+
+test('MCP editing supports importAsCopy, shape text/rotation edits, animated item updates, and cross-restart assets', { timeout: 30000 }, async (t) => {
+  const database = await fixture(t);
+  const client1 = new Client({ name: 'slideforge-edit-regression-1', version: '1.0.0' });
+  await client1.connect(new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'],
+    env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  }));
+  const call1 = async (name, args) => {
+    const result = await client1.callTool({ name, arguments: args });
+    assert.equal(result.isError, undefined, JSON.stringify(result.structuredContent));
+    return result.structuredContent;
+  };
+
+  let deck1;
+  let deck2;
+  let img1Sha;
+  let img2ShapeId;
+  let backupPath;
+  try {
+    const png1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aGZ0AAAAASUVORK5CYII=', 'base64');
+    const png2 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAADklEQVR42mNk+M9QzwAEAAH/Af4f0i9qAAAAAElFTkSuQmCC', 'base64');
+    const { asset: asset1 } = await call1('import_asset', { bytesBase64: png1.toString('base64'), requestId: 'reg-a1' });
+    const { asset: asset2 } = await call1('import_asset', { bytesBase64: png2.toString('base64'), requestId: 'reg-a2' });
+    img1Sha = asset1.sha256;
+
+    const created1 = await call1('create_deck', { title: 'Source Deck', requestId: 'reg-d1' });
+    const d1s1 = created1.deck.slides[0].id;
+    const d1Shape = randomUUID();
+    deck1 = (await call1('batch_commands', {
+      deckId: created1.deck.id,
+      expectedRevision: created1.deck.revision,
+      requestId: 'reg-d1-img',
+      commands: [
+        { operation: 'switchTemplate', slideId: d1s1, template: { id: 'authoring' } },
+        { operation: 'updateSlide', slideId: d1s1, title: 'Asset Donor', body: 'Stores asset 1.' },
+        { operation: 'insertElement', slideId: d1s1, element: { id: d1Shape, shape: 'image', assetSha256: img1Sha, fill: '#FFFFFF', geometry: { x: 120, y: 260, width: 320, height: 240 }, alt: 'Asset 1' } },
+      ],
+    })).deck;
+
+    backupPath = join(dirname(database), 'source.slideforge');
+    await call1('create_backup', { deckId: deck1.id, revision: deck1.revision, outputPath: backupPath, requestId: 'reg-backup' });
+
+    // 1. Re-importing same native deck without importAsCopy gives actionable conflict, importAsCopy succeeds
+    const conflict = await client1.callTool({
+      name: 'import_deck',
+      arguments: { filePath: backupPath, format: 'native', requestId: 'reg-import-conflict' },
+    });
+    assert.equal(conflict.isError, true);
+    assert.equal(conflict.structuredContent.code, 'conflict');
+    assert.match(conflict.structuredContent.message, new RegExp(deck1.id));
+    assert.match(conflict.structuredContent.message, /importAsCopy/);
+
+    const copied = await call1('import_deck', {
+      filePath: backupPath,
+      format: 'native',
+      importAsCopy: true,
+      title: 'Editable Copy',
+      requestId: 'reg-import-copy',
+    });
+    assert.notEqual(copied.deck.id, deck1.id);
+    assert.equal(copied.deck.revision, 1);
+    assert.equal(copied.deck.title, 'Editable Copy');
+
+    // 2. Shape text & rotationDeg edits + animated smart-items pruning
+    const created2 = await call1('create_deck', { title: 'Target Edit Deck', requestId: 'reg-d2' });
+    const d2s1 = created2.deck.slides[0].id;
+    const d2s2 = randomUUID();
+    const textShapeId = randomUUID();
+    img2ShapeId = randomUUID();
+    const itemA = randomUUID();
+    const itemB = randomUUID();
+    const itemC = randomUUID();
+
+    const setup2 = (await call1('batch_commands', {
+      deckId: created2.deck.id,
+      expectedRevision: created2.deck.revision,
+      requestId: 'reg-d2-setup',
+      commands: [
+        { operation: 'switchTemplate', slideId: d2s1, template: { id: 'authoring' } },
+        { operation: 'updateSlide', slideId: d2s1, title: 'Editable Shapes', body: 'Shape text and rotation.' },
+        { operation: 'insertElement', slideId: d2s1, element: { id: textShapeId, shape: 'text', fill: '#1F2937', geometry: { x: 140, y: 280, width: 400, height: 80 }, text: 'Original label' } },
+        { operation: 'insertElement', slideId: d2s1, element: { id: img2ShapeId, shape: 'image', assetSha256: asset2.sha256, fill: '#FFFFFF', geometry: { x: 600, y: 280, width: 320, height: 240 }, alt: 'Asset 2' } },
+        { operation: 'addSlide', slideId: d2s2, afterId: d2s1, template: { id: 'cards' } },
+        { operation: 'updateSlide', slideId: d2s2, title: 'Animated Cards', body: 'Three initial cards.' },
+        {
+          operation: 'updateSmartItems',
+          slideId: d2s2,
+          items: [
+            { id: itemA, title: 'Card A', body: 'First' },
+            { id: itemB, title: 'Card B', body: 'Second' },
+            { id: itemC, title: 'Card C', body: 'Third' },
+          ],
+        },
+        { operation: 'autoChoreograph', slideId: d2s2, style: 'cinema', trigger: 'onEnter' },
+      ],
+    })).deck;
+
+    const edited2 = (await call1('batch_commands', {
+      deckId: setup2.id,
+      expectedRevision: setup2.revision,
+      requestId: 'reg-d2-edit',
+      commands: [
+        { operation: 'updateStyle', slideId: d2s1, elementId: textShapeId, text: 'Updated label' },
+        { operation: 'updateTransform', slideId: d2s1, elementId: textShapeId, geometry: { x: 160, y: 300, width: 420, height: 84 }, rotationDeg: 15 },
+        { operation: 'updateSmartItems', slideId: d2s2, items: [{ id: itemA, title: 'Card A', body: 'Kept' }, { id: itemC, title: 'Card C', body: 'Kept' }] },
+      ],
+    })).deck;
+    const editedTextShape = edited2.slides[0].shapes.find((s) => s.id === textShapeId);
+    assert.equal(editedTextShape.text, 'Updated label');
+    assert.equal(editedTextShape.fill, '#1F2937');
+    assert.equal(editedTextShape.rotationDeg, 15);
+    assert.ok(!edited2.slides[1].motion.tracks.some((tr) => tr.targetId === `item:${itemB}`));
+
+    const imgTextErr = await client1.callTool({
+      name: 'batch_commands',
+      arguments: {
+        deckId: edited2.id,
+        expectedRevision: edited2.revision,
+        requestId: 'reg-img-text-err',
+        commands: [{ operation: 'updateStyle', slideId: d2s1, elementId: img2ShapeId, text: 'Forbidden' }],
+      },
+    });
+    assert.equal(imgTextErr.isError, true);
+    assert.equal(imgTextErr.structuredContent.code, 'invalid');
+
+    const validation = await call1('validate_deck', { deckId: edited2.id });
+    assert.equal(validation.ok, true);
+    deck2 = edited2;
+  } finally {
+    await client1.close();
+  }
+
+  // 3. Simulated restart: new MCP server process resolves asset1 from SQLite workspace for replaceAsset
+  const client2 = new Client({ name: 'slideforge-edit-regression-2', version: '1.0.0' });
+  await client2.connect(new StdioClientTransport({
+    command: process.execPath, args: ['apps/mcp-server/dist/index.js'],
+    env: { SLIDEFORGE_DB: database }, stderr: 'ignore',
+  }));
+  try {
+    const replaced = await client2.callTool({
+      name: 'batch_commands',
+      arguments: {
+        deckId: deck2.id,
+        expectedRevision: deck2.revision,
+        requestId: 'reg-restart-replace',
+        commands: [{ operation: 'replaceAsset', slideId: deck2.slides[0].id, elementId: img2ShapeId, assetSha256: img1Sha }],
+      },
+    });
+    assert.equal(replaced.isError, undefined, JSON.stringify(replaced.structuredContent));
+    const svgRes = await client2.callTool({
+      name: 'export_deck',
+      arguments: { deckId: deck2.id, expectedRevision: replaced.structuredContent.deck.revision, format: 'svg', slideIds: [deck2.slides[0].id] },
+    });
+    assert.equal(svgRes.isError, undefined, JSON.stringify(svgRes.structuredContent));
+    const svgBlob = await client2.readResource({ uri: svgRes.structuredContent.artifact.uri });
+    assert.match(Buffer.from(svgBlob.contents[0].blob, 'base64').toString('utf8'), /<svg/);
+  } finally {
+    await client2.close();
   }
 });

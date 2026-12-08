@@ -1,3 +1,5 @@
+import { closeSync, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs';
+import { extname, isAbsolute, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { StudioError } from '@slideforge/service';
@@ -118,4 +120,72 @@ export function getSlide(studio: Studio, input: z.output<typeof slideInput>) {
   const found = getDeck(studio, input).slides.find(({ id }) => id === input.slideId);
   if (!found) throw new StudioError('missing', 'Slide not found.');
   return found;
+}
+
+export function readLocalImportFile(
+  filePath: string,
+  maxBytes: number,
+  allowedExtensions: readonly string[],
+): Buffer {
+  if (filePath.includes('\0') || !isAbsolute(filePath) || filePath.startsWith('\\\\') || filePath.startsWith('//')) {
+    throw new StudioError('invalid', 'filePath must be an absolute local file path.');
+  }
+  const ext = extname(filePath).toLowerCase();
+  if (!allowedExtensions.includes(ext)) {
+    throw new StudioError('invalid', `Unsupported file extension. Expected one of: ${allowedExtensions.join(', ')}.`);
+  }
+  let fd: number;
+  try {
+    fd = openSync(filePath, 'r');
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') throw new StudioError('missing', 'File not found.');
+    if (code === 'EACCES' || code === 'EPERM') throw new StudioError('invalid', 'File cannot be read.');
+    throw error;
+  }
+  try {
+    const stats = fstatSync(fd);
+    if (!stats.isFile()) {
+      throw new StudioError('invalid', 'filePath must point to a regular file.');
+    }
+    if (stats.size <= 0) {
+      throw new StudioError('invalid', 'File is empty.');
+    }
+    if (stats.size > maxBytes) {
+      throw new StudioError('invalid', `File exceeds maximum size of ${maxBytes} bytes.`);
+    }
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function validateLocalOutputPath(
+  outputPath: string,
+  allowedExtensions: readonly string[],
+): string {
+  if (outputPath.includes('\0') || !isAbsolute(outputPath) || outputPath.startsWith('\\\\') || outputPath.startsWith('//')) {
+    throw new StudioError('invalid', 'outputPath must be an absolute local file path.');
+  }
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/u.test(outputPath)) {
+    throw new StudioError('invalid', 'outputPath must not contain parent directory traversal segments.');
+  }
+  const resolved = resolve(outputPath);
+  const ext = extname(resolved).toLowerCase();
+  if (!allowedExtensions.includes(ext)) {
+    throw new StudioError('invalid', `Unsupported outputPath extension. Expected one of: ${allowedExtensions.join(', ')}.`);
+  }
+  try {
+    const stats = lstatSync(resolved);
+    if (stats.isDirectory() || stats.isSymbolicLink()) {
+      throw new StudioError('invalid', 'outputPath must point to a regular file path, not a directory or symbolic link.');
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code && code !== 'ENOENT' && !(error instanceof StudioError)) {
+      throw new StudioError('invalid', 'outputPath cannot be accessed.');
+    }
+    if (error instanceof StudioError) throw error;
+  }
+  return resolved;
 }

@@ -313,10 +313,10 @@
     {
       "name": "export_deck",
       "readOnly": false,
-      "inputSketch": "deckId, expectedRevision, format, locale, slideIds, includeHidden, includeNotes, inlinePreview",
+      "inputSketch": "deckId, expectedRevision, format, locale, slideIds, includeHidden, includeNotes, inlinePreview, outputPath",
       "requiresIdempotency": true,
       "destructive": false,
-      "output": "fidelity and temporary resource or configured local file; bounded inline PNG for one explicit slide"
+      "output": "fidelity and temporary resource or configured/requested local file; bounded inline PNG for one explicit slide"
     },
     {
       "name": "restore_revision",
@@ -329,10 +329,10 @@
     {
       "name": "create_backup",
       "readOnly": false,
-      "inputSketch": "deckId, revision",
+      "inputSketch": "deckId, revision, outputPath",
       "requiresIdempotency": true,
       "destructive": false,
-      "output": "new revision/job/artifact or typed error"
+      "output": "new revision/job/artifact or configured/requested local file"
     },
     {
       "name": "open_presentation",

@@ -283,6 +283,42 @@ export function choreographSlideScene(
     return { stages: [{ id: stageId, trigger: stageTrigger }], tracks };
   }
 
+  if (slide.shapes?.length && !PRIMARY_TARGET_BY_TEMPLATE[tplId]) {
+    const shapes = slide.shapes.slice(0, 90);
+    const stepMs = shapes.length > 8 ? Math.max(40, Math.round(cfg.staggerMs * 0.6)) : cfg.staggerMs;
+    shapes.forEach((shape, idx) => {
+      const targetId = `shape:${shape.id}`;
+      const delayMs = 180 + idx * stepMs;
+      tracks.push({
+        id: `cinema-shape-op-${idx}`,
+        targetId,
+        stageId,
+        presetId: 'fade-in',
+        property: 'opacity',
+        trigger: stageTrigger,
+        durationMs: cfg.baseDur,
+        delayMs,
+        fill: 'both',
+        easing: 'ease-out',
+        keyframes: [{ offset: 0, value: 0 }, { offset: 1, value: 1 }],
+      });
+      tracks.push({
+        id: `cinema-shape-y-${idx}`,
+        targetId,
+        stageId,
+        presetId: 'slide-in-up',
+        property: 'translateY',
+        trigger: stageTrigger,
+        durationMs: cfg.baseDur,
+        delayMs,
+        fill: 'both',
+        easing: 'ease-out',
+        keyframes: [{ offset: 0, value: cfg.offsetY }, { offset: 1, value: 0 }],
+      });
+    });
+    return { stages: [{ id: stageId, trigger: stageTrigger }], tracks };
+  }
+
   const primaryTarget = PRIMARY_TARGET_BY_TEMPLATE[tplId];
   if (primaryTarget) {
     const isChart = primaryTarget === 'chart';

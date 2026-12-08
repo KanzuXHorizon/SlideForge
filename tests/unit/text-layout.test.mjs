@@ -2144,3 +2144,92 @@ test('Pixel QA fixes: 5-spoke hub_and_spoke centers vertically, renders hub icon
   );
   assert.deepEqual(inspectSceneQuality(scene), []);
 });
+
+test('authoring omits placeholder text/divider when custom shapes exist and stackDiagram preserves explicit newline breaks', () => {
+  const hash = 'a'.repeat(64);
+  const shapes = Array.from({ length: 12 }, (_, idx) => ({
+    id: `70000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+    shape: 'image',
+    assetSha256: hash,
+    fill: '#FFFFFF',
+    geometry: {
+      x: 100 + (idx % 4) * 430,
+      y: 260 + Math.floor(idx / 4) * 220,
+      width: 400,
+      height: 180,
+    },
+    alt: `Tile ${idx + 1}`,
+  }));
+  const authoredScene = compileSlide(
+    {
+      title: 'Twelve Distinct Choices',
+      body: 'Custom 4x3 grid placed directly via shapes.',
+      rows: [],
+      template: { id: 'authoring' },
+      shapes,
+    },
+    undefined,
+    'en-US',
+    { id: 'editorial-premium' },
+  );
+  assert.equal(
+    authoredScene.marks.some((m) => m.kind === 'text' && m.text.includes('Classic freeform authoring canvas')),
+    false,
+    'Expected authoring placeholder copy to be omitted when shapes exist',
+  );
+  assert.equal(
+    authoredScene.marks.some((m) => m.targetId === 'widget'),
+    false,
+    'Expected authoring placeholder surfaceBox/divider to be omitted when shapes exist',
+  );
+  assert.equal(authoredScene.marks.filter((m) => m.kind === 'image').length, 12);
+
+  const blankScene = compileSlide(
+    {
+      title: 'Clean Blank Freeform',
+      body: '',
+      rows: [],
+      template: { id: 'authoring' },
+      layout: 'blank',
+    },
+    undefined,
+    'en-US',
+    { id: 'editorial-premium' },
+  );
+  assert.equal(blankScene.marks.some((m) => m.targetId === 'widget'), false);
+
+  for (const layout of ['compare-neutral', 'compare-clean', 'before-after', 'default']) {
+    const stackScene = compileSlide(
+      {
+        title: 'Multi-line comparison items',
+        body: '',
+        rows: [],
+        template: { id: 'stackDiagram' },
+        layout,
+        items: [
+          {
+            id: '71000000-0000-4000-8000-000000000001',
+            badge: 'A',
+            title: 'Option Alpha',
+            body: '“Line 1”\n“Line 2”\n“Line 3”',
+          },
+          {
+            id: '71000000-0000-4000-8000-000000000002',
+            badge: 'B',
+            title: 'Option Beta',
+            body: '“First line”\n“Second line”',
+          },
+        ],
+      },
+      undefined,
+      'en-US',
+      { id: 'minimal-swiss' },
+    );
+    const l1 = stackScene.marks.find((m) => m.kind === 'text' && m.text === '“Line 1”');
+    const l2 = stackScene.marks.find((m) => m.kind === 'text' && m.text === '“Line 2”');
+    const l3 = stackScene.marks.find((m) => m.kind === 'text' && m.text === '“Line 3”');
+    assert.ok(l1 && l2 && l3, `Expected separate text marks for explicit newlines in stackDiagram (${layout})`);
+    assert.ok(l2.y > l1.y && l3.y > l2.y, `Expected monotonically increasing baselines for ${layout}`);
+    assert.equal(inspectTextGeometry(stackScene).length, 0, `Unexpected text geometry issue in ${layout}`);
+  }
+});

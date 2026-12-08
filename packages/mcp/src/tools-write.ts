@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { extname } from 'node:path';
 import { z } from 'zod';
 import {
   batchCommandSchema,
@@ -19,16 +20,33 @@ import { generateOffline, repairSlideOffline, repairSlideRequestSchema } from '@
 import { StudioError } from '@slideforge/service';
 import type { Studio } from '@slideforge/service';
 import type { LocalExport } from '@slideforge/contracts';
-import { changeHints, createToolRegistrar, destructiveHints, ok, reqId, revisionWrite } from './helpers.js';
+import { changeHints, createToolRegistrar, destructiveHints, ok, readLocalImportFile, reqId, revisionWrite, validateLocalOutputPath } from './helpers.js';
 
-export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>, studio: Studio, exportDirectory?: string) {
+export function registerWriteTools(
+  tool: ReturnType<typeof createToolRegistrar>,
+  studio: Studio,
+  exportDirectory?: string,
+  allowLocalOutputPaths = true,
+) {
   const exec = (deckId: string, expectedRevision: number, requestId: string, commands: unknown[]) =>
     studio.execute({ operation: 'batch_commands', deckId, expectedRevision, requestId, commands });
 
-  async function deliver(output: LocalExport, deckId: string, inlinePreview = false) {
-    const artifact = exportDirectory && !inlinePreview
-      ? await studio.artifacts.deliver(output, exportDirectory, studio.getRevision(deckId, output.fidelity.revision).title)
-      : studio.artifacts.add(output);
+  async function deliver(output: LocalExport, deckId: string, inlinePreview = false, resolvedOutputPath?: string) {
+    let artifact;
+    if (resolvedOutputPath) {
+      const actualExt = `.${output.extension.toLowerCase()}`;
+      if (extname(resolvedOutputPath).toLowerCase() !== actualExt) {
+        throw new StudioError(
+          'invalid',
+          `Export produced a ${actualExt} file, which does not match outputPath extension (${extname(resolvedOutputPath)}).`,
+        );
+      }
+      artifact = await studio.artifacts.deliverToPath(output, resolvedOutputPath);
+    } else if (exportDirectory && !inlinePreview) {
+      artifact = await studio.artifacts.deliver(output, exportDirectory, studio.getRevision(deckId, output.fidelity.revision).title);
+    } else {
+      artifact = studio.artifacts.add(output);
+    }
     const inline = inlinePreview && output.bytes.length <= 1024 * 1024;
     const summary = artifact.localPath ? 'File saved locally. Use localPath to share it.'
       : 'Read the linked artifact during this server session.';
@@ -106,17 +124,47 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     ({ deckId, expectedRevision, requestId, slideId, template }) =>
       ok('Template switched.', { deck: exec(deckId, expectedRevision, requestId, [{ operation: 'switchTemplate', slideId, template }]) }));
 
-  tool('import_asset', 'Validate, sanitize and store a local image asset (base64).',
-    z.strictObject({ bytesBase64: z.string().min(4).max(28_000_000), requestId: reqId }), changeHints,
-    ({ bytesBase64 }) => ok('Asset stored.', { asset: studio.importLocalAsset(Buffer.from(bytesBase64, 'base64')) }));
+  tool('import_asset', 'Validate, sanitize and store a local image asset (from filePath or bytesBase64).',
+    z.strictObject({
+      bytesBase64: z.string().min(4).max(28_000_000).optional(),
+      filePath: z.string().min(1).max(1024).optional(),
+      requestId: reqId,
+    }), changeHints,
+    ({ bytesBase64, filePath }) => {
+      if ((bytesBase64 === undefined) === (filePath === undefined)) {
+        throw new StudioError('invalid', 'Provide exactly one of bytesBase64 or filePath.');
+      }
+      const bytes = filePath !== undefined
+        ? readLocalImportFile(filePath, 20 * 1024 * 1024, ['.png', '.jpg', '.jpeg', '.webp', '.svg'])
+        : Buffer.from(bytesBase64!, 'base64');
+      return ok('Asset stored.', { asset: studio.importLocalAsset(bytes) });
+    });
 
-  tool('import_deck', 'Safely import a native, PPTX or RAW presentation archive (base64).',
-    z.strictObject({ bytesBase64: z.string().min(4).max(40_000_000), format: z.enum(['native', 'pptx', 'raw']), requestId: reqId }),
-    changeHints, async ({ bytesBase64, format }) => {
-      const bytes = Buffer.from(bytesBase64, 'base64');
-      if (format === 'native') return ok('Native deck imported.', { deck: await studio.importNative(bytes), report: null });
-      if (format === 'pptx') return ok('PPTX deck imported.', await studio.importPptx(bytes));
-      return ok('RAW deck imported.', await studio.importRaw(bytes));
+  tool('import_deck', 'Safely import a native, PPTX or RAW presentation archive (from filePath or bytesBase64).',
+    z.strictObject({
+      bytesBase64: z.string().min(4).max(40_000_000).optional(),
+      filePath: z.string().min(1).max(1024).optional(),
+      format: z.enum(['native', 'pptx', 'raw']),
+      importAsCopy: z.boolean().optional(),
+      title: z.string().trim().min(1).max(100).optional(),
+      requestId: reqId,
+    }),
+    changeHints, async ({ bytesBase64, filePath, format, importAsCopy, title }) => {
+      if ((bytesBase64 === undefined) === (filePath === undefined)) {
+        throw new StudioError('invalid', 'Provide exactly one of bytesBase64 or filePath.');
+      }
+      const allowedExt = format === 'native'
+        ? ['.slideforge', '.zip']
+        : format === 'pptx'
+          ? ['.pptx']
+          : ['.zip', '.pptx', '.slideforge'];
+      const bytes = filePath !== undefined
+        ? readLocalImportFile(filePath, 30 * 1024 * 1024, allowedExt)
+        : Buffer.from(bytesBase64!, 'base64');
+      const opts = { importAsCopy, title };
+      if (format === 'native') return ok('Native deck imported.', { deck: await studio.importNative(bytes, opts), report: null });
+      if (format === 'pptx') return ok('PPTX deck imported.', await studio.importPptx(bytes, opts));
+      return ok('RAW deck imported.', await studio.importRaw(bytes, opts));
     });
 
   tool('update_dataset', 'Update chart/data rows on a slide.',
@@ -144,11 +192,21 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
         throw new StudioError('invalid', 'Provide timeline, autoChoreograph, or transition.');
       }
       const cmds: unknown[] = [];
-      const effectiveTimeline = timeline ?? (autoChoreograph
-        ? studio.choreographSlide(deckId, slideId, { style: autoChoreograph, trigger, packetRepeat })
-        : undefined);
-      if (effectiveTimeline) cmds.push({ operation: 'updateMotion', slideId, motion: effectiveTimeline });
-      if (transition) cmds.push({ operation: 'setTransition', slideId, transition });
+      if (timeline) {
+        cmds.push({ operation: 'updateMotion', slideId, motion: timeline });
+        if (transition) cmds.push({ operation: 'setTransition', slideId, transition });
+      } else if (autoChoreograph) {
+        cmds.push({
+          operation: 'autoChoreograph',
+          slideId,
+          style: autoChoreograph,
+          ...(trigger ? { trigger } : {}),
+          ...(packetRepeat !== undefined ? { packetRepeat } : {}),
+          ...(transition ? { transition } : {}),
+        });
+      } else if (transition) {
+        cmds.push({ operation: 'setTransition', slideId, transition });
+      }
       return ok('Timeline updated.', { deck: exec(deckId, expectedRevision, requestId, cmds) });
     });
 
@@ -216,13 +274,26 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     z.strictObject({ jobId: z.uuid(), requestId: reqId }), changeHints, ({ jobId }) =>
       ok('Job cancelled.', { job: studio.jobs.cancel(jobId) }));
 
-  tool('export_deck', 'Export a revision with fidelity metadata. Returns a local file when configured, or a temporary resource. Use inlinePreview with PNG and exactly one slide ID for visual review.',
-    exportRequestSchema.extend({ inlinePreview: z.boolean().optional() }), { ...changeHints, idempotentHint: false },
-    async ({ inlinePreview, ...input }) => {
+  tool('export_deck', 'Export a revision with fidelity metadata. Writes directly to outputPath when provided, saves to the configured folder, or returns a temporary resource. Use inlinePreview with PNG and exactly one slide ID for visual review.',
+    exportRequestSchema.extend({
+      inlinePreview: z.boolean().optional(),
+      outputPath: z.string().min(1).max(1024).optional(),
+    }), { ...changeHints, idempotentHint: false },
+    async ({ inlinePreview, outputPath, ...input }) => {
       if (inlinePreview && (input.format !== 'png' || input.slideIds?.length !== 1)) {
         throw new StudioError('invalid', 'Inline preview requires PNG and exactly one slide ID.');
       }
-      return deliver(await studio.exportDeck(input), input.deckId, inlinePreview);
+      let resolvedOutputPath: string | undefined;
+      if (outputPath !== undefined) {
+        if (!allowLocalOutputPaths) {
+          throw new StudioError('invalid', 'Direct outputPath writes are disabled over HTTP. Read the returned artifact resource instead.');
+        }
+        const allowedExt = (input.format === 'png' || input.format === 'svg') && input.slideIds?.length !== 1
+          ? [`.${input.format}`, '.zip']
+          : [`.${input.format}`];
+        resolvedOutputPath = validateLocalOutputPath(outputPath, allowedExt);
+      }
+      return deliver(await studio.exportDeck(input), input.deckId, inlinePreview, resolvedOutputPath);
     });
 
   tool('restore_revision', 'Restore a presentation to an earlier immutable revision.',
@@ -230,10 +301,23 @@ export function registerWriteTools(tool: ReturnType<typeof createToolRegistrar>,
     ({ deckId, expectedRevision, requestId, targetRevision }) =>
       ok('Revision restored.', { deck: studio.execute({ operation: 'restoreRevision', deckId, expectedRevision, requestId, revision: targetRevision }) }));
 
-  tool('create_backup', 'Create a portable native .slideforge backup artifact for a presentation.',
-    z.strictObject({ deckId: z.uuid(), revision: z.number().int().positive().optional(), requestId: reqId }),
-    { ...changeHints, idempotentHint: false }, async ({ deckId, revision }) =>
-      deliver(await studio.createBackupArtifact(deckId, revision), deckId));
+  tool('create_backup', 'Create a portable native .slideforge backup artifact for a presentation (writes to outputPath when provided).',
+    z.strictObject({
+      deckId: z.uuid(),
+      revision: z.number().int().positive().optional(),
+      outputPath: z.string().min(1).max(1024).optional(),
+      requestId: reqId,
+    }),
+    { ...changeHints, idempotentHint: false }, async ({ deckId, revision, outputPath }) => {
+      let resolvedOutputPath: string | undefined;
+      if (outputPath !== undefined) {
+        if (!allowLocalOutputPaths) {
+          throw new StudioError('invalid', 'Direct outputPath writes are disabled over HTTP. Read the returned artifact resource instead.');
+        }
+        resolvedOutputPath = validateLocalOutputPath(outputPath, ['.slideforge']);
+      }
+      return deliver(await studio.createBackupArtifact(deckId, revision), deckId, false, resolvedOutputPath);
+    });
 
   tool('open_presentation', 'Start a revision-pinned presenter session with an isolated audience token.',
     z.strictObject({ deckId: z.uuid(), expectedRevision: z.number().int().positive(), slideId: z.uuid().optional(), requestId: reqId }),

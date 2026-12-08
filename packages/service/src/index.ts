@@ -142,52 +142,99 @@ export class Studio {
     return deck;
   }
 
+  private applyCrossDeckCopy(current: Deck, copy: Extract<SlideCommand, { operation: 'copySlidesAcrossDecks' }>, requestId: string, index: number): Deck {
+    const deck = structuredClone(current);
+    const assets = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
+    const slideIds = new Set(deck.slides.map(({ id }) => id));
+    if (deck.trashed) throw new StudioError('conflict', 'Restore the destination presentation before copying slides.');
+    const source = this.get(copy.sourceDeckId);
+    if (source.trashed) throw new StudioError('conflict', 'Restore the source presentation before copying slides.');
+    if (copy.sourceRevision !== undefined && source.revision !== copy.sourceRevision) {
+      throw new StudioError('conflict', 'The source presentation changed. Reopen it before copying slides.');
+    }
+    if (new Set(copy.slideIds).size !== copy.slideIds.length) throw new StudioError('invalid', 'Copy each source slide once per selection.');
+    if (deck.slides.length + copy.slideIds.length > 200) throw new StudioError('conflict', 'This presentation has reached its 200-slide limit.');
+    const after = copy.afterId ? deck.slides.findIndex(({ id, trashed }) => id === copy.afterId && !trashed) : deck.slides.length - 1;
+    if (after < 0) throw new StudioError('missing', 'Insertion position was not found.');
+    const sourceSlides = new Map(source.slides.filter(({ trashed }) => !trashed).map((slide) => [slide.id, slide]));
+    const sourceAssets = new Map((source.assets ?? []).map((asset) => [asset.sha256, asset]));
+    const slides = copy.slideIds.map((id) => {
+      const slide = sourceSlides.get(id);
+      if (!slide) throw new StudioError('missing', 'Source slide not found for cross-deck copy.');
+      const newId = deterministicUuid(`${requestId}:${index}:${source.id}:${id}`);
+      if (slideIds.has(newId)) throw new StudioError('conflict', 'A copied slide identity is already in use.');
+      slideIds.add(newId);
+      for (const hash of slideAssetHashes(slide)) {
+        if (assets.has(hash)) continue;
+        const descriptor = sourceAssets.get(hash);
+        if (!descriptor) throw new StudioError('missing', 'An asset referenced by the source slide is unavailable.');
+        assets.set(hash, descriptor);
+      }
+      return { ...structuredClone(slide), id: newId };
+    });
+    deck.slides.splice(after + 1, 0, ...slides);
+    if (assets.size > 300) throw new StudioError('conflict', 'This presentation has reached its 300-asset limit.');
+    if (assets.size > (deck.assets?.length ?? 0)) deck.assets = [...assets.values()];
+    return deck;
+  }
+
   private applyBatch(current: Deck, commands: ReadonlyArray<SlideCommand>, requestId: string) {
     if (commands.length !== 1 && commands.some(({ operation }) => operation === 'updateReportSource')) {
       throw new StudioError('invalid', 'Update a report source as a standalone command.');
     }
-    const copies = commands.filter((command) => command.operation === 'copySlidesAcrossDecks');
-    const deck = editDeck(current, commands.filter((command) => command.operation !== 'copySlidesAcrossDecks'));
-    const assets = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
-    const attachLocal = (hash?: string) => {
-      const asset = hash && this.localAssets.get(hash);
-      if (asset && !assets.has(asset.sha256)) assets.set(asset.sha256, asset);
+    let deck = current;
+    let copyIndex = 0;
+    const attachDeckAssets = (target: Deck) => {
+      const assets = new Map((target.assets ?? []).map((asset) => [asset.sha256, asset]));
+      const attachLocal = (hash?: string) => {
+        const asset = hash && this.findWorkspaceAsset(hash);
+        if (asset && !assets.has(asset.sha256)) assets.set(asset.sha256, asset);
+      };
+      attachLocal(target.theme?.brand?.primaryLogoSha256);
+      attachLocal(target.theme?.brand?.darkLogoSha256);
+      for (const slide of target.slides) slideAssetHashes(slide).forEach(attachLocal);
+      if (assets.size > 300) throw new StudioError('conflict', 'This presentation has reached its 300-asset limit.');
+      if (assets.size > (target.assets?.length ?? 0)) target.assets = [...assets.values()];
     };
-    attachLocal(deck.theme?.brand?.primaryLogoSha256);
-    attachLocal(deck.theme?.brand?.darkLogoSha256);
-    for (const slide of deck.slides) slideAssetHashes(slide).forEach(attachLocal);
-    const slideIds = new Set(deck.slides.map(({ id }) => id));
-    for (const [index, copy] of copies.entries()) {
-      if (deck.trashed) throw new StudioError('conflict', 'Restore the destination presentation before copying slides.');
-      const source = this.get(copy.sourceDeckId);
-      if (source.trashed) throw new StudioError('conflict', 'Restore the source presentation before copying slides.');
-      if (copy.sourceRevision !== undefined && source.revision !== copy.sourceRevision) {
-        throw new StudioError('conflict', 'The source presentation changed. Reopen it before copying slides.');
+    const pending: SlideCommand[] = [];
+    const flushEditDeck = () => {
+      if (!pending.length) return;
+      deck = editDeck(deck, pending.splice(0, pending.length));
+      attachDeckAssets(deck);
+    };
+    for (const command of commands) {
+      if (command.operation === 'copySlidesAcrossDecks') {
+        flushEditDeck();
+        deck = this.applyCrossDeckCopy(deck, command, requestId, copyIndex++);
+        attachDeckAssets(deck);
+        continue;
       }
-      if (new Set(copy.slideIds).size !== copy.slideIds.length) throw new StudioError('invalid', 'Copy each source slide once per selection.');
-      if (deck.slides.length + copy.slideIds.length > 200) throw new StudioError('conflict', 'This presentation has reached its 200-slide limit.');
-      const after = copy.afterId ? deck.slides.findIndex(({ id, trashed }) => id === copy.afterId && !trashed) : deck.slides.length - 1;
-      if (after < 0) throw new StudioError('missing', 'Insertion position was not found.');
-      const sourceSlides = new Map(source.slides.filter(({ trashed }) => !trashed).map((slide) => [slide.id, slide]));
-      const sourceAssets = new Map((source.assets ?? []).map((asset) => [asset.sha256, asset]));
-      const slides = copy.slideIds.map((id) => {
-        const slide = sourceSlides.get(id);
-        if (!slide) throw new StudioError('missing', 'Source slide not found for cross-deck copy.');
-        const newId = deterministicUuid(`${requestId}:${index}:${source.id}:${id}`);
-        if (slideIds.has(newId)) throw new StudioError('conflict', 'A copied slide identity is already in use.');
-        slideIds.add(newId);
-        for (const hash of slideAssetHashes(slide)) {
-          if (assets.has(hash)) continue;
-          const descriptor = sourceAssets.get(hash);
-          if (!descriptor) throw new StudioError('missing', 'An asset referenced by the source slide is unavailable.');
-          assets.set(hash, descriptor);
+      if (command.operation === 'autoChoreograph') {
+        flushEditDeck();
+        const slide = deck.slides.find(({ id }) => id === command.slideId);
+        if (!slide) throw new StudioError('missing', 'Slide not found.');
+        if (slide.trashed) throw new StudioError('conflict', 'Restore the slide before editing it.');
+        if (command.style && command.preset && command.style !== command.preset) {
+          throw new StudioError('invalid', 'Specify style or preset, not conflicting values.');
         }
-        return { ...structuredClone(slide), id: newId };
-      });
-      deck.slides.splice(after + 1, 0, ...slides);
+        const style = command.style ?? command.preset ?? 'cinema';
+        const motion = this.choreographDraftSlide(
+          slide,
+          deck.sourceLocale ?? 'en-US',
+          deck.theme,
+          this.slideContext(deck, slide),
+          { style, trigger: command.trigger, staggerMs: command.staggerMs, packetRepeat: command.packetRepeat },
+        );
+        const motionCommands: SlideCommand[] = [{ operation: 'updateMotion', slideId: command.slideId, motion }];
+        if (command.transition) {
+          motionCommands.push({ operation: 'setTransition', slideId: command.slideId, transition: command.transition });
+        }
+        deck = editDeck(deck, motionCommands);
+        continue;
+      }
+      pending.push(command);
     }
-    if (assets.size > 300) throw new StudioError('conflict', 'This presentation has reached its 300-asset limit.');
-    if (assets.size > (deck.assets?.length ?? 0)) deck.assets = [...assets.values()];
+    flushEditDeck();
     this.validateBatchEdits(deck, commands);
     return deck;
   }
@@ -197,7 +244,7 @@ export class Studio {
     const sourceLocale = deck.sourceLocale ?? 'en-US';
     for (const item of batch) {
       if (item.operation === 'replaceAsset' &&
-        !deck.assets?.some(({ sha256 }) => sha256 === item.assetSha256) && !this.localAssets.has(item.assetSha256)) {
+        !deck.assets?.some(({ sha256 }) => sha256 === item.assetSha256) && !this.findWorkspaceAsset(item.assetSha256)) {
         throw new StudioError('missing', 'Replacement image not found.');
       }
       if (item.operation !== 'reviewTranslation') continue;
@@ -212,7 +259,7 @@ export class Studio {
       }
     }
     const layoutChecks = new Set(['updateText', 'updateDataset', 'createDataset', 'switchTemplate', 'setSlideLayout', 'updateSmartItems', 'updateSlide', 'updateVisualData', 'updateTable']);
-    const motionChecks = new Set(['updateMotion', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
+    const motionChecks = new Set(['updateMotion', 'autoChoreograph', 'addMotionTrack', 'updateKeyframes', 'removeMotionTrack', 'updateSmartItems']);
     const changed = new Set(batch.filter((item): item is SlideCommand & { slideId: string } =>
       'slideId' in item && layoutChecks.has(item.operation)).map(({ slideId }) => slideId));
     for (const command of batch) {
@@ -410,6 +457,11 @@ export class Studio {
     }
     for (const asset of deck.assets ?? []) {
       assetDimensions.set(asset.sha256, { width: asset.width, height: asset.height });
+    }
+    for (const hash of slideAssetHashes(slide)) {
+      if (assetDimensions.has(hash)) continue;
+      const found = this.findWorkspaceAsset(hash);
+      if (found) assetDimensions.set(hash, { width: found.width, height: found.height });
     }
     return {
       index: index >= 0 ? index : 0,
@@ -655,7 +707,7 @@ export class Studio {
       return matched ? this.store.asset(matched) : undefined;
     };
     const resolveImage = (sha256: string) => {
-      const matched = descriptor.get(sha256) ?? this.localAssets.get(sha256);
+      const matched = descriptor.get(sha256) ?? this.findWorkspaceAsset(sha256);
       if (!matched) return undefined;
       const { bytes } = this.store.asset(matched);
       return { mime: matched.mime, base64: Buffer.from(bytes).toString('base64') };
@@ -854,23 +906,42 @@ export class Studio {
     return { initialStyles, stageEndStyles, clickStageIds, tracks };
   }
 
-  async importNative(bytes: Buffer) {
-    const { deck, assets } = await readNativeBundle(bytes);
-    const fingerprint = 'native-' + createHash('sha256').update(bytes).digest('hex');
-    return this.commitImport(deck, assets, fingerprint);
+  private prepareImport(deck: Deck, options?: { importAsCopy?: boolean; title?: string }): Deck {
+    if (!options?.importAsCopy) return deck;
+    return {
+      ...deck,
+      id: randomUUID(),
+      revision: 1,
+      ...(options.title ? { title: options.title } : {}),
+    };
   }
 
-  async importRaw(bytes: Buffer, options: { mode?: RawImportMode } = {}) {
+  async importNative(bytes: Buffer, options: { importAsCopy?: boolean; title?: string } = {}) {
+    const { deck, assets } = await readNativeBundle(bytes);
+    const prepared = this.prepareImport(deck, options);
+    const fingerprint = options.importAsCopy
+      ? `copy-${randomUUID()}`
+      : 'native-' + createHash('sha256').update(bytes).digest('hex');
+    return this.commitImport(prepared, assets, fingerprint);
+  }
+
+  async importRaw(bytes: Buffer, options: { mode?: RawImportMode; importAsCopy?: boolean; title?: string } = {}) {
     const mode = options.mode ?? 'preserve-design';
     const { deck, assets, report } = await readRawDeck(bytes, { mode });
-    const fingerprint = `raw-${mode}-` + createHash('sha256').update(bytes).digest('hex');
-    return { deck: this.commitImport(deck, assets, fingerprint), report };
+    const prepared = this.prepareImport(deck, options);
+    const fingerprint = options.importAsCopy
+      ? `copy-${randomUUID()}`
+      : `raw-${mode}-` + createHash('sha256').update(bytes).digest('hex');
+    return { deck: this.commitImport(prepared, assets, fingerprint), report };
   }
 
-  async importPptx(bytes: Buffer) {
+  async importPptx(bytes: Buffer, options: { importAsCopy?: boolean; title?: string } = {}) {
     const { deck, assets, report } = await readPptxDeck(bytes);
-    const fingerprint = 'pptx-' + createHash('sha256').update(bytes).digest('hex');
-    return { deck: this.commitImport(deck, assets, fingerprint), report };
+    const prepared = this.prepareImport(deck, options);
+    const fingerprint = options.importAsCopy
+      ? `copy-${randomUUID()}`
+      : 'pptx-' + createHash('sha256').update(bytes).digest('hex');
+    return { deck: this.commitImport(prepared, assets, fingerprint), report };
   }
 
   private commitImport(deck: Deck, assets: readonly AssetBlob[], fingerprint: string) {
@@ -878,7 +949,13 @@ export class Studio {
     return this.store.transaction(() => {
       const existing = this.store.receipt(fingerprint);
       if (existing?.fingerprint === fingerprint) return existing.deck;
-      if (this.store.get(deck.id) || existing) throw new StudioError('conflict', 'A deck with this identity already exists.');
+      if (this.store.get(deck.id)) {
+        throw new StudioError(
+          'conflict',
+          `A deck with id ${deck.id} already exists. Edit it directly via get_deck/batch_commands or pass importAsCopy: true to import a separate copy.`,
+        );
+      }
+      if (existing) throw new StudioError('conflict', 'A deck with this identity already exists.');
       this.store.saveAssets(assets);
       this.store.append(deck, fingerprint, fingerprint, { cursor: deck.revision, parent: null, redo: null });
       return deck;
@@ -1034,10 +1111,23 @@ export class Studio {
     return renderSvg(scene, this.imageResolver(deck), animated, playback);
   }
 
+  private findWorkspaceAsset(sha256: string): AssetBlob['descriptor'] | undefined {
+    const cached = this.localAssets.get(sha256);
+    if (cached) return cached;
+    for (const { id } of this.store.list()) {
+      const match = this.store.get(id)?.assets?.find((asset) => asset.sha256 === sha256);
+      if (match) {
+        this.localAssets.set(sha256, match);
+        return match;
+      }
+    }
+    return undefined;
+  }
+
   private imageResolver(deck: Deck) {
     const images = new Map((deck.assets ?? []).map((asset) => [asset.sha256, asset]));
     return (sha256: string) => {
-      const descriptor = images.get(sha256) ?? this.localAssets.get(sha256);
+      const descriptor = images.get(sha256) ?? this.findWorkspaceAsset(sha256);
       if (!descriptor) return;
       const { bytes } = this.store.asset(descriptor);
       return { mime: descriptor.mime, base64: Buffer.from(bytes).toString('base64') };

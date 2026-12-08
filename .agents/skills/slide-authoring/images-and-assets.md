@@ -5,13 +5,16 @@ SlideForge operates offline-first with strict asset sanitization and provenance 
 ## 1. Sourcing Watermark-Free Photos & Safe Asset Ingestion
 
 - **Search & download watermark-free stock photos** locally with `pnpm image:fetch -- --query "<keywords>" --count 2` (or `node scripts/fetch-stock-image.mjs --query "..." --orientation landscape --dry-run`). It defaults to zero-key CC0/CC-BY/Public Domain sources (**Wikimedia Commons** & **Openverse**) or **Unsplash** / **Pexels** when `UNSPLASH_ACCESS_KEY` / `PEXELS_API_KEY` is configured, blocks watermarked stock domains, verifies magic bytes, and writes provenance `.meta.json`.
-- Import local PNG, JPEG, WebP, or sanitized SVG assets via `import_asset({ bytesBase64, requestId })` or Studio upload.
+- Import local PNG, JPEG, WebP, or sanitized SVG assets directly from disk via `import_asset({ filePath, requestId })` (preferred — avoids base64 context bloat) or via `import_asset({ bytesBase64, requestId })` / Studio upload.
 - Inspect existing deck/workspace assets with `list_assets`.
 - Attach images via `visualData.mediaMeta.assetSha256`, per-item `items[].imageAssetSha256` (for multiple example/use-case photos on one slide), `slide.reference.images`, or freeform `objectShape` (`shape: "image"`).
 
 ## 2. Media Layout Options & 7 Geometric Image Masks
 
 All `mediaMeta.mask` and per-item `items[].imageMask` support **7 masks**: `none`, `rounded`, `circle`, `arch`, `pill`, `diamond`, `hexagon`.
+
+- **PPTX Mask Fidelity & Size**: `none`, `rounded`, `pill`, and `circle` export via native OOXML image geometry (`rect`, `roundRect`, `ellipse`) keeping the original compact JPEG/PNG bytes untouched. Complex clip masks (`arch`, `diamond`, `hexagon`) rasterize once at exact logical slide dimensions (`1×` PNG) without inflating `.pptx` size.
+- **Freeform Multi-Element Grids (`authoring`)**: When building bespoke multi-tile photo boards (e.g., 4×3 grids with staggered per-tile entrance animations), use `template: { id: "authoring" }` (with `layout: "blank"` / `"freeform"`, or simply insert `insertElement` shapes). Whenever `shapes` / elements are authored—or `layout` is `"blank"` / `"freeform"`—SlideForge automatically omits the default placeholder box and `"Classic freeform authoring canvas"` text. Use `autoChoreograph` (`style: "cinema"`) to stagger all `shape:<uuid>` elements cleanly.
 
 | Use Case | Template / Field | Behavior |
 |---|---|---|

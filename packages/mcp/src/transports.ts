@@ -69,7 +69,7 @@ export function loopbackMcp(studio: Studio, secret: string) {
     } catch {
       return refuse(response, 400, 'Invalid or oversized JSON body.');
     }
-    const server = createMcpServer(studio);
+    const server = createMcpServer(studio, undefined, { allowLocalOutputPaths: false });
     const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     try {
       await server.connect(transport);

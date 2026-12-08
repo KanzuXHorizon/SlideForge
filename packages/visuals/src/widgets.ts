@@ -572,13 +572,29 @@ function compileMediaOrEditorial(slide: Slide, slot: Rect, locale: LocaleTag, th
     }
     return marks;
   }
-  if (id === 'slidePlaceholder' || id === 'web-view' || id === 'authoring') {
+  if (id === 'authoring') {
+    const hasAuthoredContent = Boolean(
+      slide.shapes?.length
+      || slide.items?.length
+      || slide.reference?.images?.length
+      || slide.rows.length
+      || slide.visualData?.mediaMeta?.assetSha256,
+    );
+    if (hasAuthoredContent || slide.layout === 'blank' || slide.layout === 'freeform') {
+      return [];
+    }
+    const marks: Mark[] = [surfaceBox(slot, theme, 'widget')];
+    const msg = vi ? 'Khung soạn thảo tự do truyền thống' : 'Classic freeform authoring canvas';
+    marks.push(makeText(msg, slot.x + slot.width / 2, slot.y + slot.height / 2, 26, {
+      align: 'middle', weight: 600, maxWidth: slot.width - 96, fill: theme.ink, backgroundFill: bg, targetId: 'widget',
+    }));
+    return marks;
+  }
+  if (id === 'slidePlaceholder' || id === 'web-view') {
     const marks: Mark[] = [surfaceBox(slot, theme, 'widget')];
     const msg = id === 'slidePlaceholder'
       ? (slide.visualData?.placeholder?.message ?? (vi ? 'Khối giữ chỗ chờ tạo nội dung hoàn chỉnh' : 'Draft placeholder awaiting final generation'))
-      : id === 'web-view'
-        ? (slide.visualData?.mediaMeta?.url ?? (vi ? 'Thẻ tham chiếu web ngoại tuyến (đã tắt mạng)' : 'Offline web reference card (network disabled)'))
-        : (vi ? 'Khung soạn thảo tự do truyền thống' : 'Classic freeform authoring canvas');
+      : (slide.visualData?.mediaMeta?.url ?? (vi ? 'Thẻ tham chiếu web ngoại tuyến (đã tắt mạng)' : 'Offline web reference card (network disabled)'));
     marks.push(makeText(msg, slot.x + slot.width / 2, slot.y + slot.height / 2, 26, {
       align: 'middle', weight: 600, maxWidth: slot.width - 96, fill: theme.ink, backgroundFill: bg, targetId: 'widget',
     }));

@@ -689,3 +689,60 @@ test('explicit shared shapes use one moving object in presenter and offline HTML
     studio.close();
   }
 });
+
+test('textgrid_photos with imageMask="rounded" exports compact native OOXML roundRect without raster bloat', { timeout: 30_000 }, async () => {
+  const studio = new Studio(':memory:');
+  try {
+    // Generate 3 distinct ~30-40KB PNGs via Chromium so the test exercises realistic multi-KB photo payloads.
+    const browser = await chromium.launch();
+    let photos;
+    try {
+      const page = await browser.newPage({ viewport: { width: 420, height: 420 }, offline: true });
+      photos = [];
+      for (const [idx, color] of ['#0F766E', '#1D4ED8', '#B91C1C'].entries()) {
+        await page.setContent(`<!doctype html><html><body style="margin:0;width:420px;height:420px;background:radial-gradient(circle at ${100 + idx * 80}px 140px,#F8FAFC 0%,${color} 70%,#0B1220 100%)"></body></html>`);
+        const buf = await page.screenshot({ type: 'png' });
+        photos.push(studio.importLocalAsset(buf));
+      }
+    } finally {
+      await browser.close();
+    }
+    const totalInputBytes = photos.reduce((sum, p) => sum + p.byteLength, 0);
+    const start = studio.execute({ operation: 'createDeck', title: 'Rounded Mask Size Regression', requestId: 'round-1' });
+    const slideId = start.slides[0].id;
+    const deck = studio.execute({
+      operation: 'batch_commands',
+      deckId: start.id,
+      expectedRevision: 1,
+      requestId: 'round-2',
+      commands: [
+        { operation: 'switchTemplate', slideId, template: { id: 'textgrid_photos' } },
+        { operation: 'updateSlide', slideId, title: 'Compact Rounded Photos', body: 'Native roundRect keeps PPTX compact.' },
+        {
+          operation: 'updateSmartItems',
+          slideId,
+          items: photos.map((asset, idx) => ({
+            id: `00000000-0000-4000-8000-00000000080${idx + 1}`,
+            title: `Sample ${idx + 1}`,
+            body: `Rounded tile ${idx + 1}.`,
+            imageAssetSha256: asset.sha256,
+            imageMask: idx === 2 ? 'pill' : 'rounded',
+          })),
+        },
+      ],
+    });
+    const pptx = await studio.exportDeck({ deckId: deck.id, expectedRevision: deck.revision, format: 'pptx' });
+    assert.ok(
+      pptx.bytes.byteLength < totalInputBytes + 600_000,
+      `Expected compact PPTX (< ${totalInputBytes + 600_000} bytes), got ${pptx.bytes.byteLength}`,
+    );
+    const zip = await JSZip.loadAsync(pptx.bytes);
+    const slideXml = await zip.file('ppt/slides/slide1.xml').async('string');
+    const roundRects = [...slideXml.matchAll(/<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val (\d+)"\/><\/a:avLst><\/a:prstGeom>/gu)];
+    assert.ok(roundRects.length >= 3, `Expected native OOXML roundRect geometry for rounded & pill images, found ${roundRects.length}`);
+    assert.ok(roundRects.some(([, adj]) => Number(adj) === 50_000), 'Expected pill image to use adj=50000');
+    assert.equal(Object.keys(zip.files).some((f) => f.endsWith('-vector.svg')), false, 'Photos must not be duplicated inside vector SVG blips');
+  } finally {
+    studio.close();
+  }
+});

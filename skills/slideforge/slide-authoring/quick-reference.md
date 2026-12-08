@@ -18,6 +18,7 @@ Generated directly from SlideForge contracts, design tokens, and template regist
 
 - **ID Formats**: `slideId`, `items[].id`, `sectionId`, and `venn.intersections[].setIds[]` must be RFC 4122 UUIDs; `diagram.nodes[].id`, `timeline.segments[].id`, and `theme.id` are slugs (`^[A-Za-z0-9:_-]{1,64}$`); `requestId` is `^[A-Za-z0-9_-]{1,80}$`.
 - **`updateVisualData` Semantics**: `updateVisualData` replaces `slide.visualData` wholesale (no shallow merge); combine all `visualData` keys in one call or run it before `updateDiagram` / `updateTable`.
+- **Direct Local Export & Batch Motion**: `export_deck` and `create_backup` accept an optional absolute `outputPath` (over stdio) matching the output extension (`.pptx`, `.pdf`, `.html`, `.png`, `.svg`, `.zip` for multi-slide PNG/SVG, `.slideforge` for backup), and the temporary artifact LRU cache holds up to 64 entries. `batch_commands` supports `{ operation: "autoChoreograph", slideId, style?: "cinema"|"subtle"|"energetic", trigger?: "onEnter"|"onClick", transition? }` to choreograph multiple slides atomically in one revision.
 - **PNG Exports**: `export_deck` with `format: "png"` outputs a single PNG when `slideIds: [id]`, or a `.zip` archive when exporting multiple slides; `render_slide` always returns a direct SVG frame resource.
 
 ## 2. Built-In Themes (6)
@@ -60,14 +61,14 @@ Generated directly from SlideForge contracts, design tokens, and template regist
 | Template ID | Layouts | Max Items | Data Fields | Engine Notes |
 |---|---|---|---|---|
 | `cards` | `default` | 8 | `title`, `body`, `items`, `visualData.subtitle`, `visualData.footer` | title<=80 |
-| `textBoxGrid` | `default`, `bento` | 8 | `title`, `body`, `items`, `visualData.subtitle`, `visualData.footer` | layout: "bento" activates asymmetric spans only with exactly 3 or 4 items (item 0 is the hero span). |
+| `textBoxGrid` | `default`, `bento` | 8 | `title`, `body`, `items`, `visualData.subtitle`, `visualData.footer` | layout: "bento" activates asymmetric hero spans for 2 to 5 items (item 0 is the hero span). |
 
 ### icon-grid
 
 | Template ID | Layouts | Max Items | Data Fields | Engine Notes |
 |---|---|---|---|---|
 | `icon-grid` | `default` | 6 | `title`, `body`, `items`, `visualData.subtitle`, `visualData.footer` | title<=80 |
-| `textgrid_vertical_icons` | `default`, `open-metaphor`, `bento` | 6 | `title`, `body`, `items`, `visualData.subtitle`, `visualData.footer` | layout: "open-metaphor" supports <= 4 unboxed items with soft icon halos. layout: "bento" requires exactly 3 or 4 items. |
+| `textgrid_vertical_icons` | `default`, `open-metaphor`, `bento` | 6 | `title`, `body`, `items`, `visualData.subtitle`, `visualData.footer` | layout: "open-metaphor" supports <= 4 unboxed items with soft icon halos. layout: "bento" supports 2 to 5 items with asymmetric hero spans. |
 
 ### process
 
@@ -89,14 +90,14 @@ Generated directly from SlideForge contracts, design tokens, and template regist
 | Template ID | Layouts | Max Items | Data Fields | Engine Notes |
 |---|---|---|---|---|
 | `textgrid_carousel` | `default`, `split-left`, `split-right` | 8 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
-| `textgrid_photos` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
-| `image` | `default`, `split-left`, `split-right`, `photo-full-bleed`, `photo-split-left`, `photo-split-right` | 4 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | Requires a verified visualData.mediaMeta.assetSha256 (or reference.images) imported via import_asset. Never reuse the same non-logo image across slides in a deck (DUPLICATE_NON_LOGO_IMAGE). |
-| `collage` | `default`, `split-left`, `split-right` | 9 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
+| `textgrid_photos` | `default`, `split-left`, `split-right` | 6 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | Supports 2-6 example/use-case items with per-item `items[].imageAssetSha256` and `items[].imageMask` (`none`, `rounded`, `circle`, `arch`, `pill`, `diamond`, `hexagon`). |
+| `image` | `default`, `split-left`, `split-right`, `photo-full-bleed`, `photo-split-left`, `photo-split-right` | 4 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | Requires a verified visualData.mediaMeta.assetSha256 (or reference.images) imported via import_asset. Supports 7 masks (`none`, `rounded`, `circle`, `arch`, `pill`, `diamond`, `hexagon`) on `photo-split-left` / `photo-split-right`. Never reuse the same non-logo image across slides in a deck (DUPLICATE_NON_LOGO_IMAGE). |
+| `collage` | `default`, `split-left`, `split-right` | 9 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | 3 or 4 items automatically compose an asymmetric magazine mosaic; 2, 5, or 6 items compose a balanced multi-image grid. |
 | `product_laptop` | `default`, `split-left`, `split-right` | 4 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
 | `contactus` | `default`, `split-left`, `split-right` | 4 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
 | `long_bio` | `default`, `split-left`, `split-right` | 4 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
 | `logogrid` | `default`, `split-left`, `split-right` | 8 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
-| `team` | `default`, `split-left`, `split-right` | 8 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
+| `team` | `default`, `split-left`, `split-right` | 8 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | Defaults to circular portrait masks (`circle`) when `items[].imageAssetSha256` or `reference.images[]` are supplied. |
 | `video` | `default`, `split-left`, `split-right` | 4 | `title`, `body`, `items`, `reference.images`, `visualData.mediaMeta` | title<=72 |
 
 ### statement
@@ -205,7 +206,7 @@ Generated directly from SlideForge contracts, design tokens, and template regist
 
 | Template ID | Layouts | Max Items | Data Fields | Engine Notes |
 |---|---|---|---|---|
-| `authoring` | `default` | 8 | `title`, `body`, `shapes` | title<=80 |
+| `authoring` | `default`, `blank`, `freeform` | 8 | `title`, `body`, `shapes` | Omits the default canvas placeholder automatically whenever shapes, items, or images are authored, or when layout is "blank" or "freeform". |
 
 ### academic
 
